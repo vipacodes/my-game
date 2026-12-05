@@ -1,0 +1,291 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { get, run, hashPassword, verifyPassword } from "@/lib/db";
+import { currentUser, setSession, clearSession } from "@/lib/session";
+import * as engine from "@/lib/engine";
+import { isAvatarKey } from "@/lib/avatars";
+
+/** Next's redirect() throws - never let a catch block swallow it. */
+function isRedirect(e: any): boolean {
+  return typeof e?.digest === "string" && e.digest.startsWith("NEXT_REDIRECT");
+}
+
+export async function login(formData: FormData) {
+  const username = String(formData.get("username") || "").trim().toLowerCase();
+  const password = String(formData.get("password") || "");
+  const u = await get<any>("SELECT * FROM users WHERE username=$1", [username]);
+  if (!u || !verifyPassword(password, u.password_hash)) redirect("/login?error=Invalid+credentials");
+  await setSession(Number(u.id));
+  redirect("/");
+}
+
+export async function quickLogin(formData: FormData) {
+  const username = String(formData.get("username") || "");
+  const u = await get<any>("SELECT * FROM users WHERE username=$1", [username]);
+  if (!u) redirect("/login?error=Unknown+demo+user");
+  await setSession(Number(u.id));
+  redirect("/");
+}
+
+export async function registerUser(formData: FormData) {
+  const username = String(formData.get("username") || "").trim().toLowerCase();
+  const password = String(formData.get("password") || "");
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) redirect("/login?error=Username+must+be+3-20+letters%2C+numbers+or+underscores");
+  if (password.length < 6) redirect("/login?error=Password+must+be+at+least+6+characters");
+  if (await get("SELECT 1 FROM users WHERE username=$1", [username])) redirect("/login?error=Username+already+taken");
+  const r = await run(
+    "INSERT INTO users (username, email, password_hash, display_name) VALUES ($1,$2,$3,$4) RETURNING id",
+    [username, `${username}@demo.local`, hashPassword(password), username]
+  );
+  const id = r.id as number;
+  await run("INSERT INTO wallets (user_id, entry_credits) VALUES ($1, 500)", [id]);
+  await run(
+    `INSERT INTO ledger_entries (user_id, account, type, amount, direction, reference, note, balance_before, balance_after)
+     VALUES ($1,'entry_credits','purchase',500,'credit','signup','Welcome - 500 virtual credits',0,500)`,
+    [id]
+  );
+  await engine.notify(id, "welcome", "Welcome! You received 500 virtual credits. Good luck out there.");
+  await setSession(id);
+  redirect("/");
+}
+
+export async function logout() {
+  await clearSession();
+  redirect("/");
+}
+
+export async function setAvatarAction(formData: FormData) {
+  const user = await currentUser();
+  if (!user) redirect("/login?error=Sign+in+to+choose+an+avatar");
+  const avatarKey = String(formData.get("avatar_key") ?? "");
+  if (!isAvatarKey(avatarKey)) {
+    redirect(`/profile?error=${encodeURIComponent("Choose one of the available mascots.")}`);
+  }
+  await run("UPDATE users SET avatar_key=$1 WHERE id=$2", [avatarKey, Number(user.id)]);
+  revalidatePath("/", "layout");
+  redirect("/profile?saved=1");
+}
+
+export async function createTournamentAction(formData: FormData) {
+  const user = await currentUser();
+  if (!user) redirect("/login?error=Sign+in+to+host");
+  const preset = String(formData.get("prize_preset") || "winner");
+  let structure: { place: number; pct: number }[];
+  if (preset === "winner") structure = [{ place: 1, pct: 100 }];
+  else if (preset === "top2") structure = [{ place: 1, pct: 70 }, { place: 2, pct: 30 }];
+  else if (preset === "top3") structure = [{ place: 1, pct: 50 }, { place: 2, pct: 30 }, { place: 3, pct: 20 }];
+  else {
+    const p = (n: string) => Number(formData.get(n) || 0);
+    structure = [
+      { place: 1, pct: p("p1") },
+      { place: 2, pct: p("p2") },
+      { place: 3, pct: p("p3") },
+    ].filter((x) => x.pct > 0);
+    if (structure.length === 0) structure = [{ place: 1, pct: 100 }];
+  }
+  const entryFee = Number(formData.get("entry_fee") || 0);
+  let tid: number;
+  try {
+    tid = await engine.createTournament({
+      host_id: Number(user.id),
+      game_id: Number(formData.get("game_id")),
+      title: String(formData.get("title") || "").trim() || "Untitled Tournament",
+      mode: String(formData.get("mode") || ""),
+      format: String(formData.get("format") || "squad"),
+      team_size: Number(formData.get("team_size") || 1),
+      capacity: Number(formData.get("capacity") || 10),
+      min_players: Number(formData.get("min_players") || 2),
+      entry_fee: entryFee,
+      prize_structure: entryFee === 0 ? [] : structure,
+      rules: String(formData.get("rules") || ""),
+      region: String(formData.get("region") || "NG"),
+      starts_at: new Date(String(formData.get("starts_at") || Date.now())).toISOString(),
+      reg_deadline: new Date(String(formData.get("reg_deadline") || Date.now())).toISOString(),
+      room_code: String(formData.get("room_code") || ""),
+      room_password: String(formData.get("room_password") || ""),
+    });
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/create?error=${encodeURIComponent(e.message || "Could not create tournament")}`);
+    return;
+  }
+  revalidatePath("/tournaments");
+  redirect(`/tournaments/${tid}?created=1`);
+}
+
+export async function registerAction(formData: FormData) {
+  const uid = await currentUser().then((u) => (u ? Number(u.id) : null));
+  if (!uid) redirect("/login?error=Sign+in+to+enter");
+  const tid = Number(formData.get("tournament_id"));
+  try {
+    await engine.registerTournament(uid, tid);
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/tournaments/${tid}?error=${encodeURIComponent(e.message || "Could not register")}`);
+    return;
+  }
+  revalidatePath(`/tournaments/${tid}`);
+  revalidatePath("/tournaments");
+  redirect(`/tournaments/${tid}?registered=1`);
+}
+
+// ============ First-party game rooms ============
+
+/**
+ * Host a match for one specific game. The form only carries what varies:
+ * entry fee, that game's duration setting and the win-pot split preset.
+ */
+export async function createRoomAction(formData: FormData) {
+  const user = await currentUser();
+  if (!user) redirect("/login?error=Sign+in+to+host");
+  const game = String(formData.get("game") || "");
+  const rawEntryFee = String(formData.get("entry_fee") ?? "").trim();
+  const entryFeeValue = Number(rawEntryFee);
+  if (rawEntryFee === "" || !Number.isInteger(entryFeeValue) || entryFeeValue < 0 || entryFeeValue > 500) {
+    redirect(`/games?host=${encodeURIComponent(game)}&error=${encodeURIComponent("Choose an entry amount from 0 to 500 credits.")}`);
+  }
+  const entryFee = entryFeeValue;
+  if (String(formData.get("confirm_entry") ?? "") !== "yes") {
+    redirect(`/games?host=${encodeURIComponent(game)}&error=${encodeURIComponent("Confirm the selected entry amount before creating the room.")}`);
+  }
+  const preset = String(formData.get("prize_preset") || "winner");
+  const structure: { place: number; pct: number }[] =
+    preset === "split60"
+      ? [
+          { place: 1, pct: 60 },
+          { place: 2, pct: 40 },
+        ]
+      : preset === "split503020"
+        ? [
+            { place: 1, pct: 50 },
+            { place: 2, pct: 30 },
+            { place: 3, pct: 20 },
+          ]
+        : [{ place: 1, pct: 100 }];
+
+  // Only the selected game's duration setting is sent; the rest come from module defaults.
+  const config: Record<string, number> = {};
+  const num = (key: string, fallback: number) => {
+    const v = Math.floor(Number(formData.get(key) || fallback));
+    return Number.isFinite(v) && v > 0 ? v : fallback;
+  };
+  if (game === "chess") config.minutesPerSide = Math.min(60, num("minutes_per_side", 10));
+  if (game === "match3") config.seconds = Math.min(300, Math.max(30, num("seconds", 90)));
+  // quiz: fixed 20 shared four-option questions (engine defaults)
+  if (game === "penalty") config.kicksEach = Math.min(10, num("kicks_each", 5));
+  // pool: no clock setting exists
+
+  let roomId: number;
+  try {
+    const runtime = await import("@/lib/gameRuntime");
+    roomId = await runtime.createRoom({
+      game,
+      hostId: Number(user.id),
+      entryFee,
+      prizeStructure: entryFee === 0 ? [] : structure,
+      maxPlayers: 2,
+      config,
+    });
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/games?host=${encodeURIComponent(game)}&error=${encodeURIComponent(e?.message || "Could not create match")}`);
+    return;
+  }
+  revalidatePath("/games");
+  redirect(`/play/${roomId}?created=1`);
+}
+
+/**
+ * Practice session: a free, creditless match against the house practice bot.
+ * Starts immediately, never settles prizes, never appears in open matches.
+ */
+export async function createPracticeAction(formData: FormData) {
+  const user = await currentUser();
+  if (!user) redirect("/login?error=Sign+in+to+practice");
+  const game = String(formData.get("game") || "");
+  const rawDiff = String(formData.get("difficulty") || "medium");
+  const difficulty = ["easy", "medium", "hard"].includes(rawDiff) ? rawDiff : "medium";
+  try {
+    const { getGame } = await import("@/lib/games");
+    const { ensurePracticeBot } = await import("@/lib/practiceBot");
+    const runtime = await import("@/lib/gameRuntime");
+    const botId = await ensurePracticeBot();
+    const roomId = await runtime.createRoom({
+      game,
+      hostId: Number(user.id),
+      title: `Practice — ${getGame(game).name}`,
+      entryFee: 0,
+      prizeStructure: [],
+      maxPlayers: 2,
+      practice: true,
+      config: { difficulty },
+    });
+    await runtime.joinRoom(roomId, botId);
+    await runtime.startRoom(roomId, Number(user.id));
+    revalidatePath("/games");
+    redirect(`/play/${roomId}?practice=1`);
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/games?error=${encodeURIComponent(e?.message || "Could not start practice")}`);
+    return;
+  }
+}
+
+export async function adminSettleRoomAction(formData: FormData) {
+  const user = await currentUser();
+  if (!user || Number(user.is_admin) !== 1) redirect("/?error=admin+only");
+  const roomId = Number(formData.get("room_id"));
+  try {
+    const runtime = await import("@/lib/gameRuntime");
+    await runtime.settleRoomPrize(roomId);
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/admin?error=${encodeURIComponent(e?.message || "Settle failed")}`);
+    return;
+  }
+  revalidatePath("/admin");
+  redirect("/admin");
+}
+
+async function requireAdmin() {
+  const user = await currentUser();
+  if (!user || Number(user.is_admin) !== 1) redirect("/?error=admin+only");
+  return user;
+}
+
+export async function adminFinalize(formData: FormData) {
+  await requireAdmin();
+  const tid = Number(formData.get("tournament_id"));
+  try {
+    await engine.finalizeTournament(tid);
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/admin?error=${encodeURIComponent(e.message || "Finalize failed")}`);
+    return;
+  }
+  revalidatePath("/admin");
+  redirect("/admin");
+}
+
+export async function adminSettle(formData: FormData) {
+  await requireAdmin();
+  const tid = Number(formData.get("tournament_id"));
+  try {
+    await engine.settleTournament(tid);
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/admin?error=${encodeURIComponent(e.message || "Settle failed")}`);
+    return;
+  }
+  revalidatePath("/admin");
+  redirect("/admin");
+}
+
+export async function adminMarkPaid(formData: FormData) {
+  await requireAdmin();
+  await engine.markPaid(Number(formData.get("payout_id")));
+  revalidatePath("/admin");
+  redirect("/admin");
+}
