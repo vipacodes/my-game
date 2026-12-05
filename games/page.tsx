@@ -1,0 +1,301 @@
+import Link from "next/link";
+import { get } from "@/lib/db";
+import { currentUser } from "@/lib/session";
+import { GAME_LIST } from "@/lib/games";
+import { listOpenRooms, roomPlayers } from "@/lib/gameRuntime";
+import { GameIcon } from "@/components/GameIcon";
+import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { btn, DotBadge } from "@/components/ui";
+import { SubmitButton } from "@/components/SubmitOverlay";
+import { createRoomAction, createPracticeAction } from "../actions";
+import { PracticeButton } from "@/components/games/PracticeButton";
+
+export const dynamic = "force-dynamic";
+
+const GAME_BLURB: Record<string, string> = {
+  chess: "Classical 1v1 chess with server-authoritative clocks.",
+  match3: "Identical seeded boards — first to fill the target wins.",
+  quiz: "20 shared questions — one attempt each; first correct answer scores.",
+  pool: "Standard 8-ball with deterministic physics.",
+  penalty: "Penalty shootout — pick your corner, outread the keeper.",
+};
+
+const TILE_FRAME: Record<string, { accent: string; scale: string; tag: string }> = {
+  chess: { accent: "bg-[#9B6C3D]", scale: "scale-[1.10]", tag: "Strategy" },
+  match3: { accent: "bg-[#7054C9]", scale: "scale-[1.04]", tag: "Puzzle" },
+  quiz: { accent: "bg-[#247AA5]", scale: "scale-[1.12]", tag: "Trivia" },
+  pool: { accent: "bg-[#27836C]", scale: "scale-[1.10]", tag: "Billiards" },
+  penalty: { accent: "bg-[#BE543E]", scale: "scale-[1.18]", tag: "Sports" },
+};
+
+const FIELD =
+  "w-full rounded-xl border border-slate-200 bg-[#F7F7F8] px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-colors focus:border-[#4B3BA8] focus:bg-white";
+
+export default async function GamesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [k: string]: string | string[] | undefined }>;
+}) {
+  const user = await currentUser();
+  const sp = await searchParams;
+  const error = sp.error ? String(sp.error) : null;
+  const hostGame = sp.host ? GAME_LIST.find((g) => g.slug === String(sp.host)) : undefined;
+  const joinGame = sp.join ? GAME_LIST.find((g) => g.slug === String(sp.join)) : undefined;
+
+  const wallet = user
+    ? ((await get("SELECT * FROM wallets WHERE user_id=$1", [user.id])) as any)
+    : null;
+
+  const openRooms = await listOpenRooms({ state: "lobby" });
+  const visibleRooms = joinGame
+    ? openRooms.filter((room) => String(room.game) === joinGame.slug)
+    : openRooms;
+  const playersByRoom = new Map<number, Awaited<ReturnType<typeof roomPlayers>>>();
+  for (const r of visibleRooms) {
+    playersByRoom.set(Number(r.id), await roomPlayers(Number(r.id)));
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-10">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Games</h1>
+          <p className="mt-1 text-sm text-slate-500">Head-to-head matches. Host a room, join an open seat, or train solo.</p>
+        </div>
+        {wallet && <DotBadge tone="amber">Balance: {Number(wallet.entry_credits).toLocaleString()} credits</DotBadge>}
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>
+      )}
+
+      {/* Game catalogue */}
+      <section>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold text-[#4B3BA8]">Find your discipline</p>
+            <h2 className="mt-1 font-display text-[32px] font-bold leading-none text-[#171821]">Choose a game</h2>
+          </div>
+          <p className="text-xs text-[#5C6070]">Join a room, host a rival, or practice for free.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {GAME_LIST.map((g) => {
+            const blurb = GAME_BLURB[g.slug] ?? "";
+            const tile = TILE_FRAME[g.slug] ?? { accent: "bg-[#4B3BA8]", scale: "scale-105", tag: "Head-to-head" };
+            return (
+              <article key={g.slug} className="flex flex-col overflow-hidden rounded-[17px] border border-[#D8DAE2] bg-white transition-colors hover:border-[#AAA4C9]">
+                <div className="relative h-40 overflow-hidden bg-[#191923] sm:h-44">
+                  <img src={`/games/${g.slug}.jpg`} alt="" className={`h-full w-full object-cover transition-transform duration-300 hover:scale-[1.03] ${tile.scale}`} />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#101017]/90 via-[#101017]/5 to-[#101017]/10" />
+                  <span className={`absolute left-3 top-3 rounded-sm px-2.5 py-1 text-[10px] font-extrabold text-white ${tile.accent}`}>{tile.tag}</span>
+                  <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3">
+                    <h3 className="truncate font-display text-[30px] font-bold leading-none text-white">{g.name}</h3>
+                    <DotBadge tone="indigo">{g.maxPlayers === 2 ? "1v1" : `${g.maxPlayers} players`}</DotBadge>
+                  </div>
+                </div>
+                <div className="flex flex-1 flex-col p-4">
+                  <p className="min-h-10 text-xs leading-relaxed text-[#5C6070]">{blurb}</p>
+                  <div className="mt-auto grid grid-cols-3 gap-2 pt-4">
+                    <Link href={`/games?join=${encodeURIComponent(g.slug)}#open`} className={`${btn.skySm} press w-full justify-center`}>
+                      Join
+                    </Link>
+                    <Link href={`/games?host=${g.slug}#host`} className={`${btn.primarySm} press w-full justify-center`}>
+                      Host
+                    </Link>
+                    <PracticeButton game={g.slug} action={createPracticeAction} />
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Open matches */}
+      <section id="open">
+        <div className="mb-4 flex items-end justify-between">
+          <h2 className="font-display text-lg font-extrabold text-slate-900">{joinGame ? `Open ${joinGame.name} matches` : "Open matches"}</h2>
+          <span className="font-mono text-xs font-semibold tabular-nums text-slate-500">{visibleRooms.length} waiting</span>
+        </div>
+
+        {visibleRooms.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
+            <p className="text-sm text-slate-500">{joinGame ? `No open ${joinGame.name} rooms right now. You can host one instead.` : "No open matches right now. Host one from any game card above."}</p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {joinGame && <Link href={`/games?host=${joinGame.slug}#host`} className={btn.primarySm}>Host {joinGame.name}</Link>}
+              <Link href="/games" className={btn.ghostSm}>Browse all matches</Link>
+            </div>
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-2xs">
+            <table className="w-full min-w-[540px] text-left text-sm">
+              <thead className="border-b border-slate-200 bg-[#F7F7F8] text-xs font-semibold text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Match</th>
+                  <th className="px-4 py-3">Players</th>
+                  <th className="px-4 py-3">Entry</th>
+                  <th className="px-4 py-3">Prize</th>
+                  <th className="px-4 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {visibleRooms.map((r) => {
+                  const players = playersByRoom.get(Number(r.id)) ?? [];
+                  const structure = JSON.parse(r.prize_structure || "[]") as { place: number; pct: number }[];
+                  const mod = GAME_LIST.find((g) => g.slug === r.game);
+                  return (
+                    <tr key={r.id} className="transition-colors hover:bg-[#F7F7F8]">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#EEEBFA] text-[#4B3BA8]">
+                            <GameIcon slug={r.game} className="h-4.5 w-4.5" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate font-bold text-slate-900">{r.title}</p>
+                            <p className="text-xs text-slate-500">{mod?.name ?? r.game}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <span className="flex -space-x-2">
+                            {players.slice(0, 4).map((player) => (
+                              <PlayerAvatar
+                                key={player.user_id}
+                                avatarKey={player.avatar_key}
+                                userId={Number(player.user_id)}
+                                label={`${player.display_name || player.username} avatar`}
+                                size={28}
+                                className="border-2 border-white"
+                              />
+                            ))}
+                          </span>
+                          <span className="font-mono text-xs font-semibold tabular-nums text-slate-700">{players.length}/{r.max_players}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 tabular-nums">
+                        {r.entry_fee > 0 ? (
+                          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">
+                            {r.entry_fee} cr
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                            Free
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-600">
+                        {r.entry_fee > 0
+                          ? structure.length === 1
+                            ? "Winner takes all"
+                            : structure.map((s) => `#${s.place} ${s.pct}%`).join(" · ")
+                          : "—"}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Link href={`/play/${r.id}`} className={`${btn.skySm} press`}>
+                          Join
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Host panel */}
+      {hostGame && (
+        <section id="host" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-extrabold text-slate-900">Host — {hostGame.name}</h2>
+              <p className="mt-0.5 text-xs text-slate-500">2 seats. Create the match, then share the invite link.</p>
+            </div>
+            <Link href="/games" className={btn.ghostSm}>
+              Close
+            </Link>
+          </div>
+
+          {!user ? (
+            <div className="rounded-xl border border-slate-200 bg-[#F7F7F8] px-5 py-6 text-center">
+              <p className="text-sm text-slate-600">Sign in to host a match.</p>
+              <Link href="/login" className={`mt-4 ${btn.primary}`}>
+                Sign in
+              </Link>
+            </div>
+          ) : (
+            <form action={createRoomAction} className="grid gap-4 sm:grid-cols-3">
+              <input type="hidden" name="game" value={hostGame.slug} />
+
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold text-slate-700">Choose entry amount (credits per player)</span>
+                <select name="entry_fee" required defaultValue="" className={FIELD}>
+                  <option value="" disabled>Choose an amount…</option>
+                  <option value="0">0 credits — free room</option>
+                  {[10, 25, 50, 100, 250, 500].map((amount) => (
+                    <option key={amount} value={amount}>{amount} credits</option>
+                  ))}
+                </select>
+                <span className="mt-1 block text-xs text-slate-500">Choose the amount each player spends to join. This selection is required; free play is 0.</span>
+              </label>
+
+              {hostGame.slug === "chess" && (
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-slate-700">Minutes per side</span>
+                  <input name="minutes_per_side" type="number" min={1} max={60} defaultValue={10} className={FIELD} />
+                </label>
+              )}
+              {hostGame.slug === "match3" && (
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-slate-700">Round length (seconds)</span>
+                  <input name="seconds" type="number" min={30} max={300} defaultValue={90} className={FIELD} />
+                </label>
+              )}
+              {hostGame.slug === "quiz" && (
+                <p className="self-end text-xs text-slate-500">
+                  Fixed format: 20 shared questions, one attempt each, 20s per question.
+                </p>
+              )}
+              {hostGame.slug === "penalty" && (
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-slate-700">Kicks each</span>
+                  <input name="kicks_each" type="number" min={1} max={10} defaultValue={5} className={FIELD} />
+                </label>
+              )}
+              {hostGame.slug === "pool" && (
+                <p className="self-end pb-2 text-xs leading-relaxed text-slate-500">
+                  No clock — eight-ball plays until the 8 is decided.
+                </p>
+              )}
+
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold text-slate-700">Win pot split</span>
+                <select name="prize_preset" defaultValue="winner" className={FIELD}>
+                  <option value="winner">Winner takes all — 100%</option>
+                  <option value="split60">1st 60% · 2nd 40%</option>
+                  <option value="split503020">1st 50% · 2nd 30% · 3rd 20%</option>
+                </select>
+                <span className="mt-1 block text-xs text-slate-500">
+                  With 2 players the 3rd-place share is not paid.
+                </span>
+              </label>
+
+              <label className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-xs leading-relaxed text-slate-700 sm:col-span-3">
+                <input type="checkbox" name="confirm_entry" value="yes" required className="mt-0.5 h-4 w-4 shrink-0 accent-[#4B3BA8]" />
+                <span>I confirm that the selected entry amount is what I pay to host my own room and that every joining player pays the same fixed amount.</span>
+              </label>
+
+              <div className="sm:col-span-3">
+                <SubmitButton className={`${btn.primary} press`} label="Creating your match…">
+                  Create match &amp; get invite link
+                </SubmitButton>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

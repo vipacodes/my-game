@@ -1,0 +1,36 @@
+{
+  "name": "esports-platform",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "test": "npm run test:games && npm run test:runtime",
+    "test:games": "tsx scripts/test-games.ts",
+    "test:runtime": "tsx scripts/test-runtime.ts",
+    "db:dev": "node scripts/dev-db.cjs",
+    "db:seed": "tsx scripts/seed-demo.ts"
+  },
+  "dependencies": {
+    "next": "16.5.0",
+    "pg": "^8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^20",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "embedded-postgres": "19.0.0-beta.20",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.0",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^5"
+  },
+  "type": "module"
+}
