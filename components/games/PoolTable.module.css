@@ -1,13 +1,7 @@
-.poolGame {
-  --pool-text: #f6f0e4;
-  --pool-muted: #c0b5a0;
-  --pool-brass: #d2ad68;
-  display: grid;
-  gap: 11px;
-  width: 100%;
-  max-width: 930px;
-  margin: 0 auto;
-  color: var(--pool-text);
+@media (orientation: portrait), (max-width: 930px) {
+  .poolGame {
+    max-width: 100%;
+  }
 }
 
 .loading {

@@ -235,12 +235,28 @@ export function PoolTable({
   }, [view, aim, placement, cueStyle]);
 
   useEffect(() => {
-    let frame = 0;
-    try {
-      const saved = window.localStorage.getItem("pool-cue-style");
-      if (saved && saved in CUE_STYLES) frame = window.requestAnimationFrame(() => setCueStyle(saved));
-    } catch { /* storage may be disabled */ }
-    return () => { if (frame) window.cancelAnimationFrame(frame); };
+    // Automatically lock screen orientation to landscape when 8 Ball Pool table mounts
+    async function lockLandscape() {
+      try {
+        if (typeof window !== "undefined" && window.screen?.orientation && typeof window.screen.orientation.lock === "function") {
+          await window.screen.orientation.lock("landscape").catch(() => {
+            // Orientation lock may require fullscreen or user activation depending on browser policy
+          });
+        }
+      } catch {
+        // Ignore if API is unsupported or restricted
+      }
+    }
+    void lockLandscape();
+    return () => {
+      try {
+        if (typeof window !== "undefined" && window.screen?.orientation && typeof window.screen.orientation.unlock === "function") {
+          window.screen.orientation.unlock();
+        }
+      } catch {
+        // Ignore
+      }
+    };
   }, []);
 
   useEffect(() => {
