@@ -305,7 +305,7 @@ function repositionCue(state: PoolState, seat: Seat): void {
 
 export const pool: GameModule<PoolConfig, PoolState> = {
   slug: "pool",
-  name: "Eight-Ball",
+  name: "8 Ball Pool",
   tagline: "Classic 8-ball pool",
   maxPlayers: 2,
   defaults: DEFAULT_CONFIG,
