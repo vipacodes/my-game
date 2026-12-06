@@ -509,7 +509,10 @@ export function undo(state: ChessState, seat: Seat): void {
 const legalViewCache = new Map<string, { from: number; to: number }[]>();
 
 function legalForView(state: ChessState): { from: number; to: number }[] {
-  const key = `${state.turn}:${state.board.join("")}`;
+  // The legal list depends on side to move, board, castling rights and the
+  // en-passant target — include them all so a stale cache never hands out a
+  // list that offers an illegal move (or hides a legal one).
+  const key = `${state.turn}:${state.board.join("")}:${JSON.stringify(state.castling)}:${state.ep}`;
   const hit = legalViewCache.get(key);
   if (hit) return hit;
   const legal = legalMoves(state, state.turn).map((m) => ({ from: m.from, to: m.to }));

@@ -142,8 +142,11 @@ function chessOptimistic(v: View, payload: any): View {
     }
   }
   // En passant: the captured pawn sits beside the origin, not on the target.
+  // White captures onto rank 6, so the black pawn it took sits on rank 5 (one
+  // row BELOW the target = +8). Black captures onto rank 3, the white pawn sits
+  // one row ABOVE the target (= -8).
   if (piece[1] === "P" && !board[to] && from % 8 !== to % 8) {
-    const epSq = colour === "w" ? to - 8 : to + 8;
+    const epSq = colour === "w" ? to + 8 : to - 8;
     if (epSq >= 0 && epSq <= 63 && board[epSq] && board[epSq][0] !== colour) board[epSq] = "";
   }
   return {
