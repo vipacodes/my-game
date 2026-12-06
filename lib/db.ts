@@ -221,9 +221,12 @@ async function initBackend() {
   pg.types.setTypeParser(1114, ts);
 
   const isSupabase = /supabase\.(co|com)/.test(url);
+  const isLocal = /(^|@)(localhost|127\.0\.0\.1|\[::1\])(:|\/)/.test(url);
   pool = new pg.Pool({
     connectionString: url,
-    ssl: isSupabase ? { rejectUnauthorized: false } : false,
+    // Every hosted provider (Supabase, Neon, Prisma Postgres, …) requires TLS;
+    // only the embedded dev cluster speaks plain TCP.
+    ssl: isLocal ? false : { rejectUnauthorized: false },
     max: isSupabase ? 2 : 8,
     idleTimeoutMillis: 5000,
     connectionTimeoutMillis: 15000,
