@@ -235,24 +235,23 @@ export function PoolTable({
   }, [view, aim, placement, cueStyle]);
 
   useEffect(() => {
-    // Automatically lock screen orientation to landscape when 8 Ball Pool table mounts
-    async function lockLandscape() {
-      try {
-        if (typeof window !== "undefined" && window.screen?.orientation && typeof window.screen.orientation.lock === "function") {
-          await window.screen.orientation.lock("landscape").catch(() => {
-            // Orientation lock may require fullscreen or user activation depending on browser policy
-          });
-        }
-      } catch {
-        // Ignore if API is unsupported or restricted
-      }
+    // Automatically lock screen orientation to landscape when 8 Ball Pool opens.
+    // The lock API is not in every DOM lib yet, so treat it as optional.
+    type LockableOrientation = ScreenOrientation & {
+      lock?: (orientation: string) => Promise<void>;
+      unlock?: () => void;
+    };
+    const orientation = typeof window !== "undefined"
+      ? (window.screen?.orientation as LockableOrientation | undefined)
+      : undefined;
+    if (typeof orientation?.lock === "function") {
+      // Browsers only honour this in fullscreen or with an installed PWA on
+      // some platforms, so a rejection here is expected and harmless.
+      void orientation.lock("landscape").catch(() => {});
     }
-    void lockLandscape();
     return () => {
       try {
-        if (typeof window !== "undefined" && window.screen?.orientation && typeof window.screen.orientation.unlock === "function") {
-          window.screen.orientation.unlock();
-        }
+        if (typeof orientation?.unlock === "function") orientation.unlock();
       } catch {
         // Ignore
       }
