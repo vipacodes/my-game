@@ -8,7 +8,6 @@ import { ChessBoard } from "./games/ChessBoard";
 import { Match3Board } from "./games/Match3Board";
 import { QuizBoard } from "./games/QuizBoard";
 import { PoolTable } from "./games/PoolTable";
-import { PenaltyBoard } from "./games/PenaltyBoard";
 import { LoadingOverlay } from "./LoadingOverlay";
 import { sfx, soundEnabled, setSoundEnabled } from "./games/sound";
 import { PracticeDifficultyControl } from "./games/PracticeButton";
@@ -17,7 +16,6 @@ import { PracticeDifficultyControl } from "./games/PracticeButton";
 const POLL_MS: Record<string, number> = {
   quiz: 900,
   match3: 1000,
-  penalty: 1200,
   chess: 900,
   pool: 1200,
 };
@@ -77,7 +75,7 @@ function viewSig(v: View): string {
     for (const key of ["msLeft", "roundMsLeft"] as const) {
       if (typeof gs[key] === "number") stableGameState[key] = Math.floor(gs[key] / 1000);
     }
-    // Penalty views include a fresh `now` value on every read; it is not game
+    // Some views include a fresh `now` value on every read; it is not game
     // state and must not defeat the no-op poll optimization.
     delete stableGameState.now;
   }
@@ -88,7 +86,7 @@ function viewSig(v: View): string {
     : [];
 
   // Serialize the complete public game view, not just chess-shaped fields.
-  // Pool balls, penalty picks, match-3 scores and other game-specific state
+  // Pool balls, match-3 scores and other game-specific state
   // were previously omitted, causing accepted actions to look frozen.
   return JSON.stringify({
     state: v?.state,
@@ -406,6 +404,7 @@ export function GameClient({
   };
 
   if (!view) return null;
+  if (view.unavailable) return <GameUnavailable name={view.gameName} reason={view.unavailable} />;
 
   const state = view.state as "lobby" | "playing" | "finished" | "cancelled";
   const me = view.you;
@@ -677,9 +676,6 @@ export function GameClient({
               {view.game === "pool" && (
                 <PoolTable view={view} me={me} onAct={act} busy={sending} />
               )}
-              {view.game === "penalty" && (
-                <PenaltyBoard view={view} me={me} onAct={act} busy={sending} />
-              )}
               </div>
             </div>
           )}
@@ -936,6 +932,23 @@ function StatusPill({ state }: { state: string }) {
     <span className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${map[state] ?? map.lobby}`}>
       {label[state] ?? state}
     </span>
+  );
+}
+
+/** Catalogue placeholder reached through an old room link: nothing to play yet. */
+function GameUnavailable({ name, reason }: { name: string; reason: string }) {
+  return (
+    <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-3xl border border-zinc-800 bg-[#0D1017] px-6 py-12 text-center text-slate-100 shadow-xl">
+      <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-400">Coming soon</p>
+      <h1 className="font-display text-3xl font-extrabold tracking-tight">{name}</h1>
+      <p className="text-sm leading-relaxed text-zinc-400">{reason}</p>
+      <Link
+        href="/games"
+        className="press rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-zinc-950 transition-colors hover:bg-emerald-400"
+      >
+        Back to games
+      </Link>
+    </div>
   );
 }
 

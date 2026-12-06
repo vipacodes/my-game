@@ -146,31 +146,6 @@ async function exerciseGame(slug: string, adminId: number, otherId: number) {
     await submitAction(roomId, uid, { type: "shoot", angle: 27, power: 0.8, spin: 0 });
     const after = JSON.stringify(await rawState(roomId));
     check("pool: break shot persisted", after !== before);
-  } else if (slug === "penalty") {
-    const v0 = await roomView(roomId, adminId);
-    const adminShoots = v0?.gameState?.myRole === "shooter";
-    const firstSeat = v0?.gameState?.firstKickSeat;
-    check(
-      "penalty: coin toss decides who kicks first",
-      firstSeat === 0 ? adminShoots : !adminShoots,
-      `firstKickSeat=${firstSeat} adminShoots=${adminShoots}`
-    );
-    // Shooter plays bottom-centre at 90%; keeper dives top-centre (adjacent)
-    // -> the 90% power beats the adjacent dive: GOAL.
-    const shooterId = adminShoots ? adminId : otherId;
-    const keeperId = adminShoots ? otherId : adminId;
-    await submitAction(roomId, shooterId, { zone: 4, power: 0.9 });
-    check("penalty: pick locked, waiting for keeper", (await rawState(roomId)).keeperPick === null);
-    await submitAction(roomId, keeperId, { dive: 1 });
-    const st = await rawState(roomId);
-    const scoringSeat = adminShoots ? 0 : 1;
-    check(
-      "penalty: kick resolved as goal",
-      st?.kicks?.[0]?.outcome === "goal" && st?.scores?.[scoringSeat] === 1,
-      JSON.stringify(st?.kicks?.[0] ?? {})
-    );
-    const v1 = await roomView(roomId, otherId);
-    check("penalty: roles swap on kick 2", v1?.gameState?.myRole === (adminShoots ? "shooter" : "keeper"));
   }
 
   // Illegal action must be rejected without corrupting state.
@@ -182,7 +157,6 @@ async function exerciseGame(slug: string, adminId: number, otherId: number) {
     if (slug === "pool") await submitAction(roomId, adminId, { type: "shoot", angle: 0, power: 99 });
     if (slug === "quiz") await submitAction(roomId, adminId, { text: "x" });
     if (slug === "match3") await submitAction(roomId, await userIdInRoom(roomId, 1), { from: [7, 7], to: [0, 0] });
-    if (slug === "penalty") await submitAction(roomId, adminId, { zone: 9, power: 0.9 });
   } catch {
     rejected = true;
   }
@@ -239,7 +213,7 @@ async function paidSplitTest(adminId: number, otherId: number) {
 async function practiceAllGamesTest(adminId: number) {
   console.log("\n=== practice bots (all games) ===");
   const botId = await ensurePracticeBot();
-  for (const slug of ["chess", "match3", "quiz", "pool", "penalty"]) {
+  for (const slug of ["chess", "match3", "quiz", "pool"]) {
     const roomId = await createRoom({
       game: slug,
       hostId: adminId,
@@ -284,14 +258,6 @@ async function practiceAllGamesTest(adminId: number) {
             /* occasional illegal random shot is fine */
           }
         }
-      } else if (slug === "penalty") {
-        const shooter = (st.round % 2 + (st.firstKickSeat === 1 ? 1 : 0)) % 2;
-        if (adminSeat === shooter) {
-          if (!st.shooterPick) await submitAction(roomId, adminId, { zone: st.round % 6, power: 0.7 });
-        } else if (!st.keeperPick) {
-          await submitAction(roomId, adminId, { dive: (st.round + 2) % 6 });
-        }
-        await botStep(roomId, true);
       }
       progressed = JSON.stringify(await rawState(roomId)) !== before;
     }
@@ -393,7 +359,7 @@ async function undoTest(adminId: number) {
 /** Rematch voting: both players must agree inside the 10s window. */
 async function rematchTest(adminId: number, otherId: number) {
   console.log("\n=== rematch ===");
-  const roomId = await createRoom({ game: "penalty", hostId: adminId, title: `E2E rematch probe`, entryFee: 0 });
+  const roomId = await createRoom({ game: "chess", hostId: adminId, title: `E2E rematch probe`, entryFee: 0 });
   await joinRoom(roomId, otherId);
   await startRoom(roomId, adminId);
   await run("UPDATE game_rooms SET state='finished', finished_at=now() WHERE id=$1", [roomId]);
@@ -667,7 +633,7 @@ async function levelsTest() {
 
   const otherId = await userIdOf("tunde_pro");
 
-  for (const slug of ["chess", "match3", "quiz", "pool", "penalty"]) {
+  for (const slug of ["chess", "match3", "quiz", "pool"]) {
     await exerciseGame(slug, adminId, otherId);
   }
 
@@ -688,9 +654,8 @@ async function levelsTest() {
     match3: "Gem Rush — open lobby",
     quiz: "Quiz — open lobby",
     pool: "Eight-Ball — open lobby",
-    penalty: "Penalty Duel — open lobby",
   };
-  for (const slug of ["chess", "match3", "quiz", "pool", "penalty"]) {
+  for (const slug of ["chess", "match3", "quiz", "pool"]) {
     // Remove a previous lobby of the same game so reruns stay tidy.
     const old = await all("SELECT id FROM game_rooms WHERE game=$1 AND title=$2", [slug, titles[slug]]);
     for (const o of old as any[]) await cleanupRoom(Number(o.id));

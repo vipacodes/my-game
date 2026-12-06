@@ -174,7 +174,6 @@ export async function createRoomAction(formData: FormData) {
   if (game === "chess") config.minutesPerSide = Math.min(60, num("minutes_per_side", 10));
   if (game === "match3") config.seconds = Math.min(300, Math.max(30, num("seconds", 90)));
   // quiz: fixed 20 shared four-option questions (engine defaults)
-  if (game === "penalty") config.kicksEach = Math.min(10, num("kicks_each", 5));
   // pool: no clock setting exists
 
   let roomId: number;

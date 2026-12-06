@@ -35,7 +35,6 @@ const GAME_FILTERS: [string, string][] = [
   ["match3", "Match-3"],
   ["quiz", "Quiz"],
   ["pool", "Pool"],
-  ["penalty", "Penalty"],
 ];
 
 function fmtDateTime(x: string | null): string {

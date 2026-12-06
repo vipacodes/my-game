@@ -27,6 +27,12 @@ export interface GameModule<C = any, S = any> {
   name: string;
   /** Short genre-signalling descriptor used on cards and the lobby. */
   tagline: string;
+  /**
+   * Catalogue placeholder: when set, the game is listed (name + cover art) but
+   * cannot be played. The platform refuses to create rooms for it and shows
+   * this text to anyone who opens one of its old rooms.
+   */
+  unavailable?: string;
   maxPlayers: number;
   /** Default player-configurable options surfaced in the create-room form. */
   defaults: C;

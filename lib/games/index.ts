@@ -38,4 +38,3 @@ export type { ChessState, ChessConfig } from "./chess";
 export type { Match3State, Match3Config, Cell } from "./match3";
 export type { QuizState, QuizConfig, Question } from "./quiz";
 export type { PoolState, PoolConfig, Ball } from "./pool";
-export type { PenaltyState, PenaltyConfig, KickRecord, KickOutcome } from "./penalty";

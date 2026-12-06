@@ -9,7 +9,6 @@ const BLURB: Record<string, string> = {
   match3: "Seeded head-to-head boards — practice cascades and special pieces.",
   quiz: "Both players get the same question. One attempt each; first correct answer scores.",
   pool: "Standard 8-ball with deterministic physics and cue spin.",
-  penalty: "Penalty shootout duels — outread the keeper across five kicks.",
 };
 
 const TILE_FRAME: Record<string, { ring: string; scale: string }> = {
@@ -17,10 +16,11 @@ const TILE_FRAME: Record<string, { ring: string; scale: string }> = {
   match3: { ring: "ring-indigo-400/80", scale: "scale-[1.04]" },
   quiz: { ring: "ring-sky-400/80", scale: "scale-[1.12]" },
   pool: { ring: "ring-emerald-400/80", scale: "scale-[1.10]" },
-  penalty: { ring: "ring-teal-500/80", scale: "scale-[1.18]" },
 };
 
 export default function PracticePage() {
+  // Catalogue placeholders have no bot to practise against.
+  const playable = GAME_LIST.filter((g) => !g.unavailable);
   return (
     <div className="mx-auto w-full max-w-5xl rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
       <div className="inline-flex items-center gap-2 rounded-full bg-[#EEEBFA] px-3 py-1 text-xs font-bold text-[#35297D]">
@@ -30,12 +30,12 @@ export default function PracticePage() {
         Practice against the house bot
       </h1>
       <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-600">
-        Sharpen up across all five games at your own pace with zero entry credits at stake. Chess practice
-        includes move hints and undo.
+        Sharpen up across every open game at your own pace with zero entry credits at stake. Chess
+        practice includes move hints and undo.
       </p>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {GAME_LIST.map((g) => {
+        {playable.map((g) => {
           const tile = TILE_FRAME[g.slug] ?? { ring: "ring-slate-300", scale: "scale-105" };
           return (
             <div

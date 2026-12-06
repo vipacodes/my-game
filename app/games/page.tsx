@@ -17,7 +17,7 @@ const GAME_BLURB: Record<string, string> = {
   match3: "Identical seeded boards — first to fill the target wins.",
   quiz: "20 shared questions — one attempt each; first correct answer scores.",
   pool: "Standard 8-ball with deterministic physics.",
-  penalty: "Penalty shootout — pick your corner, outread the keeper.",
+  penalty: "Coming soon.",
 };
 
 const TILE_FRAME: Record<string, { accent: string; scale: string; tag: string }> = {
@@ -39,14 +39,17 @@ export default async function GamesPage({
   const user = await currentUser();
   const sp = await searchParams;
   const error = sp.error ? String(sp.error) : null;
-  const hostGame = sp.host ? GAME_LIST.find((g) => g.slug === String(sp.host)) : undefined;
-  const joinGame = sp.join ? GAME_LIST.find((g) => g.slug === String(sp.join)) : undefined;
+  // Catalogue placeholders (name + cover only) can't be hosted or joined.
+  const hostGame = sp.host ? GAME_LIST.find((g) => g.slug === String(sp.host) && !g.unavailable) : undefined;
+  const joinGame = sp.join ? GAME_LIST.find((g) => g.slug === String(sp.join) && !g.unavailable) : undefined;
 
   const wallet = user
     ? ((await get("SELECT * FROM wallets WHERE user_id=$1", [user.id])) as any)
     : null;
 
-  const openRooms = await listOpenRooms({ state: "lobby" });
+  const openRooms = (await listOpenRooms({ state: "lobby" })).filter(
+    (room) => !GAME_LIST.find((g) => g.slug === String(room.game))?.unavailable
+  );
   const visibleRooms = joinGame
     ? openRooms.filter((room) => String(room.game) === joinGame.slug)
     : openRooms;
@@ -95,15 +98,23 @@ export default async function GamesPage({
                 </div>
                 <div className="flex flex-1 flex-col p-4">
                   <p className="min-h-10 text-xs leading-relaxed text-[#5C6070]">{blurb}</p>
-                  <div className="mt-auto grid grid-cols-3 gap-2 pt-4">
-                    <Link href={`/games?join=${encodeURIComponent(g.slug)}#open`} className={`${btn.skySm} press w-full justify-center`}>
-                      Join
-                    </Link>
-                    <Link href={`/games?host=${g.slug}#host`} className={`${btn.primarySm} press w-full justify-center`}>
-                      Host
-                    </Link>
-                    <PracticeButton game={g.slug} action={createPracticeAction} />
-                  </div>
+                  {g.unavailable ? (
+                    <div className="mt-auto pt-4">
+                      <span className="block w-full cursor-not-allowed rounded-lg border border-dashed border-[#C9C5DE] bg-[#F7F7F8] px-3 py-2 text-center text-xs font-bold text-[#686C79]">
+                        Coming soon
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="mt-auto grid grid-cols-3 gap-2 pt-4">
+                      <Link href={`/games?join=${encodeURIComponent(g.slug)}#open`} className={`${btn.skySm} press w-full justify-center`}>
+                        Join
+                      </Link>
+                      <Link href={`/games?host=${g.slug}#host`} className={`${btn.primarySm} press w-full justify-center`}>
+                        Host
+                      </Link>
+                      <PracticeButton game={g.slug} action={createPracticeAction} />
+                    </div>
+                  )}
                 </div>
               </article>
             );
@@ -257,12 +268,6 @@ export default async function GamesPage({
                 <p className="self-end text-xs text-slate-500">
                   Fixed format: 20 shared questions, one attempt each, 20s per question.
                 </p>
-              )}
-              {hostGame.slug === "penalty" && (
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-slate-700">Kicks each</span>
-                  <input name="kicks_each" type="number" min={1} max={10} defaultValue={5} className={FIELD} />
-                </label>
               )}
               {hostGame.slug === "pool" && (
                 <p className="self-end pb-2 text-xs leading-relaxed text-slate-500">

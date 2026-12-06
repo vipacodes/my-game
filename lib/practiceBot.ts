@@ -18,8 +18,7 @@ import { simulate, groupOf, BALL_R } from "./games/pool";
  * - easy   — random play, slow, low quiz accuracy
  * - medium — notices free captures and big match-3 cascades
  * - hard   — one-ply material search with reply penalty (chess), best-pot
- *            search (pool), reads the human's habitual penalty zone, high
- *            quiz accuracy
+ *            search (pool), high quiz accuracy
  */
 
 export const PRACTICE_BOT_USERNAME = "practice_bot";
@@ -30,7 +29,6 @@ const PACING: Record<string, number> = {
   match3: 1400,
   quiz: 2000,
   pool: 1500,
-  penalty: 1800,
 };
 
 export type Difficulty = "easy" | "medium" | "hard";
@@ -207,6 +205,7 @@ export async function botStep(roomId: number, force = false): Promise<void> {
   if (!room || Number(room.is_practice) !== 1 || room.state !== "playing") return;
 
   const mod = getGame(room.game);
+  if (mod.unavailable) return;
   const state = JSON.parse(room.game_state_json || "{}");
   if (mod.isFinished(state)) return;
 
@@ -221,7 +220,7 @@ export async function botStep(roomId: number, force = false): Promise<void> {
         0
       )
     : 0;
-  const gate = `${roomId}:${room.game}:${state.round ?? state.turn ?? 0}:${state.kicks?.length ?? state.kicksLog?.length ?? 0}:${quizProgress}`;
+  const gate = `${roomId}:${room.game}:${state.round ?? state.turn ?? 0}:${state.kicksLog?.length ?? 0}:${quizProgress}`;
   const now = Date.now();
   if (!force && now - (lastStep.get(gate) ?? 0) < (PACING[room.game] ?? 2000)) return;
 
@@ -317,42 +316,6 @@ export async function botStep(roomId: number, force = false): Promise<void> {
           power: diff === "medium" ? 0.5 + Math.random() * 0.3 : 0.35 + Math.random() * 0.4,
           spin: 0,
         };
-      }
-      break;
-    }
-    case "penalty": {
-      const shooter = (state.round % 2 + (state.firstKickSeat === 1 ? 1 : 0)) % 2;
-      const humanSeat = Number(bot.seat) === 0 ? 1 : 0;
-      if (bot.seat === shooter) {
-        if (state.shooterPick) return;
-        if (diff === "hard") {
-          // Corners are hardest to save: zones 0, 2, 3, 5 of the six-zone goal.
-          const corners = [0, 2, 3, 5];
-          payload = { zone: corners[Math.floor(Math.random() * corners.length)], power: 0.75 + Math.random() * 0.2 };
-        } else {
-          payload = {
-            zone: Math.floor(Math.random() * 6),
-            power: diff === "medium" ? 0.5 + Math.random() * 0.4 : 0.4 + Math.random() * 0.3,
-          };
-        }
-      } else {
-        if (state.keeperPick) return;
-        let dive = Math.floor(Math.random() * 6);
-        if (diff !== "easy" && Array.isArray(state.kicks) && state.kicks.length) {
-          // Read the human's habitual zone; medium only trusts it half the time.
-          const tally = new Map<number, number>();
-          for (const k of state.kicks) {
-            if (k.shooter === humanSeat && typeof k.zone === "number") {
-              tally.set(k.zone, (tally.get(k.zone) ?? 0) + 1);
-            }
-          }
-          let topZone = -1;
-          let topN = 0;
-          for (const [z, n] of tally) if (n > topN) ((topN = n), (topZone = z));
-          const trust = diff === "hard" ? 0.85 : 0.45;
-          if (topZone >= 0 && Math.random() < trust) dive = topZone;
-        }
-        payload = { dive };
       }
       break;
     }

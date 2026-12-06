@@ -35,6 +35,7 @@ export function DashboardGameCard({
   openRooms,
   practiceAction,
   initialOpen = false,
+  unavailable = null,
 }: {
   game: string;
   name: string;
@@ -45,6 +46,8 @@ export function DashboardGameCard({
   openRooms: number;
   practiceAction: PracticeAction;
   initialOpen?: boolean;
+  /** Catalogue placeholder: show name + cover only, no way to play. */
+  unavailable?: string | null;
 }) {
   const [open, setOpen] = useState(initialOpen);
   const panelId = `play-options-${game}`;
@@ -53,6 +56,38 @@ export function DashboardGameCard({
     : `${openRooms} room${openRooms === 1 ? "" : "s"}`;
 
   const toggle = () => setOpen((current) => !current);
+
+  if (unavailable) {
+    return (
+      <article
+        id={`game-card-${game}`}
+        aria-label={`${name} — coming soon`}
+        className="overflow-hidden rounded-[18px] border-2 border-[#d8c78f] bg-gradient-to-b from-white via-white to-[#fff9e8] shadow-[0_12px_24px_-18px_rgba(73,47,9,0.55)]"
+      >
+        <div className="relative block aspect-[1.28] w-full overflow-hidden bg-[#171727]">
+          <img src={image} alt="" draggable={false} className={`h-full w-full object-cover ${scale}`} />
+          <span className="absolute inset-0 bg-gradient-to-t from-[#090b20]/90 via-[#090b20]/10 to-[#090b20]/10" />
+          <span className={`absolute left-2.5 top-2.5 rounded-md border border-white/30 px-2 py-1 text-[9px] font-black uppercase tracking-[0.08em] text-white shadow-md ${accent}`}>
+            {tag}
+          </span>
+          <span className="absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2">
+            <span className="font-display text-[24px] font-extrabold leading-none text-white drop-shadow-[0_2px_3px_rgba(0,0,0,0.85)] sm:text-[27px]">
+              {name}
+            </span>
+            <span className="rounded-md border border-white/40 bg-[#090b20]/70 px-2 py-1 text-[9px] font-black uppercase tracking-[0.08em] text-white">
+              Soon
+            </span>
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2 px-2.5 py-2.5 sm:px-3">
+          <span className="min-w-0 truncate text-[11px] font-bold text-[#585565]">{name} · 1v1</span>
+          <span className="min-w-[78px] rounded-lg border border-dashed border-[#d8c78f] px-4 py-1.5 text-center text-[11px] font-bold text-[#8a7a4a]">
+            Coming soon
+          </span>
+        </div>
+      </article>
+    );
+  }
 
   return (
     <article

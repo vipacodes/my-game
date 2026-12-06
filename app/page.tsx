@@ -156,6 +156,18 @@ export default async function Home({
             : g.slug === "pool"
               ? "emerald"
               : "zinc";
+      if (g.unavailable) {
+        return {
+          key: `game-${g.slug}`,
+          eyebrow: `${tile.tag} arena · coming soon`,
+          title: `${g.name} is being rebuilt`,
+          sub: g.unavailable,
+          ctaHref: "/games",
+          ctaLabel: "See all games",
+          img: GAME_ART[g.slug] ?? GAME_ART.chess,
+          tone,
+        };
+      }
       return {
         key: `game-${g.slug}`,
         eyebrow: `${tile.tag} arena · game spotlight`,
@@ -192,7 +204,7 @@ export default async function Home({
       key: "free-practice-promo",
       eyebrow: "ArenaHub highlight · always free",
       title: "Warm up before you put credits in play",
-      sub: "Practice all five games without choosing or spending an entry amount.",
+      sub: "Practice every open game without choosing or spending an entry amount.",
       ctaHref: "/practice",
       ctaLabel: "Start free practice",
       img: GAME_ART.match3,
@@ -264,6 +276,7 @@ export default async function Home({
               openRooms={openRoomCountByGame.get(g.slug) ?? 0}
               practiceAction={createPracticeAction}
               initialOpen={selected}
+              unavailable={g.unavailable ?? null}
             />
           );
         })}

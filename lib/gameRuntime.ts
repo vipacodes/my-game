@@ -71,6 +71,7 @@ export async function createRoom(input: {
 }): Promise<number> {
   if (!hasGame(input.game)) throw new Error(`Unknown game: ${input.game}`);
   const mod = getGame(input.game);
+  if (mod.unavailable) throw new Error(mod.unavailable);
   const fee = Math.max(0, Math.floor(input.entryFee ?? 0));
   const structure = input.prizeStructure ?? [{ place: 1, pct: 100 }];
 
@@ -511,7 +512,7 @@ export async function roomView(roomId: number, userId: number | null) {
 
   // Timed reads project the current clock in memory. Ordinary polls must not
   // lock and rewrite the same room row: with two players polling sub-second,
-  // that makes reads contend with every move in chess, quiz, match-3 and penalty.
+  // that makes reads contend with every move in chess, quiz and match-3.
   // We only take the room lock when a tick actually changes game state. Chess
   // clock deltas are derived for the response and persisted with the next move
   // or once, at timeout.
@@ -598,6 +599,7 @@ export async function roomView(roomId: number, userId: number | null) {
     game: room.game,
     gameName: mod.name,
     gameTagline: mod.tagline,
+    unavailable: mod.unavailable ?? null,
     title: room.title,
     state: room.state,
     isPractice: Number(room.is_practice) === 1,
@@ -678,6 +680,8 @@ export async function rematchRoom(roomId: number, userId: number): Promise<void>
     const room = await r.get<RoomRow>("SELECT * FROM game_rooms WHERE id=$1 FOR UPDATE", [roomId]);
     if (!room) throw new Error("Match not found.");
     if (room.state !== "finished") throw new Error("Only finished matches can be rematched.");
+    const mod = getGame(room.game);
+    if (mod.unavailable) throw new Error(mod.unavailable);
     const players = await r.all<RoomPlayer>(
       `SELECT p.user_id, p.seat, p.paid_credits, u.username, u.display_name, u.avatar_key
        FROM game_room_players p JOIN users u ON u.id = p.user_id
@@ -705,7 +709,6 @@ export async function rematchRoom(roomId: number, userId: number): Promise<void>
     const stamps = players.map((p) => Number(votes[String(p.user_id)] ?? 0));
     const bothVoted = players.length >= 2 && stamps.every((stamp) => stamp > 0);
     if (bothVoted && Math.max(...stamps) - Math.min(...stamps) <= 10_000) {
-      const mod = getGame(room.game);
       const config = JSON.parse(room.config_json || "{}");
       if (room.game === "quiz") config.bank = await loadQuestionBank(config, r);
       const seed = newSeed();

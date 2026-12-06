@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { all } from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { createTournamentAction } from "../actions";
+import { GAME_LIST } from "@/lib/games";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,11 @@ export default async function CreatePage({
   const sp = await searchParams;
   const error = sp.error ? String(sp.error) : null;
 
-  const games = (await all("SELECT * FROM games ORDER BY status='active' DESC, id ASC")) as any[];
+  // Only games that are playable in code can host a bracket (catalogue placeholders can't).
+  const playable = new Set(GAME_LIST.filter((g) => !g.unavailable).map((g) => g.slug));
+  const games = ((await all("SELECT * FROM games ORDER BY status='active' DESC, id ASC")) as any[]).filter((g) =>
+    playable.has(String(g.slug))
+  );
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
