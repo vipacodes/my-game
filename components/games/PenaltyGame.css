@@ -1,0 +1,618 @@
+/* Penalty Duel — upgraded from the original PenaltyGame.css.
+   Keeps every original class name (.penalty-game, .game-header, .game-score,
+   .game-scene, .game-controls) and extends them for the new HUD. */
+
+.penalty-game {
+  --pitch-dark: #0d1712;
+  --panel: #17251e;
+  --panel-2: #1d2f26;
+  --ink: #eaf6ef;
+  --mint: #45e58b;
+  --sky: #54a9ff;
+  --danger: #ff6b6b;
+  --amber: #ffc857;
+
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  min-height: 600px;
+  background: var(--pitch-dark);
+  color: var(--ink);
+  font-family: "Segoe UI", Arial, sans-serif;
+  overflow: hidden;
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ------------------------------------------------------------- header */
+
+.game-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px;
+  background: linear-gradient(180deg, #1b2a22, var(--panel));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.game-header h2 {
+  letter-spacing: 3px;
+  font-size: 18px;
+  margin: 0;
+  font-weight: 800;
+}
+
+.mode-chip {
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(69, 229, 139, 0.12);
+  color: var(--mint);
+  border: 1px solid rgba(69, 229, 139, 0.3);
+  white-space: nowrap;
+}
+
+.game-score {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.vs {
+  font-size: 10px;
+  opacity: 0.45;
+  letter-spacing: 1px;
+}
+
+.score-side {
+  --accent: var(--mint);
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas:
+    "label score"
+    "marks left";
+  align-items: center;
+  gap: 0 8px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  transition: border-color 0.2s, background 0.2s, transform 0.2s;
+}
+
+.score-side.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  transform: translateY(-1px);
+}
+
+.score-side small {
+  grid-area: label;
+  font-size: 9px;
+  letter-spacing: 1.2px;
+  opacity: 0.65;
+}
+
+.score-side strong {
+  grid-area: score;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--accent);
+  text-align: right;
+}
+
+.score-side .marks {
+  grid-area: marks;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: var(--accent);
+  opacity: 0.9;
+}
+
+.score-side .left {
+  grid-area: left;
+  font-size: 9px;
+  opacity: 0.45;
+  text-align: right;
+}
+
+/* -------------------------------------------------------------- stage */
+
+.stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+.game-scene {
+  width: 100%;
+  height: 100%;
+  min-height: 420px;
+  flex: 1 1 auto;
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.game-scene:active {
+  cursor: grabbing;
+}
+
+.stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* Swipe feedback drawn over the pitch. */
+.swipe-trail {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+
+.swipe-line {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 3px;
+  border-radius: 3px;
+  transform-origin: center;
+  background: linear-gradient(90deg, rgba(69, 229, 139, 0), var(--mint));
+  box-shadow: 0 0 18px rgba(69, 229, 139, 0.6);
+  transition: width 60ms linear;
+}
+
+.swipe-power {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--mint);
+  background: rgba(0, 0, 0, 0.45);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+/* ------------------------------------------------------------ overlays */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 40%, rgba(8, 18, 14, 0.72), rgba(8, 18, 14, 0.92));
+  backdrop-filter: blur(3px);
+  padding: 18px;
+  z-index: 5;
+  animation: fade-in 0.18s ease-out;
+}
+
+.overlay-card {
+  width: min(420px, 100%);
+  background: linear-gradient(180deg, rgba(29, 47, 38, 0.98), rgba(16, 27, 21, 0.98));
+  border: 1px solid rgba(69, 229, 139, 0.18);
+  border-radius: 18px;
+  padding: 22px;
+  text-align: center;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--mint);
+  text-transform: uppercase;
+}
+
+.overlay-card h3 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  line-height: 1.25;
+  color: #fff;
+}
+
+.handoff-copy {
+  margin: 0 0 16px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgba(234, 246, 239, 0.72);
+}
+
+.final-score {
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  margin: 0 0 4px;
+}
+
+.overlay-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* Result banner */
+.banner {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: grid;
+  gap: 2px;
+  padding: 10px 26px;
+  border-radius: 14px;
+  text-align: center;
+  background: rgba(6, 14, 10, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  animation: banner-in 0.28s cubic-bezier(0.2, 1.4, 0.4, 1);
+  pointer-events: none;
+}
+
+/* The replay button lives inside the banner, so it must stay clickable. */
+.banner-actions,
+.banner-actions button {
+  pointer-events: auto;
+}
+
+.banner span {
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 4px;
+}
+
+.banner small {
+  font-size: 10px;
+  letter-spacing: 1.4px;
+  opacity: 0.7;
+  text-transform: uppercase;
+}
+
+.banner.goal span {
+  color: var(--mint);
+  text-shadow: 0 0 22px rgba(69, 229, 139, 0.65);
+}
+
+.banner.save span {
+  color: var(--amber);
+  text-shadow: 0 0 22px rgba(255, 200, 87, 0.55);
+}
+
+.banner.miss span {
+  color: var(--danger);
+  text-shadow: 0 0 22px rgba(255, 107, 107, 0.5);
+}
+
+/* ------------------------------------------------------------ controls */
+
+.game-controls {
+  padding: 14px 20px 20px;
+  text-align: center;
+  background: linear-gradient(180deg, var(--panel), #101b15);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.game-controls h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  letter-spacing: 0.4px;
+  color: #fff;
+}
+
+.game-controls h3.flight {
+  color: var(--amber);
+}
+
+.game-controls .hint {
+  margin: 0 auto 10px;
+  max-width: 520px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: rgba(234, 246, 239, 0.6);
+}
+
+.power-meter {
+  height: 5px;
+  width: min(320px, 70%);
+  margin: 0 auto 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.power-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--mint), var(--amber), var(--danger));
+  transition: width 80ms linear;
+}
+
+.control-row {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.game-controls button,
+.overlay-card button {
+  padding: 12px 26px;
+  border: none;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.12s, background 0.2s, opacity 0.2s;
+}
+
+button.primary {
+  background: #19b765;
+  color: #06120c;
+}
+
+button.primary:hover {
+  background: #22d476;
+  transform: translateY(-1px);
+}
+
+button.primary:active {
+  transform: translateY(0);
+}
+
+button.primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button.ghost {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+button.ghost:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.swipe-prompt {
+  font-size: 12px;
+  letter-spacing: 1.4px;
+  color: var(--mint);
+  text-transform: uppercase;
+  animation: pulse 1.8s ease-in-out infinite;
+}
+
+.round-line {
+  margin: 12px 0 0;
+  font-size: 10.5px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: rgba(234, 246, 239, 0.42);
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes banner-in {
+  from { opacity: 0; transform: translateX(-50%) scale(0.86); }
+  to { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+
+/* --------------------------------------------------------- responsive */
+
+@media (max-width: 760px) {
+  .penalty-game {
+    min-height: 100vh;
+    min-height: 100dvh;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .game-header {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .game-header h2 {
+    font-size: 14px;
+    letter-spacing: 2px;
+  }
+
+  .mode-chip {
+    font-size: 8.5px;
+    padding: 3px 7px;
+  }
+
+  .game-score {
+    gap: 6px;
+  }
+
+  .score-side {
+    padding: 4px 8px;
+  }
+
+  .score-side strong {
+    font-size: 20px;
+  }
+
+  .game-scene {
+    min-height: 0;
+    height: auto;
+  }
+
+  .banner span {
+    font-size: 22px;
+    letter-spacing: 2px;
+  }
+
+  .banner {
+    top: 9%;
+    padding: 8px 18px;
+  }
+
+  .game-controls {
+    padding: 10px 12px calc(14px + env(safe-area-inset-bottom));
+  }
+
+  .control-row button {
+    padding: 11px 16px;
+    font-size: 12px;
+  }
+
+  .overlay-card {
+    padding: 18px;
+  }
+
+  .overlay-card h3 {
+    font-size: 19px;
+  }
+}
+
+@media (max-width: 380px) {
+  .mode-chip {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipe-prompt { animation: none; }
+  .overlay { animation: none; }
+  .banner { animation: none; }
+}
+
+/* ---- free kicks, panenka, replay, day/night, challenge (v2 additions) ---- */
+
+.game-score.hidden {
+  visibility: hidden;
+}
+
+button.ghost.small {
+  padding: 8px 16px;
+  font-size: 12px;
+}
+
+.chip-btn {
+  background: linear-gradient(180deg, rgba(255, 214, 92, 0.16), rgba(255, 214, 92, 0.06));
+  border: 1px solid rgba(255, 214, 92, 0.45) !important;
+  color: #ffd65c;
+}
+
+.chip-btn:hover {
+  background: rgba(255, 214, 92, 0.26);
+}
+
+.banner-actions {
+  margin-top: 8px;
+  display: flex;
+  justify-content: center;
+}
+
+.replay-badge {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(6, 14, 10, 0.72);
+  border: 1px solid rgba(108, 245, 192, 0.5);
+  color: #9ff7d0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  pointer-events: none;
+  animation: replayPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes replayPulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+.level-strip {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.level-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 44px;
+  padding: 6px 8px !important;
+  border-radius: 9px !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: #cfe6da;
+  line-height: 1.1;
+}
+
+.level-pill b {
+  font-size: 12px;
+}
+
+.level-pill .stars {
+  font-size: 9px;
+  color: #ffd65c;
+  letter-spacing: -0.5px;
+}
+
+.level-pill.done {
+  border-color: rgba(255, 214, 92, 0.4) !important;
+}
+
+.level-pill.current {
+  background: rgba(25, 183, 101, 0.24) !important;
+  border-color: #22d476 !important;
+  color: #fff;
+}
+
+@media (max-width: 560px) {
+  .level-pill {
+    min-width: 36px;
+    padding: 5px 6px !important;
+  }
+
+  .level-pill .stars {
+    font-size: 8px;
+  }
+}
