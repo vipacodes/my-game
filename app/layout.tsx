@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Barlow, Barlow_Condensed } from "next/font/google";
 import "./globals.css";
+import "./pool-mobile.css";
 import { currentUser } from "@/lib/session";
 import { MobileNav } from "@/components/MobileNav";
 import { HeaderNav } from "@/components/HeaderNav";

@@ -78,6 +78,19 @@ const POCKETS: [number, number][] = [
 export const groupOf = (id: number): Group | "eight" | "cue" =>
   id === 0 ? "cue" : id === 8 ? "eight" : id < 8 ? "solid" : "stripe";
 
+/** Convert a touch/mouse pull vector (screen/table coordinates, y down) into a shot. */
+export function shotFromPull(dx: number, dy: number): { angle: number; power: number } | null {
+  const distance = Math.hypot(dx, dy);
+  const minPull = 8;
+  const fullPowerPull = 48;
+  if (!Number.isFinite(distance) || distance < minPull) return null;
+  return {
+    // Pull away from the target; the cue sends the ball in the opposite direction.
+    angle: (Math.atan2(-dy, -dx) * 180) / Math.PI,
+    power: Math.min(1, Math.max(0.08, (distance - minPull) / (fullPowerPull - minPull))),
+  };
+}
+
 function standardRack(seed: number): Ball[] {
   const balls: Ball[] = [];
   const cueY = TABLE_H / 2;
@@ -305,7 +318,7 @@ function repositionCue(state: PoolState, seat: Seat): void {
 
 export const pool: GameModule<PoolConfig, PoolState> = {
   slug: "pool",
-  name: "8 Ball Pool",
+  name: "Eight-Ball",
   tagline: "Classic 8-ball pool",
   maxPlayers: 2,
   defaults: DEFAULT_CONFIG,
@@ -475,7 +488,7 @@ export const pool: GameModule<PoolConfig, PoolState> = {
   view: poolView,
 };
 
-export function poolView(state: PoolState, seat: Seat) {
+export function poolView(state: PoolState, seat: Seat | null) {
   const cue = state.balls[0];
   return {
     table: { w: TABLE_W, h: TABLE_H, r: BALL_R, pockets: POCKETS, pocketR: POCKET_R },
