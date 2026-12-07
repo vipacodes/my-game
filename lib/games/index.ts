@@ -34,6 +34,8 @@ export { chessView } from "./chess";
 export { match3View } from "./match3";
 export { quizView } from "./quiz";
 export { poolView } from "./pool";
+export { penaltyView } from "./penalty";
+export type { PenaltyState, PenaltyConfig, PenaltyKick, PenaltyTarget } from "./penalty";
 export type { ChessState, ChessConfig } from "./chess";
 export type { Match3State, Match3Config, Cell } from "./match3";
 export type { QuizState, QuizConfig, Question } from "./quiz";

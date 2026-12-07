@@ -8,6 +8,7 @@ import { ChessBoard } from "./games/ChessBoard";
 import { Match3Board } from "./games/Match3Board";
 import { QuizBoard } from "./games/QuizBoard";
 import { PoolTable } from "./games/PoolTable";
+import { PenaltyBoard } from "./games/PenaltyBoard";
 import { LoadingOverlay } from "./LoadingOverlay";
 import { sfx, soundEnabled, setSoundEnabled } from "./games/sound";
 import { PracticeDifficultyControl } from "./games/PracticeButton";
@@ -18,6 +19,7 @@ const POLL_MS: Record<string, number> = {
   match3: 1000,
   chess: 900,
   pool: 1200,
+  penalty: 850,
 };
 
 type View = any;
@@ -72,7 +74,7 @@ function viewSig(v: View): string {
         b: Math.floor(Number(gs.clocks.b ?? 0) / 1000),
       };
     }
-    for (const key of ["msLeft", "roundMsLeft", "sessionMsLeft", "countdownMsLeft", "feedbackMsLeft"] as const) {
+    for (const key of ["msLeft", "roundMsLeft", "sessionMsLeft", "countdownMsLeft", "feedbackMsLeft", "turnMsLeft"] as const) {
       if (typeof gs[key] === "number") stableGameState[key] = Math.floor(gs[key] / 1000);
     }
     // Some views include a fresh `now` value on every read; it is not game
@@ -431,9 +433,9 @@ export function GameClient({
     <div
       className={
         immersiveQuiz
-          ? "fixed inset-0 z-50 flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden overscroll-none bg-[#060b14] text-slate-100"
+          ? "fixed inset-0 z-50 flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden overscroll-none bg-[#060b14] text-[#f7f4e9]"
           : immersiveChess
-            ? "fixed inset-0 z-50 flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden overscroll-none bg-[#061116] px-2 text-slate-100 sm:px-4"
+            ? "fixed inset-0 z-50 flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden overscroll-none bg-[#061116] px-2 text-[#f7f4e9] sm:px-4"
             : "space-y-5"
       }
       style={
@@ -724,6 +726,9 @@ export function GameClient({
               {view.game === "pool" && (
                 <PoolTable view={view} me={me} onAct={act} busy={sending} />
               )}
+              {view.game === "penalty" && (
+                <PenaltyBoard view={view} me={me} onAct={act} busy={sending} />
+              )}
               </div>
             </div>
           )}
@@ -986,7 +991,7 @@ function StatusPill({ state }: { state: string }) {
 /** Catalogue placeholder reached through an old room link: nothing to play yet. */
 function GameUnavailable({ name, reason }: { name: string; reason: string }) {
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-3xl border border-zinc-800 bg-[#0D1017] px-6 py-12 text-center text-slate-100 shadow-xl">
+    <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-3xl border border-zinc-800 bg-[#0D1017] px-6 py-12 text-center text-[#f7f4e9] shadow-xl">
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-400">Coming soon</p>
       <h1 className="font-data text-3xl font-extrabold tracking-tight">{name}</h1>
       <p className="text-sm leading-relaxed text-zinc-400">{reason}</p>

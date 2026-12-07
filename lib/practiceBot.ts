@@ -30,6 +30,7 @@ const PACING: Record<string, number> = {
   match3: 1400,
   quiz: 2000,
   pool: 1500,
+  penalty: 1100,
 };
 
 export type Difficulty = "easy" | "medium" | "hard";
@@ -345,6 +346,55 @@ export async function botStep(roomId: number, force = false): Promise<void> {
           power: diff === "medium" ? 0.5 + Math.random() * 0.3 : 0.35 + Math.random() * 0.4,
           spin: 0,
         };
+      }
+      break;
+    }
+    case "penalty": {
+      const kickIndex = Number(state.kicksLog?.length ?? 0);
+      const kicker = (kickIndex % 2 === 0 ? Number(state.firstShooter) : 1 - Number(state.firstShooter)) as number;
+      const keeper = 1 - kicker;
+      const priorKicks = (state.kicksLog ?? []) as {
+        kicker: number;
+        keeper: number;
+        shot?: { target: { x: number; y: number } };
+        save?: { target: { x: number; y: number } };
+      }[];
+      if (Number(bot.seat) === kicker) {
+        if (state.pending?.shot) return;
+        const lastDive = priorKicks.slice().reverse().find((kick) => Number(kick.keeper) === keeper)?.save?.target;
+        let target: { x: number; y: number };
+        if (diff === "easy") {
+          target = { x: 0.5, y: 0.62 };
+        } else if (lastDive) {
+          target = { x: Number(lastDive.x) < 0.5 ? 0.88 : 0.12, y: diff === "hard" ? 0.15 : 0.32 };
+        } else if (diff === "hard") {
+          target = kickIndex % 4 < 2 ? { x: 0.08, y: 0.12 } : { x: 0.92, y: 0.12 };
+        } else {
+          target = Math.random() < 0.5 ? { x: 0.16, y: 0.26 } : { x: 0.84, y: 0.26 };
+        }
+        payload = { type: "shoot", target, power: diff === "easy" ? 0.34 : diff === "medium" ? 0.62 : 0.92, kickIndex };
+      } else {
+        if (state.pending?.save) return;
+        // The bot only learns the human's previous resolved shots; it never
+        // reads the current hidden shot intent while choosing where to dive.
+        const lastShot = priorKicks.slice().reverse().find((kick) => Number(kick.kicker) !== Number(bot.seat))?.shot?.target;
+        let target: { x: number; y: number };
+        let effort: number;
+        if (diff === "easy") {
+          target = { x: 0.5, y: 0.52 };
+          effort = 0.32;
+        } else if (lastShot) {
+          const noise = diff === "hard" ? 0 : (Math.random() - 0.5) * 0.28;
+          target = {
+            x: Math.max(0.04, Math.min(0.96, Number(lastShot.x) + noise)),
+            y: Math.max(0.04, Math.min(0.96, Number(lastShot.y) + noise * 0.5)),
+          };
+          effort = diff === "hard" ? 0.96 : 0.62;
+        } else {
+          target = { x: Math.random() < 0.5 ? 0.32 : 0.68, y: 0.38 + Math.random() * 0.25 };
+          effort = 0.58;
+        }
+        payload = { type: "save", target, effort, kickIndex };
       }
       break;
     }

@@ -3,7 +3,7 @@
  *
  * For each first-party game: create a free room, seat two real users, start it,
  * apply a REAL legal action through the runtime, and assert the persisted state
- * changed. Test rooms are deleted afterwards. Finally, four open lobbies are
+ * changed. Test rooms are deleted afterwards. Finally, five open lobbies are
  * left behind (one per game) so the owner can join and playtest from the UI.
  *
  * Run:  set -a; source .env.local; set +a; npx tsx scripts/e2e-rooms.ts
@@ -152,6 +152,13 @@ async function exerciseGame(slug: string, adminId: number, otherId: number) {
     await submitAction(roomId, uid, { type: "shoot", angle: 27, power: 0.8, spin: 0 });
     const after = JSON.stringify(await rawState(roomId));
     check("pool: break shot persisted", after !== before);
+  } else if (slug === "penalty") {
+    const st = await rawState(roomId);
+    const seat = Number(st?.firstShooter ?? 0);
+    const uid = await userIdInRoom(roomId, seat);
+    await submitAction(roomId, uid, { type: "shoot", target: { x: 0.12, y: 0.18 }, power: 0.7, kickIndex: st.kicksLog.length });
+    const after = await rawState(roomId);
+    check("penalty: swipe intent is stored privately", after.pending?.shot?.target?.x === 0.12 && after.kicksLog.length === 0);
   }
 
   // Illegal action must be rejected without corrupting state.
@@ -163,6 +170,10 @@ async function exerciseGame(slug: string, adminId: number, otherId: number) {
     if (slug === "pool") await submitAction(roomId, adminId, { type: "shoot", angle: 0, power: 99 });
     if (slug === "quiz") await submitAction(roomId, adminId, { text: "x" });
     if (slug === "match3") await submitAction(roomId, await userIdInRoom(roomId, 1), { from: [7, 7], to: [0, 0] });
+    if (slug === "penalty") {
+      const st = await rawState(roomId);
+      await submitAction(roomId, adminId, { type: "shoot", target: { x: 0.5, y: 0.5 }, power: 0.6, kickIndex: st.kicksLog.length });
+    }
   } catch {
     rejected = true;
   }
@@ -219,7 +230,7 @@ async function paidSplitTest(adminId: number, otherId: number) {
 async function practiceAllGamesTest(adminId: number) {
   console.log("\n=== practice bots (all games) ===");
   const botId = await ensurePracticeBot();
-  for (const slug of ["chess", "match3", "quiz", "pool"]) {
+  for (const slug of ["chess", "match3", "quiz", "pool", "penalty"]) {
     const roomId = await createRoom({
       game: slug,
       hostId: adminId,
@@ -264,6 +275,9 @@ async function practiceAllGamesTest(adminId: number) {
             /* occasional illegal random shot is fine */
           }
         }
+      } else if (slug === "penalty") {
+        // Either role is a real move: the bot commits one hidden swipe per kick.
+        await botStep(roomId, true);
       }
       progressed = JSON.stringify(await rawState(roomId)) !== before;
     }
@@ -639,7 +653,7 @@ async function levelsTest() {
 
   const otherId = await userIdOf("tunde_pro");
 
-  for (const slug of ["chess", "match3", "quiz", "pool"]) {
+  for (const slug of ["chess", "match3", "quiz", "pool", "penalty"]) {
     await exerciseGame(slug, adminId, otherId);
   }
 
@@ -653,15 +667,16 @@ async function levelsTest() {
   // Clean any notifications left by the probes.
   await run("DELETE FROM notifications WHERE body LIKE $1", ["%E2E %"]);
 
-  // Leave four open lobbies for the owner to playtest.
+  // Leave five open lobbies for the owner to playtest.
   console.log("\n=== open lobbies for playtesting ===");
   const titles: Record<string, string> = {
-    chess: "Chess — open lobby",
-    match3: "Gem Rush — open lobby",
-    quiz: "Quiz — open lobby",
-    pool: "Eight-Ball — open lobby",
+    chess: "Chess - open lobby",
+    match3: "Gem Rush - open lobby",
+    quiz: "Quiz - open lobby",
+    pool: "Eight-Ball - open lobby",
+    penalty: "Penalty Duel - open lobby",
   };
-  for (const slug of ["chess", "match3", "quiz", "pool"]) {
+  for (const slug of ["chess", "match3", "quiz", "pool", "penalty"]) {
     // Remove a previous lobby of the same game so reruns stay tidy.
     const old = await all("SELECT id FROM game_rooms WHERE game=$1 AND title=$2", [slug, titles[slug]]);
     for (const o of old as any[]) await cleanupRoom(Number(o.id));
