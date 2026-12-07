@@ -367,6 +367,7 @@ export function ChessBoard({
   // unseated viewers use the standard White-at-bottom perspective.
   const whiteDown = iAmWhite;
   const fullscreen = view.state === "playing";
+  const showPracticePlayerStrip = view.isPractice && (fullscreen || finished);
   const canResign = hasSeat && view.state === "playing";
   const moveHistory: string[] = Array.isArray(gs.moves) ? gs.moves : [];
   const myColour = iAmWhite ? "w" : "b";
@@ -511,7 +512,7 @@ export function ChessBoard({
     >
       {/* Practice chrome header, or clocks for hosted/ranked rooms */}
       {view.isPractice ? (
-        fullscreen ? null : (
+        fullscreen || finished ? null : (
           <PracticeHeader
             difficulty={view.practiceDifficulty ?? "medium"}
             myTurn={myTurn}
@@ -559,9 +560,9 @@ export function ChessBoard({
         </div>
       )}
 
-      {fullscreen && view.isPractice && (
+      {showPracticePlayerStrip && (
         <div
-          className="flex w-full max-w-[720px] flex-1 items-center justify-center"
+          className={`mx-auto flex w-full items-center justify-center ${fullscreen ? "max-w-[720px] flex-1" : "max-w-[540px]"}`}
           style={{ minHeight: 72, maxHeight: "min(24dvh, 300px)" }}
         >
           <PracticePlayerStrip

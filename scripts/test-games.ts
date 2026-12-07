@@ -202,6 +202,37 @@ console.log("\n=== CHESS RULES REGRESSIONS ===");
   play(stalemate, 17, 10, 0); // Qc7
   check("stalemate is a draw, not a win", stalemate.result?.winner === null && /stalemate/i.test(stalemate.result.reason), JSON.stringify(stalemate.result));
 
+  // Reconstruct the final board shown in the user's screenshot: Qe2-c4#,
+  // with the black king on d4. Both sides still have all 16 pieces, but the
+  // queen is protected by the bishop on f1 and every king escape is covered.
+  const screenshotMate = emptyPosition(3); // White is seat 1; Black is seat 0.
+  for (const [square, piece] of [
+    [0, "bR"], [1, "bN"], [2, "bB"], [3, "bQ"], [5, "bB"], [6, "bN"], [7, "bR"],
+    [8, "bP"], [9, "bP"], [10, "bP"], [11, "bP"], [13, "bP"], [14, "bP"], [15, "bP"],
+    [28, "bP"], [35, "bK"],
+    [34, "wQ"], [36, "wP"], [39, "wP"], [42, "wN"], [45, "wP"],
+    [48, "wP"], [49, "wP"], [50, "wP"], [51, "wP"], [54, "wP"],
+    [56, "wR"], [58, "wB"], [60, "wK"], [61, "wB"], [62, "wN"], [63, "wR"],
+  ] as const) screenshotMate.board[square] = piece;
+  screenshotMate.turn = "b";
+  check(
+    "screenshot board position is checkmate without any captures",
+    inCheck(screenshotMate.board, "b") && legalMoves(screenshotMate, "b").length === 0 &&
+      screenshotMate.captures?.w.length === 0 && screenshotMate.captures?.b.length === 0
+  );
+
+  const screenshotMateBefore = emptyPosition(3);
+  screenshotMateBefore.board = screenshotMate.board.slice();
+  screenshotMateBefore.board[34] = "";
+  screenshotMateBefore.board[52] = "wQ";
+  play(screenshotMateBefore, 52, 34, 1); // Qe2-c4#; White is seat 1.
+  check(
+    "screenshot's Qe2-c4 move records mate for White, not Black",
+    screenshotMateBefore.moves.at(-1) === "Qc4#" && screenshotMateBefore.result?.winner === 1 &&
+      screenshotMateBefore.captures?.w.length === 0 && screenshotMateBefore.captures?.b.length === 0,
+    JSON.stringify({ move: screenshotMateBefore.moves.at(-1), result: screenshotMateBefore.result })
+  );
+
   // A checking move with legal king replies is only check, never checkmate.
   // No capture is involved in this position.
   const checkWithEscape = emptyPosition();
