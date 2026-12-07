@@ -19,12 +19,12 @@ export function Countdown({ target }: { target: string | null }) {
 
   const ms = left;
   if (ms === null) {
-    return <span className="rounded-md bg-[#191923]/90 px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums text-white">--:--:--</span>;
+    return <span className="rounded-md bg-[#191923]/90 px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-white">--:--:--</span>;
   }
   if (ms <= 0) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-md bg-[#D5F26E] px-2.5 py-1 text-[11px] font-extrabold text-[#171821]">
-        <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-[#171821]" />
+      <span className="inline-flex items-center gap-1.5 rounded-md bg-[#D5F26E] px-2.5 py-1 text-xs font-extrabold text-[#171821]">
+        <span className="h-1.5 w-1.5 rounded-full bg-[#171821]" />
         Live now
       </span>
     );
@@ -36,7 +36,7 @@ export function Countdown({ target }: { target: string | null }) {
   const s = total % 60;
   const core = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md bg-[#191923]/90 px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums text-[#D5F26E]">
+    <span className="inline-flex items-center gap-1.5 rounded-md bg-[#191923]/90 px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-[#D5F26E]">
       <svg viewBox="0 0 24 24" className="h-3 w-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
         <circle cx="12" cy="12" r="9" />
         <path d="M12 7v5l3 2" strokeLinecap="round" />
