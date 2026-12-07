@@ -809,7 +809,7 @@ console.log("\n=== PENALTY DUEL ===");
   check("five kicks each by default with a 15-second aim clock", penalty.init(2, cfg).config.kicksPerPlayer === 5 && penalty.init(2, cfg).config.turnMs === 15_000);
   check("host kick counts snap to 3, 5 or 10", penalty.init(2, { ...cfg, kicksPerPlayer: 4 }).config.kicksPerPlayer === 5 && penalty.init(2, { ...cfg, kicksPerPlayer: 9 }).config.kicksPerPlayer === 10);
   check("seed assigns a balanced first shooter", s.firstShooter === 0 && penalty.init(3, cfg).firstShooter === 1);
-  check("flight time shrinks as power rises", penaltyFlightMs(0) === 1500 && penaltyFlightMs(1) === 750);
+  check("flight time shrinks as power rises", penaltyFlightMs(0) === 1700 && penaltyFlightMs(1) === 900);
   const ballStart = penaltyBallAt({ x: 0.1, y: 0.1 }, 0.8, 0);
   const ballEnd = penaltyBallAt({ x: 0.1, y: 0.1 }, 0.8, 1);
   check("shared ball flight runs spot -> target", ballStart.x === 0.5 && ballStart.z === 0 && Math.abs(ballEnd.x - 0.1) < 1e-9 && ballEnd.z === 1 && Math.abs(ballEnd.y - 0.1) < 1e-9);
@@ -870,14 +870,15 @@ console.log("\n=== PENALTY DUEL ===");
   }
   check("a second shot cannot be submitted during flight", secondShotRejected);
 
-  penalty.action(s, 1, actor(1), { type: "save", target: { x: 0.08, y: 0.12 }, effort: 0.9, kickIndex: 0 }, clock + 30);
-  let secondSaveRejected = false;
+  penalty.action(s, 1, actor(1), { type: "save", target: { x: 0.92, y: 0.88 }, effort: 0.9, kickIndex: 0 }, clock + 30);
+  let adjustmentAccepted = true;
   try {
-    penalty.action(s, 1, actor(1), { type: "save", target: { x: 0.9, y: 0.9 }, effort: 0.9, kickIndex: 0 }, clock + 40);
+    // Keeper reads the flight and corrects the dive mid-air.
+    penalty.action(s, 1, actor(1), { type: "save", target: { x: 0.08, y: 0.12 }, effort: 0.9, kickIndex: 0 }, clock + 40);
   } catch {
-    secondSaveRejected = true;
+    adjustmentAccepted = false;
   }
-  check("only one dive per kick may be committed", secondSaveRejected);
+  check("the keeper may adjust the dive during flight", adjustmentAccepted);
   penalty.tick?.(s, clock + s.flightMs + 401);
   check("a keeper who reads the flight and reaches the ball saves it (+1 keeper point)", s.kicksLog[0]?.outcome === "saved" && s.points[1] === 1 && s.points[0] === 0);
   const revealEnd0 = s.deadlineAt;
@@ -902,6 +903,18 @@ console.log("\n=== PENALTY DUEL ===");
   // Fingertips on a rocket: touch is not a save when the ball spins in anyway.
   const deflected = playKick(s, { x: 0.12, y: 0.2 }, 0.92, { x: 0.25, y: 0.2 }, 0.5, 20);
   check("a weak fingertip touch on a powerful shot still ends in a goal", deflected?.outcome === "goal" && /deflected in/i.test(deflected?.reason ?? ""));
+
+  // Continuous tracking: updates streamed during flight move the glove for real.
+  {
+    const track = penalty.init(2, { ...cfg, kicksPerPlayer: 10 });
+    const t0 = Date.now() + 1000;
+    penalty.action(track, 0, actor(0), { type: "shoot", target: { x: 0.08, y: 0.12 }, power: 0.5, kickIndex: 0 }, t0);
+    penalty.action(track, 1, actor(1), { type: "save", target: { x: 0.5, y: 0.55 }, effort: 0.6, kickIndex: 0 }, t0 + 80);
+    penalty.action(track, 1, actor(1), { type: "save", target: { x: 0.2, y: 0.3 }, effort: 0.8, kickIndex: 0 }, t0 + 250);
+    penalty.action(track, 1, actor(1), { type: "save", target: { x: 0.08, y: 0.12 }, effort: 0.9, kickIndex: 0 }, t0 + 450);
+    penalty.tick?.(track, t0 + penaltyFlightMs(0.5) + 401);
+    check("tracking the ball through flight gets the keeper there in time", track.kicksLog[0]?.outcome === "saved" && track.points[1] === 1);
+  }
 
   // Woodwork and misses score nothing for either player.
   const postKick = playKick(s, { x: -0.02, y: 0.45 }, 0.6, { x: 0.5, y: 0.55 }, 0.8);

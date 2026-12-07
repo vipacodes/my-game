@@ -115,7 +115,7 @@ function KeeperFigure({
         <rect x="-27" y="-126" width="54" height="7" fill="#c9f04b" opacity="0.85" />
         {/* head */}
         <circle cx="0" cy="-172" r="13" fill="#d9a066" />
-        <path d="M-13 -174 A13 13 0 0 1 13 -174 L13 -178 A13 13 0 0 0 -13 -178 Z" fill="#20242b" />
+        <path d="M-13 -172 A13 13 0 0 1 13 -172 Z" fill="#20242b" />
         {/* arms + gloves */}
         <path d={`M-23 -146 L${gloveL.x} ${gloveL.y}`} stroke={kit} strokeWidth="10" strokeLinecap="round" />
         <path d={`M23 -146 L${gloveR.x} ${gloveR.y}`} stroke={kit} strokeWidth="10" strokeLinecap="round" />
@@ -166,7 +166,7 @@ function StrikerFigure({
       <path d="M25 -156 L42 -112" stroke={backView ? "#d9a066" : "#10382b"} strokeWidth="10" strokeLinecap="round" />
       {/* head */}
       <circle cx="0" cy="-180" r="13" fill="#d9a066" />
-      <path d="M-13 -182 A13 13 0 0 1 13 -182 L13 -186 A13 13 0 0 0 -13 -186 Z" fill="#6b4a2b" />
+      <path d="M-13 -180 A13 13 0 0 1 13 -180 Z" fill="#6b4a2b" />
     </g>
   );
 }
@@ -309,9 +309,11 @@ export function PenaltyBoard({
   const [drag, setDrag] = useState<{
     kind: "shoot" | "save";
     id: number;
+    kick: number;
     start: Pt;
     cur: Pt;
   } | null>(null);
+  const lastSaveSubmitRef = useRef(0);
   const [kbAim, setKbAim] = useState<PlanePt>({ x: 0.5, y: 0.45 });
   const [kbPower, setKbPower] = useState(0.65);
   const [kbActive, setKbActive] = useState(false);
@@ -461,7 +463,7 @@ export function PenaltyBoard({
   let keeperBlend = 0;
   let keeperTarget: PlanePt = { x: 0.5, y: 0.55 };
   if (phase === "flight" && drag?.kind === "save") {
-    keeperBlend = 0.55;
+    keeperBlend = 0.85;
     keeperTarget = keeperToPlane(drag.cur);
   } else if (phase === "flight" && keeperCam && myDive) {
     keeperBlend = 1;
@@ -490,9 +492,18 @@ export function PenaltyBoard({
       ? keeperToPlane(drag.cur)
       : strikerToPlane(drag.cur)
     : null;
+  // Power comes from how far you pull/flick from where your finger landed:
+  // a short pull places the shot, a long flick rockets it — the aim point
+  // itself stays wherever you release.
   const dragPower = drag
-    ? clamp(Math.hypot(drag.cur.x - SPOT_S.x, drag.cur.y - SPOT_S.y) / 430, 0.05, 1)
+    ? clamp(Math.hypot(drag.cur.x - drag.start.x, drag.cur.y - drag.start.y) / 320, 0.15, 1)
     : 0;
+
+  function submitSave(plane: PlanePt, kick: number) {
+    const effort = clamp(Math.hypot(plane.x - 0.5, (plane.y - 0.55) * 1.35) / 0.78, 0.3, 1);
+    lastSaveSubmitRef.current = Date.now();
+    void onAct({ type: "save", target: { x: r3(plane.x), y: r3(plane.y) }, effort: Math.round(effort * 100) / 100, kickIndex: kick });
+  }
 
   function onPointerDown(e: React.PointerEvent) {
     if (!interactive || drag) return;
@@ -502,26 +513,39 @@ export function PenaltyBoard({
     } catch {
       /* synthetic or already-released pointer — drag still tracks via move/up */
     }
-    setDrag({ kind: canShoot ? "shoot" : "save", id: e.pointerId, start: clientToScene(e), cur: clientToScene(e) });
+    const start = clientToScene(e);
+    const kind = canShoot ? "shoot" : "save";
+    setDrag({ kind, id: e.pointerId, kick: kickIndex, start, cur: start });
+    if (kind === "save") {
+      // Tracking starts on touch-down, not on release: the server chases
+      // every update at capped speed, so early commitment is real movement.
+      const plane = keeperToPlane(start);
+      setMyDive({ target: plane, at: Date.now() + offsetRef.current });
+      submitSave(plane, kickIndex);
+    }
   }
   function onPointerMove(e: React.PointerEvent) {
     if (!drag || e.pointerId !== drag.id) return;
-    setDrag({ ...drag, cur: clientToScene(e) });
+    const cur = clientToScene(e);
+    setDrag({ ...drag, cur });
+    if (drag.kind === "save" && Date.now() - lastSaveSubmitRef.current > 90) {
+      submitSave(keeperToPlane(cur), drag.kick);
+    }
   }
   function onPointerUp(e: React.PointerEvent) {
     if (!drag || e.pointerId !== drag.id) return;
     const finalPt = clientToScene(e);
     const plane = keeperCam ? keeperToPlane(finalPt) : strikerToPlane(finalPt);
     const kind = drag.kind;
+    const kick = drag.kick;
     setDrag(null);
     if (kind === "shoot") {
-      const power = clamp(Math.hypot(finalPt.x - SPOT_S.x, finalPt.y - SPOT_S.y) / 430, 0.05, 1);
-      if (power < 0.15) return; // tapped without drawing back — ignore as a kick
-      void onAct({ type: "shoot", target: { x: r3(plane.x), y: r3(plane.y) }, power: Math.round(power * 100) / 100, kickIndex });
+      const power = clamp(Math.hypot(finalPt.x - drag.start.x, finalPt.y - drag.start.y) / 320, 0.15, 1);
+      if (power < 0.18) return; // tapped without pulling — ignore as a kick
+      void onAct({ type: "shoot", target: { x: r3(plane.x), y: r3(plane.y) }, power: Math.round(power * 100) / 100, kickIndex: kick });
     } else {
-      const effort = clamp(Math.hypot(plane.x - 0.5, (plane.y - 0.55) * 1.35) / 0.78, 0.3, 1);
       setMyDive({ target: plane, at: Date.now() + offsetRef.current });
-      void onAct({ type: "save", target: { x: r3(plane.x), y: r3(plane.y) }, effort: Math.round(effort * 100) / 100, kickIndex });
+      submitSave(plane, kick);
     }
   }
 
@@ -555,7 +579,7 @@ export function PenaltyBoard({
   const oppName = (myRole === "shooter" ? keeperP : kickerP)?.name ?? "your opponent";
   let instruction = "";
   if (phase === "aim") {
-    if (myRole === "shooter") instruction = "Your kick — drag from the ball toward your corner, release to shoot.";
+    if (myRole === "shooter") instruction = "Your kick — drag toward your corner: short pull places it, long flick rockets it. Release to shoot.";
     else if (myRole === "keeper") instruction = `${oppName} is lining up… get set, then dive as the ball flies.`;
     else instruction = `${kickerP?.name ?? "The striker"} is lining up…`;
   } else if (phase === "flight") {
@@ -702,9 +726,9 @@ export function PenaltyBoard({
                   scale={1.15}
                   diveBlend={keeperBlend}
                   diveTarget={keeperTarget}
-                  kit="#10382b"
+                  kit="#d97c2e"
                 />
-                <StrikerFigure cx={445} groundY={622} scale={1.5} swing={phase === "flight" || phase === "reveal" ? swing : 0} backView />
+                <StrikerFigure cx={418} groundY={622} scale={1.5} swing={phase === "flight" || phase === "reveal" ? swing : 0} backView />
               </>
             )}
 
@@ -715,7 +739,7 @@ export function PenaltyBoard({
                 scale={2.05}
                 diveBlend={keeperBlend}
                 diveTarget={keeperTarget}
-                kit="#14171c"
+                kit="#d95f38"
               />
             ) : null}
 
@@ -808,7 +832,7 @@ export function PenaltyBoard({
       </div>
 
       <p className="px-1 text-center text-[11px] leading-relaxed text-[#8b887b]">
-        Drag from the ball to aim and set power, release to shoot · Keepers: drag to dive as the ball flies ·
+        Drag toward your corner: short pull = placed shot, long flick = power, release to shoot · Keepers: track the ball and dive with your finger as it flies ·
         Keyboard: arrow keys aim, Shift+↑/↓ power, Enter strikes or dives
       </p>
     </div>

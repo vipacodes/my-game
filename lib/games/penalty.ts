@@ -64,6 +64,11 @@ export interface PenaltySaveIntent {
   /** Server timestamp (ms) at which the dive was received; the keeper can
    *  only be as far as their dive could physically travel by ball arrival. */
   at?: number;
+  /** Every position update received during the flight, in order. The keeper
+   *  tracks the ball continuously; the glove chases these points at a
+   *  physically capped speed, so the outcome is the glove's true position
+   *  when the ball arrives — never a teleport. */
+  path?: { target: PenaltyTarget; effort: number; at: number }[];
   timedOut?: boolean;
 }
 
@@ -110,10 +115,11 @@ const DEFAULT_CONFIG: PenaltyConfig = {
   suddenDeath: true,
 };
 
-/** Flight time in ms for a shot of the given power (0..1): 1500ms .. 750ms. */
+/** Flight time in ms for a shot of the given power (0..1): 1700ms .. 900ms.
+ *  Long enough for a keeper on a 200ms poll to read the ball and move. */
 export function penaltyFlightMs(power: number): number {
   const p = Math.max(0, Math.min(1, Number(power) || 0));
-  return Math.round(1500 - 750 * p);
+  return Math.round(1700 - 800 * p);
 }
 
 /**
@@ -183,26 +189,47 @@ const POST_MARGIN = 0.045;
 const BAR_MARGIN = 0.055;
 const KEEPER_CENTER: PenaltyTarget = { x: 0.5, y: 0.55 };
 
+function moveToward(from: PenaltyTarget, to: PenaltyTarget, maxDist: number): PenaltyTarget {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist === 0 || maxDist <= 0) return { ...from };
+  const k = Math.min(1, maxDist / dist);
+  return { x: from.x + dx * k, y: from.y + dy * k };
+}
+
 /**
  * Where the keeper's glove physically is when the ball reaches the line.
- * The dive launches when the server receives it and travels at a speed set by
- * the keeper's commitment, so a late dive simply has not got there yet —
+ * The keeper starts at centre and chases each submitted target in turn at a
+ * speed set by that update's commitment. A single late dive therefore barely
+ * moves; continuous tracking through the flight genuinely arrives — but
  * nobody can teleport across goal after seeing the shot.
  */
 function keeperGloveAtArrival(state: PenaltyState, save: PenaltySaveIntent): PenaltyTarget {
   const flightStart = state.flightAt ?? save.at ?? 0;
   const arrival = flightStart + state.flightMs;
-  const launchedAt = save.timedOut ? arrival : (save.at ?? flightStart);
-  const travelS = Math.max(0, (arrival - launchedAt) / 1000);
-  const speed = 1.15 + save.effort * 1.05; // goal widths per second
-  const dx = save.target.x - KEEPER_CENTER.x;
-  const dy = save.target.y - KEEPER_CENTER.y;
-  const dist = Math.hypot(dx, dy);
-  if (dist === 0) return { ...KEEPER_CENTER };
-  const k = Math.min(1, (speed * travelS) / dist);
+  if (save.timedOut) return { ...KEEPER_CENTER };
+  const path =
+    save.path && save.path.length > 0
+      ? save.path
+      : [{ target: save.target, effort: save.effort, at: save.at ?? flightStart }];
+  const speed = (effort: number) => 1.6 + effort * 1.5; // goal widths per second
+  let pos: PenaltyTarget = { ...KEEPER_CENTER };
+  let tPrev = Math.min(path[0].at, arrival);
+  let chase: PenaltyTarget = { ...KEEPER_CENTER };
+  for (const update of path) {
+    const segEnd = Math.min(Math.max(update.at, tPrev), arrival);
+    pos = moveToward(pos, chase, speed(update.effort) * ((segEnd - tPrev) / 1000));
+    tPrev = segEnd;
+    chase = update.target;
+    if (tPrev >= arrival) break;
+  }
+  if (tPrev < arrival) {
+    pos = moveToward(pos, chase, speed(path[path.length - 1].effort) * ((arrival - tPrev) / 1000));
+  }
   return {
-    x: Math.round((KEEPER_CENTER.x + dx * k) * 1000) / 1000,
-    y: Math.round((KEEPER_CENTER.y + dy * k) * 1000) / 1000,
+    x: Math.round(pos.x * 1000) / 1000,
+    y: Math.round(pos.y * 1000) / 1000,
   };
 }
 
@@ -426,12 +453,27 @@ export const penalty: GameModule<PenaltyConfig, PenaltyState> = {
       if (seat !== keeper) throw new Error("You are taking this kick — swipe from the ball to aim your shot.");
       if (state.phase === "aim") throw new Error("Hold your line — dive as the ball flies, not before.");
       if (state.phase !== "flight") throw new Error("That kick is already over.");
-      if (state.pending.save) throw new Error("Your dive is already committed.");
-      state.pending.save = {
+      const incoming = {
         target: validTarget(data.target, "dive"),
         effort: intensity(data.effort, "dive"),
         at: nowMs,
       };
+      if (state.pending.save) {
+        // Continuous tracking: later updates are appended; resolution chases
+        // the path at capped speed, so mid-flight adjustments are real but
+        // can never beat physics.
+        const path = state.pending.save.path ?? [
+          {
+            target: state.pending.save.target,
+            effort: state.pending.save.effort,
+            at: state.pending.save.at ?? nowMs,
+          },
+        ];
+        if (path.length < 40) path.push(incoming);
+        state.pending.save = { ...incoming, path };
+      } else {
+        state.pending.save = { ...incoming, path: [incoming] };
+      }
       return;
     }
 
@@ -514,7 +556,7 @@ export function penaltyView(state: PenaltyState, seat: Seat | null, nowMs = Date
     keeper,
     myRole: role,
     canShoot: role === "shooter" && state.phase === "aim",
-    canSave: role === "keeper" && state.phase === "flight" && state.pending.save === null,
+    canSave: role === "keeper" && state.phase === "flight",
     mySubmitted:
       role === "shooter" ? state.pending.shot !== null : role === "keeper" ? state.pending.save !== null : null,
     flight: inFlight
