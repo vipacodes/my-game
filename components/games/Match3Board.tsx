@@ -131,8 +131,8 @@ const SPECIAL_NAMES: Record<string, string> = {
   prop: "Propeller",
 };
 
-const TILE_A = "#343e60";
-const TILE_B = "#2c3552";
+const TILE_A = "rgba(255,255,255,0.055)";
+const TILE_B = "rgba(255,255,255,0.015)";
 const TONES: Record<Tone, string> = {
   combo: "text-amber-200",
   cascade: "text-emerald-200",
@@ -402,6 +402,12 @@ const CellView = memo(function CellView({
 });
 
 /** Colour-matched pop: the real gem flashes, bursts its colour, then pops. */
+const STAR_POINTS = Array.from({ length: 24 }, (_, k) => {
+  const a = (k * Math.PI) / 12;
+  const r = k % 2 === 0 ? 23 : 9.5;
+  return `${(24 + r * Math.cos(a)).toFixed(1)},${(24 + r * Math.sin(a)).toFixed(1)}`;
+}).join(" ");
+
 const PopView = memo(function PopView({
   cell,
   r,
@@ -442,6 +448,14 @@ const PopView = memo(function PopView({
             animation: `gr-pop-ring ${Math.round(dur * 1.2)}ms ease-out ${delay}ms both`,
           }}
         />
+        <svg
+          viewBox="0 0 48 48"
+          className="absolute inset-[-24%]"
+          style={{ animation: `gr-pop-ring ${Math.round(dur * 1.25)}ms ease-out ${delay}ms both` }}
+          aria-hidden
+        >
+          <polygon points={STAR_POINTS} fill={pal.light} opacity="0.95" />
+        </svg>
         <GemSvg c={colourOf(cell.c)} special={cell.s} className="relative h-[92%] w-[92%]" />
       </span>
     </span>
@@ -1315,9 +1329,9 @@ export function Match3Board({
             background:
               phase === "overtime" && !finished
                 ? "linear-gradient(160deg,#fcd34d,#b45309 48%,#451a03)"
-                : "linear-gradient(160deg,#94a3b8,#475569 45%,#1e293b)",
+                : "linear-gradient(160deg,#56748f,#33506f 55%,#243a52)",
             boxShadow:
-              "inset 0 2px 3px rgba(255,255,255,0.45), inset 0 -3px 6px rgba(0,0,0,0.35), 0 24px 44px -12px rgba(0,0,0,0.7)",
+              "inset 0 2px 3px rgba(255,255,255,0.35), inset 0 -3px 6px rgba(0,0,0,0.3), 0 24px 44px -12px rgba(0,0,0,0.7)",
           }}
         >
           <div ref={trayRef} style={{ willChange: "transform" }}>
@@ -1337,9 +1351,10 @@ export function Match3Board({
                 gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
                 gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
                 aspectRatio: `${cols} / ${rows}`,
-                backgroundColor: "#141a2c",
-                backgroundImage: "linear-gradient(180deg,rgba(255,255,255,0.06),rgba(0,0,0,0.24))",
-                boxShadow: "inset 0 2px 10px rgba(0,0,0,0.4)",
+                backgroundColor: "#2c4a6b",
+                backgroundImage:
+                  "radial-gradient(130% 100% at 50% 0%, rgba(255,255,255,0.13), transparent 55%), linear-gradient(180deg,#375b80,#2b4767 60%,#243d5a)",
+                boxShadow: "inset 0 2px 10px rgba(0,0,0,0.28)",
               }}
             >
               {cells}
