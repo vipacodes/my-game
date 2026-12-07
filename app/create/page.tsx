@@ -7,8 +7,7 @@ import { GAME_LIST } from "@/lib/games";
 
 export const dynamic = "force-dynamic";
 
-const FIELD =
-  "w-full rounded-xl border border-slate-200 bg-[#F7F7F8] px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-[#4B3BA8] focus:bg-white";
+const FIELD = "club-field";
 
 export default async function CreatePage({
   searchParams,
@@ -28,13 +27,14 @@ export default async function CreatePage({
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="border-b border-slate-200 pb-4">
-        <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+      <div className="club-enter club-rule pb-4 pt-5">
+        <p className="club-kicker">New event</p>
+        <h1 className="mt-2 font-display text-[40px] leading-none text-[#14171c] sm:text-[50px]">
           Host a tournament
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-2 text-sm text-[#6b6a60]">
           Schedule a bracket event for players to enter. For instant 1v1 matches, use{" "}
-          <Link href="/games" className="font-bold text-[#4B3BA8] underline underline-offset-2 hover:text-[#35297D]">
+          <Link href="/games" className="font-bold text-[#10382b] underline decoration-[#b8b09c] underline-offset-4 hover:text-[#1a5240]">
             Games
           </Link>{" "}
           instead.
@@ -42,18 +42,18 @@ export default async function CreatePage({
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>
+        <div className="rounded-xl border border-[#e3bfb4] bg-[#f4ddd6] px-4 py-3 text-sm text-[#8c3520]">{error}</div>
       )}
 
-      <form action={createTournamentAction} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+      <form action={createTournamentAction} className="club-card space-y-5 p-6">
         <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold text-slate-700">Title</span>
+          <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Title</span>
           <input name="title" required placeholder="Friday Night Championship" className={FIELD} />
         </label>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-slate-700">Game</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Game</span>
             <select
               name="game_id"
               required
@@ -70,12 +70,12 @@ export default async function CreatePage({
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-slate-700">Mode</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Mode</span>
             <input name="mode" placeholder="Solo · Best of 1" className={FIELD} />
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-slate-700">Format</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Format</span>
             <select name="format" defaultValue="solo" className={FIELD}>
               <option value="solo_practice">Solo practice (free)</option>
               <option value="solo">Solo</option>
@@ -85,30 +85,30 @@ export default async function CreatePage({
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-slate-700">Team size</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Team size</span>
             <input name="team_size" type="number" min={1} max={6} defaultValue={1} className={FIELD} />
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-slate-700">Capacity</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Capacity</span>
             <input name="capacity" type="number" min={2} max={100} defaultValue={12} className={FIELD} />
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-slate-700">Minimum players</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Minimum players</span>
             <input name="min_players" type="number" min={2} max={100} defaultValue={12} className={FIELD} />
-            <span className="mt-1 block text-xs text-slate-500">
+            <span className="mt-1 block text-xs text-[#8b887b]">
               Paid events cannot start below this threshold.
             </span>
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-slate-700">Entry fee (credits)</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Entry fee (credits)</span>
             <input name="entry_fee" type="number" min={0} defaultValue={50} className={FIELD} />
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-slate-700">Prize split</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Prize split</span>
             <select name="prize_preset" defaultValue="winner" className={FIELD}>
               <option value="winner">Winner takes all (100%)</option>
               <option value="top2">Top 2 — 70% / 30%</option>
@@ -119,18 +119,18 @@ export default async function CreatePage({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-slate-700">Custom room code</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Custom room code</span>
             <input name="room_code" placeholder="PM-4471" className={FIELD} />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-slate-700">Room password</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Room password</span>
             <input name="room_password" placeholder="arena26" className={FIELD} />
-            <span className="mt-1 block text-xs text-slate-500">Revealed to players only when the field locks.</span>
+            <span className="mt-1 block text-xs text-[#8b887b]">Revealed to players only when the field locks.</span>
           </label>
         </div>
 
         <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold text-slate-700">Rules</span>
+          <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Rules</span>
           <textarea
             name="rules"
             rows={3}
@@ -139,10 +139,7 @@ export default async function CreatePage({
           />
         </label>
 
-        <button
-          type="submit"
-          className="w-full cursor-pointer rounded-xl bg-[#4B3BA8] px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#3B2E8C]"
-        >
+        <button type="submit" className="club-matchpoint w-full px-5 py-3 text-sm">
           Publish tournament
         </button>
       </form>

@@ -27,7 +27,7 @@ export function StoreRow({
   return (
     <section>
       <div className="mb-3 flex items-end justify-between gap-3">
-        <h2 className="font-display text-lg font-bold text-white">{title}</h2>
+        <h2 className="font-data text-lg font-bold text-white">{title}</h2>
         <div className="flex items-center gap-2">
           {seeAllHref && (
             <Link href={seeAllHref} className="text-xs font-semibold text-emerald-300 transition hover:text-emerald-200">

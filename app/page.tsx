@@ -21,12 +21,12 @@ const GAME_ART: Record<string, string> = {
   penalty: "/games/penalty.jpg",
 };
 
-const GAME_META: Record<string, { scale: string; tag: string }> = {
-  chess: { scale: "scale-[1.10]", tag: "Strategy" },
-  match3: { scale: "scale-[1.04]", tag: "Puzzle" },
-  quiz: { scale: "scale-[1.12]", tag: "Trivia" },
-  pool: { scale: "scale-[1.10]", tag: "Billiards" },
-  penalty: { scale: "scale-[1.18]", tag: "Sports" },
+const GAME_META: Record<string, { accent: string; scale: string; tag: string }> = {
+  chess: { accent: "bg-[#9B6C3D]", scale: "scale-[1.10]", tag: "Strategy" },
+  match3: { accent: "bg-[#7054C9]", scale: "scale-[1.04]", tag: "Puzzle" },
+  quiz: { accent: "bg-[#247AA5]", scale: "scale-[1.12]", tag: "Trivia" },
+  pool: { accent: "bg-[#27836C]", scale: "scale-[1.10]", tag: "Billiards" },
+  penalty: { accent: "bg-[#BE543E]", scale: "scale-[1.18]", tag: "Sports" },
 };
 
 const GAME_NAME: Record<string, string> = Object.fromEntries(GAME_LIST.map((g) => [g.slug, g.name]));
@@ -146,7 +146,16 @@ export default async function Home({
 
   const carouselSlides: Slide[] = [
     ...GAME_LIST.map((g): Slide => {
-      const tile = GAME_META[g.slug] ?? { tag: "Head-to-head", scale: "" };
+      const tile = GAME_META[g.slug] ?? { tag: "Head-to-head", accent: "", scale: "" };
+      const tone: Slide["tone"] = g.slug === "chess"
+        ? "amber"
+        : g.slug === "match3"
+          ? "fuchsia"
+          : g.slug === "quiz"
+            ? "sky"
+            : g.slug === "pool"
+              ? "emerald"
+              : "zinc";
       if (g.unavailable) {
         return {
           key: `game-${g.slug}`,
@@ -156,6 +165,7 @@ export default async function Home({
           ctaHref: "/games",
           ctaLabel: "See all games",
           img: GAME_ART[g.slug] ?? GAME_ART.chess,
+          tone,
         };
       }
       return {
@@ -166,6 +176,7 @@ export default async function Home({
         ctaHref: `/?play=${encodeURIComponent(g.slug)}#game-card-${g.slug}`,
         ctaLabel: `See ${g.name} options`,
         img: GAME_ART[g.slug] ?? GAME_ART.chess,
+        tone,
       };
     }),
     ...(tourRows.length > 0
@@ -177,6 +188,7 @@ export default async function Home({
           ctaHref: `/tournaments/${t.id}`,
           ctaLabel: "View tournament",
           img: t.art,
+          tone: "amber",
         }))
       : [{
           key: "tournaments-soon",
@@ -186,6 +198,7 @@ export default async function Home({
           ctaHref: "/tournaments",
           ctaLabel: "Browse tournaments",
           img: GAME_ART.penalty,
+          tone: "sky" as const,
         }]),
     {
       key: "free-practice-promo",
@@ -195,31 +208,32 @@ export default async function Home({
       ctaHref: "/practice",
       ctaLabel: "Start free practice",
       img: GAME_ART.match3,
+      tone: "emerald",
     },
   ];
 
   const heroBanner = (
-    <section className="relative isolate overflow-hidden rounded-2xl border border-white/10 bg-[#191923] p-3 text-white shadow-[0_12px_32px_-22px_rgba(25,25,35,0.55)] sm:p-4">
+    <section className="club-panel club-enter-late relative isolate overflow-hidden p-3 sm:p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-[#D5F26E]" />
-          <p className="text-xs font-semibold text-[#D5F26E]">ArenaHub spotlight</p>
+          <span className="h-2 w-2 rounded-full bg-[#c9f04b]" />
+          <p className="text-[11px] font-bold text-[#f7f4e9]">ArenaHub match programme</p>
         </div>
-        <span className="text-xs font-medium text-white/65">Games · tournaments · free practice</span>
+        <span className="font-data text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f7f4e9]/45">Season 01</span>
       </div>
       <BannerCarousel slides={carouselSlides} />
-      <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/15 px-1 pt-3 sm:gap-5">
+      <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/15 px-1 pt-4 sm:gap-6">
         <div>
-          <span className="block font-display text-[24px] font-bold leading-none tabular-nums text-white sm:text-[29px]">{finishedRooms.toLocaleString()}</span>
-          <span className="mt-1 block text-xs text-[#BFC1D0]">Matches played</span>
+          <span className="block font-data text-[30px] font-bold leading-none tabular-nums text-[#f7f4e9] sm:text-[38px]">{finishedRooms.toLocaleString()}</span>
+          <span className="mt-1.5 block text-[10px] text-[#f7f4e9]/55 sm:text-xs">Matches played</span>
         </div>
         <div>
-          <span className="block font-display text-[24px] font-bold leading-none tabular-nums text-white sm:text-[29px]">{toursHeld.toLocaleString()}</span>
-          <span className="mt-1 block text-xs text-[#BFC1D0]">Events completed</span>
+          <span className="block font-data text-[30px] font-bold leading-none tabular-nums text-[#f7f4e9] sm:text-[38px]">{toursHeld.toLocaleString()}</span>
+          <span className="mt-1.5 block text-[10px] text-[#f7f4e9]/55 sm:text-xs">Events completed</span>
         </div>
         <div>
-          <span className="block font-display text-[24px] font-bold leading-none tabular-nums text-white sm:text-[29px]">{players.toLocaleString()}</span>
-          <span className="mt-1 block text-xs text-[#BFC1D0]">Players registered</span>
+          <span className="block font-data text-[30px] font-bold leading-none tabular-nums text-[#f7f4e9] sm:text-[38px]">{players.toLocaleString()}</span>
+          <span className="mt-1.5 block text-[10px] text-[#f7f4e9]/55 sm:text-xs">Players registered</span>
         </div>
       </div>
     </section>
@@ -227,20 +241,20 @@ export default async function Home({
 
   const allGamesGrid = (
     <section id="games" aria-labelledby="games-heading">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div className="club-rule mb-5 flex flex-wrap items-end justify-between gap-3 pt-5">
         <div>
-          <p className="text-xs font-bold text-[#5C6070]">Pick your discipline</p>
-          <h2 id="games-heading" className="mt-1 font-display text-3xl font-bold leading-none text-[#171821] sm:text-[34px]">Choose a game</h2>
-          <p className="mt-1.5 text-sm text-[#5C6070]">Tap a game or Play to reveal Join, Host and free Practice.</p>
+          <p className="club-kicker">Pick your discipline</p>
+          <h2 id="games-heading" className="mt-2 font-display text-[34px] leading-none text-[#14171c] sm:text-[42px]">Choose a game</h2>
+          <p className="mt-2 text-sm text-[#6b6a60]">Tap a cover or Play to reveal join, host and free practice.</p>
         </div>
-        <Link href="/games" className="text-sm font-bold text-[#5C6070] underline decoration-[#AEB2C0] underline-offset-4 transition-colors hover:text-[#171821]">
+        <Link href="/games" className="club-ghost">
           All game rooms
         </Link>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {GAME_LIST.map((g) => {
-          const tile = GAME_META[g.slug] ?? { scale: "scale-105", tag: "Head-to-head" };
+          const tile = GAME_META[g.slug] ?? { accent: "bg-[#10382b]", scale: "scale-105", tag: "Head-to-head" };
           const selected = openGameSlug === g.slug;
           return (
             <DashboardGameCard
@@ -248,6 +262,7 @@ export default async function Home({
               game={g.slug}
               name={g.name}
               image={GAME_ART[g.slug] ?? GAME_ART.chess}
+              accent={tile.accent}
               scale={tile.scale}
               tag={tile.tag}
               openRooms={openRoomCountByGame.get(g.slug) ?? 0}
@@ -265,36 +280,42 @@ export default async function Home({
   const displayName = user ? playerName : "Guest player";
 
   return (
-    <div className="space-y-7 sm:space-y-9">
-      <section className="flex flex-col gap-4 border-b border-[#D8DAE2] pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-3">
+    <div className="space-y-8 sm:space-y-10">
+      <section className="club-enter flex flex-col gap-4 border-b border-[#d6cfbe] pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3.5">
           {user && (
             <PlayerAvatar
               avatarKey={user.avatar_key}
               userId={Number(user.id)}
               label={`${displayName} avatar`}
-              size={48}
-              className="border-2 border-white shadow-[0_4px_14px_rgba(37,33,79,.18)]"
+              size={52}
+              className="border border-[#14171c]"
             />
           )}
           <div className="min-w-0">
-            <p className="text-xs font-bold text-[#5C6070]">ArenaHub circuit</p>
-            <h1 className="mt-1 truncate font-display text-[30px] font-bold leading-none text-[#171821] sm:text-[34px]">
-              {user ? `Ready to play, ${displayName}` : "The next move is yours."}
+            <p className="club-kicker">The circuit</p>
+            <h1 className="mt-2 truncate font-display text-[32px] leading-[0.98] text-[#14171c] sm:text-[42px]">
+              {user ? `Good to see you, ${displayName}` : "The next move is yours."}
             </h1>
           </div>
         </div>
         {wallet ? (
-          <Link href="/wallet" className="flex shrink-0 items-center gap-3 rounded-lg border border-[#D8DAE2] bg-white px-3.5 py-2.5 transition-colors hover:border-[#AEB2C0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171821]">
-            <span className="grid h-9 w-9 place-items-center rounded-md bg-[#E9EAEE] font-display text-lg font-bold text-[#323440]">cr</span>
+          <Link
+            href="/wallet"
+            className="flex shrink-0 items-center gap-3 rounded-xl border border-[#14171c] bg-[#fffdf8] px-4 py-3 transition-colors hover:bg-[#14171c]/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2"
+          >
+            <span className="grid h-10 w-10 place-items-center rounded-lg bg-[#10382b] font-data text-base font-bold text-[#c9f04b]">cr</span>
             <span>
-              <span className="block text-[11px] font-semibold text-[#686C79]">Entry credits</span>
-              <span className="block font-display text-[22px] font-bold leading-none tabular-nums text-[#171821]">{Number(wallet.entry_credits).toLocaleString()}</span>
+              <span className="block text-[11px] font-semibold text-[#6b6a60]">Entry credits</span>
+              <span className="block font-data text-[24px] font-bold leading-none tabular-nums text-[#14171c]">{Number(wallet.entry_credits).toLocaleString()}</span>
             </span>
-            <span className="ml-1 border-l border-[#E4E5E9] pl-3 text-xs font-bold text-[#5C6070]">Ledger</span>
+            <span className="ml-1 border-l border-[#d6cfbe] pl-3 text-xs font-bold text-[#10382b]">Ledger</span>
           </Link>
         ) : (
-          <Link href="/login" className="self-start rounded-lg border border-[#D8DAE2] bg-white px-3.5 py-2.5 text-xs font-bold text-[#5C6070] transition-colors hover:border-[#AEB2C0] sm:self-auto">
+          <Link
+            href="/login"
+            className="club-ghost self-start sm:self-auto"
+          >
             Save your player profile
           </Link>
         )}
@@ -303,13 +324,13 @@ export default async function Home({
       <DashboardSections tours={tourRows} rooms={lobbyRows} heroSlot={heroBanner} gamesSlot={allGamesGrid} />
 
       <section className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
-        <div className="rounded-[18px] border border-[#D8DAE2] bg-white p-4 sm:p-5">
-          <div className="flex items-end justify-between gap-3 border-b border-[#E7E8EC] pb-3">
+        <div className="club-card p-4 sm:p-5">
+          <div className="club-rule mb-4 flex items-end justify-between gap-3 pt-4">
             <div>
-              <p className="text-xs font-bold text-[#5C6070]">Around the arena</p>
-              <h2 className="mt-1 font-display text-[27px] font-bold leading-none text-[#171821]">{activity.length > 0 ? "Recent winners" : "Player roster"}</h2>
+              <p className="club-kicker">Around the arena</p>
+              <h2 className="mt-2 font-display text-[28px] leading-none text-[#14171c] sm:text-[32px]">{activity.length > 0 ? "Recent winners" : "Player roster"}</h2>
             </div>
-            <span className="text-xs text-[#686C79]">{activity.length > 0 ? "Latest results" : "Community"}</span>
+            <span className="text-xs text-[#8b887b]">{activity.length > 0 ? "Latest results" : "Community"}</span>
           </div>
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
             {activityOrRoster.slice(0, 4).map((item: any, i: number) => {
@@ -317,44 +338,44 @@ export default async function Home({
               const userId = Number(item.user_id ?? 0);
               const avatarKey = avatarKeyForUser(item.avatar_key, userId);
               return (
-                <li key={item.username ?? `${item.game ?? "player"}-${i}`} className="flex min-w-0 items-center gap-3 rounded-lg bg-[#F7F7F8] px-3 py-2.5">
+                <li key={item.username ?? `${item.game ?? "player"}-${i}`} className="flex min-w-0 items-center gap-3 rounded-lg border border-[#e2dccd] bg-[#f7f4ea] px-3 py-2.5">
                   <span className="relative shrink-0">
                     <PlayerAvatar avatarKey={avatarKey} userId={userId} label={`${label} avatar`} size={38} />
                     {activity.length > 0 && (
-                      <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full border border-white bg-[#EEEBFA] text-[#5C6070] shadow-sm">
+                      <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full border border-[#fffdf8] bg-[#10382b] text-[#c9f04b] shadow-sm">
                         <GameIcon slug={String(item.game)} className="h-2.5 w-2.5" />
                       </span>
                     )}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-[#171821]">{label}</span>
-                    <span className="block truncate text-xs text-[#686C79]">
+                    <span className="block truncate text-sm font-bold text-[#14171c]">{label}</span>
+                    <span className="block truncate text-xs text-[#6b6a60]">
                       {activity.length > 0 ? `Won ${GAME_NAME[String(item.game)] ?? String(item.game)} · ${timeAgo(item.finished_at)}` : `@${String(item.username ?? "player")}`}
                     </span>
                   </span>
-                  {activity.length > 0 && <span className="h-2 w-2 shrink-0 rounded-sm bg-[#D5F26E]" title="Result recorded" />}
+                  {activity.length > 0 && <span className="h-2 w-2 shrink-0 rounded-full bg-[#b2da31]" title="Result recorded" />}
                 </li>
               );
             })}
           </ul>
         </div>
 
-        <div className="rounded-[18px] bg-[#191923] p-4 text-white sm:p-5">
+        <div className="club-panel p-4 sm:p-5">
           <div className="border-b border-white/15 pb-3">
-            <p className="text-xs font-bold text-[#D5F26E]">Set up a private room</p>
-            <h2 className="mt-1 font-display text-[27px] font-bold leading-none">Challenge someone you know</h2>
+            <p className="club-kicker club-kicker--light">Set up a private room</p>
+            <h2 className="mt-2 font-display text-[28px] leading-none text-[#f7f4e9] sm:text-[32px]">Challenge someone you know</h2>
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {(["chess", "pool"] as const).map((slug) => (
-              <Link key={slug} href={`/?play=${slug}#game-card-${slug}`} className="group flex items-center gap-3 rounded-lg border border-white/12 bg-white/5 p-3 transition-colors hover:border-[#D5F26E]/60 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D5F26E]">
-                <span className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-[#252530]">
+              <Link key={slug} href={`/?play=${slug}#game-card-${slug}`} className="group flex items-center gap-3 rounded-lg border border-white/12 bg-white/5 p-3 transition-colors hover:border-[#c9f04b]/60 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9f04b]">
+                <span className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-[#0a241c]">
                   <img src={GAME_ART[slug]} alt="" className={`h-full w-full object-cover ${GAME_META[slug].scale}`} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-display text-[20px] font-bold leading-none text-white">{GAME_NAME[slug]}</span>
-                  <span className="mt-1 block truncate text-[11px] text-[#BFC1D0]">See join, host &amp; practice options</span>
+                  <span className="block truncate font-display text-[21px] leading-none text-[#f7f4e9]">{GAME_NAME[slug]}</span>
+                  <span className="mt-1 block truncate text-[11px] text-[#f7f4e9]/55">See join, host &amp; practice options</span>
                 </span>
-                <span className="text-[#D5F26E] transition-transform group-hover:translate-x-0.5" aria-hidden>›</span>
+                <span className="text-[#c9f04b] transition-transform group-hover:translate-x-0.5" aria-hidden>›</span>
               </Link>
             ))}
           </div>

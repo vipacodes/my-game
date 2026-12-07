@@ -988,7 +988,7 @@ function GameUnavailable({ name, reason }: { name: string; reason: string }) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-3xl border border-zinc-800 bg-[#0D1017] px-6 py-12 text-center text-slate-100 shadow-xl">
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-400">Coming soon</p>
-      <h1 className="font-display text-3xl font-extrabold tracking-tight">{name}</h1>
+      <h1 className="font-data text-3xl font-extrabold tracking-tight">{name}</h1>
       <p className="text-sm leading-relaxed text-zinc-400">{reason}</p>
       <Link
         href="/games"
@@ -1161,7 +1161,7 @@ function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch:
           )}
           <Link
             href={newGameHref}
-            className="royal-play-button min-w-[112px] px-5 py-2.5 text-sm"
+            className="min-w-[112px] rounded-xl border border-[#a9d128] bg-[#c9f04b] px-5 py-2.5 text-center text-sm font-bold text-[#14171c] transition-colors hover:bg-[#b2da31]"
           >
             New game
           </Link>

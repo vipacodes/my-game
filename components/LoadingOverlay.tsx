@@ -23,17 +23,17 @@ export function LoadingOverlay({ label = "Loading…" }: { label?: string }) {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/60 backdrop-blur-sm">
-      <div className="w-72 space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xl">
-        <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-slate-200 border-t-[#4B3BA8]" />
-        <p className="text-sm font-bold text-slate-900">{label}</p>
-        <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[#14171c]/55 backdrop-blur-sm">
+      <div className="w-72 space-y-4 rounded-xl border border-[#d6cfbe] bg-[#fffdf8] p-6 text-center shadow-xl">
+        <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-[#e2dccd] border-t-[#10382b]" />
+        <p className="text-sm font-bold text-[#14171c]">{label}</p>
+        <div className="h-1.5 overflow-hidden rounded-full bg-[#e9e4d6]">
           <div
-            className="h-full rounded-full bg-[#4B3BA8] transition-[width] duration-150 ease-out"
+            className="h-full rounded-full bg-[#10382b] transition-[width] duration-150 ease-out"
             style={{ width: `${pct}%` }}
           />
         </div>
-        <p className="font-mono text-xs tabular-nums text-slate-500">{pct}%</p>
+        <p className="font-data text-xs tabular-nums text-[#6b6a60]">{pct}%</p>
       </div>
     </div>
   );

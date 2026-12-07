@@ -152,7 +152,7 @@ export function AdventureMap({ initial, signedIn }: { initial: Overview; signedI
             <GemSvg c={0} className="h-8 w-8" />
           </span>
           <div className="min-w-0 flex-1">
-            <h1 className="font-display title-carve truncate text-lg font-black text-white sm:text-xl" style={{ "--glow": "rgba(251,191,36,0.5)" } as any}>
+            <h1 className="font-data title-carve truncate text-lg font-black text-white sm:text-xl" style={{ "--glow": "rgba(251,191,36,0.5)" } as any}>
               Gem Rush — <span className="animate-shimmer bg-gradient-to-r from-amber-200 via-amber-400 to-amber-200 bg-clip-text text-transparent">Adventure</span>
             </h1>
             <p className="text-xs text-zinc-500">
@@ -223,7 +223,7 @@ export function AdventureMap({ initial, signedIn }: { initial: Overview; signedI
               <div className="flex items-center gap-2.5">
                 <span className="h-8 w-1.5 rounded-full" style={{ background: ui.frame }} />
                 <div>
-                  <h2 className="font-display text-base font-black text-white">
+                  <h2 className="font-data text-base font-black text-white">
                     Chapter {chapter} — <span style={{ color: ui.glow }}>{ui.name}</span>
                   </h2>
                   <p className="text-[10px] uppercase tracking-widest text-zinc-600">

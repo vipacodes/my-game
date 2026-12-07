@@ -850,7 +850,7 @@ function PracticeHeader({
       </span>
       <div className="min-w-0 flex-1 text-center">
         <p className="text-[9px] font-black uppercase tracking-[0.22em] text-amber-200/80">Practice — house bot</p>
-        <p className="font-display truncate text-sm font-black uppercase tracking-widest text-white">{difficulty}</p>
+        <p className="font-data truncate text-sm font-black uppercase tracking-widest text-white">{difficulty}</p>
         <p className={`text-[10px] font-bold ${check && !finished ? "animate-pulse text-rose-400" : "text-amber-100/70"}`}>{status}</p>
       </div>
       {/* Decorative banner — sound control lives in the room top bar only,

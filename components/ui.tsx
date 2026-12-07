@@ -1,32 +1,32 @@
 import type { ReactNode } from "react";
 
-/** Shared ArenaHub controls: clear actions, restrained surfaces, strong focus states. */
+/** Shared ArenaHub controls: one ink primary, one lime matchpoint, quiet outlines. */
 export const btn = {
   primary:
-    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#4B3BA8] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#3B2E8C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B3BA8] focus-visible:ring-offset-2 active:translate-y-px",
+    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#14171c] bg-[#14171c] px-4 py-2.5 text-sm font-bold text-[#f2efe6] transition-colors hover:bg-[#20242b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6] active:translate-y-px",
   primarySm:
-    "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#4B3BA8] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#3B2E8C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B3BA8] focus-visible:ring-offset-2 active:translate-y-px",
+    "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#14171c] bg-[#14171c] px-3.5 py-2 text-xs font-bold text-[#f2efe6] transition-colors hover:bg-[#20242b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6] active:translate-y-px",
   matchpoint:
-    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#D5F26E] px-5 py-2.5 text-sm font-extrabold text-[#171821] transition-colors hover:bg-[#C2E65A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171821] focus-visible:ring-offset-2 active:translate-y-px",
+    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#a9d128] bg-[#c9f04b] px-5 py-2.5 text-sm font-extrabold text-[#14171c] transition-colors hover:bg-[#b2da31] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6] active:translate-y-px",
   coral:
-    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#D5F26E] px-5 py-2.5 text-sm font-extrabold text-[#171821] transition-colors hover:bg-[#C2E65A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171821] focus-visible:ring-offset-2 active:translate-y-px",
+    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#a9d128] bg-[#c9f04b] px-5 py-2.5 text-sm font-extrabold text-[#14171c] transition-colors hover:bg-[#b2da31] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6] active:translate-y-px",
   ghost:
-    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#D8DAE2] bg-white px-4 py-2.5 text-sm font-semibold text-[#323440] transition-colors hover:border-[#AEB2C0] hover:bg-[#F8F8FA] hover:text-[#171821] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B3BA8] focus-visible:ring-offset-2",
+    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#b8b09c] bg-transparent px-4 py-2.5 text-sm font-semibold text-[#14171c] transition-colors hover:border-[#14171c] hover:bg-[#14171c]/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6]",
   ghostSm:
-    "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#D8DAE2] bg-white px-3 py-2 text-xs font-semibold text-[#323440] transition-colors hover:border-[#AEB2C0] hover:bg-[#F8F8FA] hover:text-[#171821] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B3BA8] focus-visible:ring-offset-2",
+    "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#b8b09c] bg-transparent px-3 py-2 text-xs font-semibold text-[#14171c] transition-colors hover:border-[#14171c] hover:bg-[#14171c]/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6]",
   skySm:
-    "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#4B3BA8] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#3B2E8C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B3BA8] focus-visible:ring-offset-2 active:translate-y-px",
+    "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#10382b] bg-[#10382b] px-3.5 py-2 text-xs font-bold text-[#f7f4e9] transition-colors hover:bg-[#1a5240] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6] active:translate-y-px",
   amberSm:
-    "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#EEEBFA] px-3 py-2 text-xs font-bold text-[#35297D] transition-colors hover:bg-[#E1DDF5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B3BA8] focus-visible:ring-offset-2 active:translate-y-px",
+    "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#e2cf9f] bg-[#f0dfb8] px-3 py-2 text-xs font-bold text-[#6b4c18] transition-colors hover:bg-[#e9d3a1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6] active:translate-y-px",
 };
 
 const TONE: Record<string, { chip: string; dot: string }> = {
-  emerald: { chip: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: "bg-emerald-500" },
-  amber: { chip: "bg-amber-50 text-amber-800 border-amber-200", dot: "bg-amber-500" },
-  sky: { chip: "bg-sky-50 text-sky-700 border-sky-200", dot: "bg-sky-500" },
-  indigo: { chip: "bg-[#EEEBFA] text-[#35297D] border-[#DAD4F6]", dot: "bg-[#4B3BA8]" },
-  rose: { chip: "bg-rose-50 text-rose-700 border-rose-200", dot: "bg-rose-500" },
-  zinc: { chip: "bg-slate-100 text-slate-600 border-slate-200", dot: "bg-slate-400" },
+  emerald: { chip: "bg-[#e7f0d9] text-[#2c5a1f] border-[#c3d6a5]", dot: "bg-[#5a8f35]" },
+  amber: { chip: "bg-[#f4e8c9] text-[#6b4c18] border-[#e2cf9f]", dot: "bg-[#c2944a]" },
+  sky: { chip: "bg-[#dfece4] text-[#1a5240] border-[#b9d2c4]", dot: "bg-[#2b7159]" },
+  indigo: { chip: "bg-[#14171c] text-[#c9f04b] border-[#14171c]", dot: "bg-[#c9f04b]" },
+  rose: { chip: "bg-[#f4ddd6] text-[#8c3520] border-[#e3bfb4]", dot: "bg-[#c9553a]" },
+  zinc: { chip: "bg-[#e9e4d6] text-[#5d5b51] border-[#d6cfbe]", dot: "bg-[#8b887b]" },
 };
 
 export function DotBadge({

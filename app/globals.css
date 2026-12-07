@@ -1,45 +1,248 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
 @theme {
   --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-barlow-condensed), Impact, sans-serif;
+  --font-display: var(--font-dm-serif), Georgia, "Times New Roman", serif;
+  --font-data: var(--font-barlow-condensed), Impact, sans-serif;
 }
 
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   ArenaHub â€” "Circuit Club"
+   A members' games club printed like a tournament programme:
+   chalk paper, felt green, ink, brass, and one signal lime.
+   â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 :root {
   color-scheme: light;
   --font-barlow: "Barlow", ui-sans-serif, system-ui, sans-serif;
   --font-barlow-condensed: "Barlow Condensed", Impact, sans-serif;
-  --arena-canvas: #f2f3f5;
-  --arena-surface: #ffffff;
-  --arena-muted: #e9eaee;
-  --arena-tint: #eeebfa;
-  --arena-border: #d8dae2;
-  --arena-primary: #4b3ba8;
-  --arena-primary-hover: #3b2e8c;
-  --arena-matchpoint: #d5f26e;
-  --arena-matchpoint-ink: #171821;
-  --arena-ink: #171821;
-  --arena-ink-muted: #5c6070;
-  --arena-live: #d5f26e;
-  --arena-match: #13131b;
+  --font-dm-serif: "DM Serif Display", Georgia, "Times New Roman", serif;
+
+  --paper: #f2efe6;
+  --paper-2: #e9e4d6;
+  --paper-3: #ded7c5;
+  --surface: #fffdf8;
+
+  --ink: #14171c;
+  --ink-2: #20242b;
+  --ink-3: #2c313a;
+
+  --muted: #6b6a60;
+  --muted-2: #8b887b;
+
+  --line: #d6cfbe;
+  --line-strong: #b8b09c;
+
+  --pine: #10382b;
+  --pine-2: #1a5240;
+  --pine-3: #2b7159;
+
+  --lime: #c9f04b;
+  --lime-deep: #b2da31;
+  --brass: #c2944a;
+  --brass-soft: #f0dfb8;
+  --clay: #c9553a;
+
+  --radius: 14px;
 }
 
 html,
 body {
-  background: #f2f3f5;
-  color: #171821;
+  background-color: var(--paper);
+  color: var(--ink);
+}
+
+body {
+  background-image:
+    radial-gradient(52% 38% at 100% 0%, rgba(194, 148, 74, 0.12), transparent 72%),
+    radial-gradient(46% 34% at 0% 0%, rgba(16, 56, 43, 0.07), transparent 70%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 ::selection {
-  background: rgba(213, 242, 110, 0.55);
+  background: rgba(201, 240, 75, 0.6);
+  color: var(--ink);
 }
 
-.arena-grid {
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
-  background-size: 32px 32px;
-  mask-image: linear-gradient(110deg, black, transparent 78%);
+@layer components {
+/* Sentence-case section label with a short signal bar. Not an ALL-CAPS eyebrow. */
+.club-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--muted);
+}
+.club-kicker::before {
+  content: "";
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--lime-deep);
+}
+.club-kicker--light {
+  color: var(--lime);
+}
+.club-kicker--light::before {
+  background: var(--lime);
+}
+
+/* The default surface: a sheet of the programme. */
+.club-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow:
+    0 1px 0 rgba(20, 23, 28, 0.03),
+    0 24px 48px -44px rgba(20, 23, 28, 0.65);
+}
+
+/* Dark felt panel for hero moments and closing calls to action. */
+.club-panel {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: calc(var(--radius) + 6px);
+  background:
+    radial-gradient(110% 90% at 8% 0%, rgba(201, 240, 75, 0.13), transparent 54%),
+    radial-gradient(90% 90% at 100% 100%, rgba(43, 113, 89, 0.5), transparent 60%),
+    linear-gradient(155deg, #174b39 0%, #10382b 52%, #0a241c 100%);
+  color: #f7f4e9;
+}
+
+/* Hairline rule used above section headings and inside tables. */
+.club-rule {
+  border-top: 1px solid var(--line);
+}
+
+/* Condensed tabular numerals for scores, counts and clocks. */
+.club-stat {
+  font-family: var(--font-barlow-condensed), Impact, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Paper-tinted field used by forms and search. */
+.club-field {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  color: var(--ink);
+  outline: none;
+  transition: border-color 120ms ease, box-shadow 120ms ease, background 120ms ease;
+}
+.club-field::placeholder {
+  color: var(--muted-2);
+}
+.club-field:focus {
+  border-color: var(--pine-2);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(26, 82, 64, 0.14);
+}
+
+/* Quiet outline action used beside the solid ink button. */
+.club-ghost {
+  display: inline-flex;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 0.5rem 0.9rem;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.club-ghost:hover {
+  background: rgba(20, 23, 28, 0.05);
+  border-color: var(--ink-3);
+}
+
+/* Solid ink action. The default primary across the app. */
+.club-solid {
+  display: inline-flex;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 1px solid var(--ink);
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  padding: 0.55rem 1rem;
+  transition: background 120ms ease, transform 90ms ease;
+}
+.club-solid:hover {
+  background: var(--ink-2);
+}
+.club-solid:active {
+  transform: translateY(1px);
+}
+
+/* Matchpoint action: reserved for the single most important action in view. */
+.club-matchpoint {
+  display: inline-flex;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 1px solid #a9d128;
+  border-radius: 10px;
+  background: var(--lime);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  padding: 0.55rem 1rem;
+  transition: background 120ms ease, transform 90ms ease;
+}
+.club-matchpoint:hover {
+  background: var(--lime-deep);
+}
+.club-matchpoint:active {
+  transform: translateY(1px);
+}
+}
+
+/* â”€â”€ one orchestrated page entrance â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+@keyframes club-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@utility club-enter {
+  animation: club-rise 620ms cubic-bezier(0.22, 0.8, 0.28, 1) both;
+}
+@utility club-enter-late {
+  animation: club-rise 620ms cubic-bezier(0.22, 0.8, 0.28, 1) 140ms both;
+}
+
+@keyframes club-image-in {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@utility club-image-in {
+  animation: club-image-in 900ms cubic-bezier(0.22, 0.8, 0.28, 1) both;
 }
 
 @utility no-scrollbar {
@@ -108,12 +311,8 @@ body {
 }
 
 @keyframes tp-swap {
-  0% {
-    transform: translate(var(--sx, 0%), var(--sy, 0%));
-  }
-  100% {
-    transform: translate(0, 0);
-  }
+  0% { transform: translate(var(--sx, 0%), var(--sy, 0%)); }
+  100% { transform: translate(0, 0); }
 }
 
 @keyframes tp-float {
@@ -243,171 +442,6 @@ body {
   .sq-hover:hover {
     transform: scale(1.05);
   }
-}
-
-/* Legacy glossy controls retained for the in-game results overlay. */
-.royal-play-button {
-  position: relative;
-  display: inline-flex;
-  min-height: 32px;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border: 2px solid #fff0a8;
-  border-radius: 11px;
-  background: linear-gradient(180deg, #bcf365 0%, #79d22a 42%, #3d9e0c 100%);
-  color: #fffde9;
-  font-weight: 1000;
-  text-shadow: 0 1px 2px rgba(27, 64, 0, 0.75);
-  box-shadow: inset 0 2px 2px rgba(255,255,255,.82), inset 0 -4px 0 rgba(32,94,0,.45), 0 3px 0 #754400, 0 5px 9px rgba(0,0,0,.22);
-  transition: transform 100ms ease, filter 120ms ease, box-shadow 100ms ease;
-}
-.royal-play-button::before,
-.royal-mode-button::before {
-  position: absolute;
-  inset: 0 0 52%;
-  border-radius: inherit;
-  background: linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,.05));
-  content: "";
-  pointer-events: none;
-}
-.royal-play-button:hover,
-.royal-mode-button:hover {
-  filter: brightness(1.08) saturate(1.06);
-}
-.royal-play-button:active,
-.royal-mode-button:active {
-  transform: translateY(2px);
-  box-shadow: inset 0 2px 2px rgba(255,255,255,.5), inset 0 -2px 0 rgba(0,0,0,.3), 0 1px 0 #754400;
-}
-.royal-play-button:focus-visible,
-.royal-mode-button:focus-visible {
-  outline: 3px solid #30227a;
-  outline-offset: 2px;
-}
-.royal-play-frame {
-  border: 3px solid #f7d65b;
-  border-radius: 13px;
-  background: linear-gradient(155deg, #48bbff 0%, #1676d0 48%, #123f9b 100%);
-  box-shadow: inset 0 0 0 2px rgba(255,248,194,.6), inset 0 6px 10px rgba(255,255,255,.25), 0 4px 0 #704015, 0 8px 13px rgba(15,27,68,.3);
-}
-.royal-mode-button {
-  position: relative;
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  min-height: 43px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  overflow: hidden;
-  border: 2px solid #fff0a8;
-  border-radius: 9px;
-  padding: 5px 2px 7px;
-  color: #fff;
-  font-size: 9px;
-  font-weight: 1000;
-  line-height: 1.05;
-  text-align: center;
-  text-decoration: none;
-  text-shadow: 0 1px 2px rgba(0,0,0,.58);
-  box-shadow: inset 0 2px 2px rgba(255,255,255,.65), inset 0 -4px 0 rgba(0,0,0,.28), 0 2px 0 #704015, 0 4px 7px rgba(0,0,0,.24);
-  transition: transform 100ms ease, filter 120ms ease, box-shadow 100ms ease;
-}
-.royal-mode-button > span {
-  position: relative;
-  z-index: 1;
-  white-space: nowrap;
-}
-.royal-mode-detail {
-  color: #fff8d8;
-  font-size: 7px;
-  font-weight: 900;
-  letter-spacing: .01em;
-}
-.royal-mode-button--join {
-  background: linear-gradient(180deg, #75e6ff 0%, #2daee7 44%, #1470c2 100%);
-}
-.royal-mode-button--host {
-  background: linear-gradient(180deg, #ffe98a 0%, #f2a921 44%, #d96b09 100%);
-  color: #fffef3;
-}
-.royal-mode-button--practice {
-  background: linear-gradient(180deg, #b8f36d 0%, #6cc82b 44%, #27850b 100%);
-}
-
-.dashboard-play-button {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid transparent;
-  border-radius: 0.5rem;
-  background: #d5f26e;
-  color: #171821;
-  font-weight: 800;
-  transition: background-color 140ms ease, transform 100ms ease;
-}
-.dashboard-play-button:hover {
-  background: #c2e65a;
-}
-.dashboard-play-button:active {
-  transform: translateY(1px);
-}
-.dashboard-play-button:focus-visible,
-.dashboard-mode-button:focus-visible {
-  outline: 2px solid #171821;
-  outline-offset: 2px;
-}
-.dashboard-mode-button {
-  display: flex;
-  min-width: 0;
-  min-height: 44px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  border: 1px solid #d8dae2;
-  border-radius: 0.5rem;
-  background: #fff;
-  padding: 0.35rem 0.2rem;
-  color: #171821;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.1;
-  text-align: center;
-  text-decoration: none;
-  transition: background-color 140ms ease, border-color 140ms ease;
-}
-.dashboard-mode-button:hover {
-  border-color: #aeb2c0;
-  background: #f0f1f3;
-}
-.dashboard-mode-button--join {
-  border-color: #d5f26e;
-  background: #d5f26e;
-}
-.dashboard-mode-button--join:hover {
-  border-color: #c2e65a;
-  background: #c2e65a;
-}
-.dashboard-mode-button--practice {
-  border-color: #191923;
-  background: #191923;
-  color: #fff;
-}
-.dashboard-mode-button--practice:hover {
-  border-color: #30303b;
-  background: #30303b;
-}
-.dashboard-mode-detail {
-  color: #5c6070;
-  font-size: 10px;
-  font-weight: 500;
-}
-.dashboard-mode-button--practice .dashboard-mode-detail {
-  color: #d5f26e;
 }
 
 @media (prefers-reduced-motion: reduce) {

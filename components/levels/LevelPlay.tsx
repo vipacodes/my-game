@@ -428,7 +428,7 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
             Ch.{level.chapter} · {theme.name}
           </span>
           <div className="min-w-0 flex-1">
-            <h1 className="font-display title-carve truncate text-sm font-black text-white sm:text-base" style={{ "--glow": theme.glow } as any}>
+            <h1 className="font-data title-carve truncate text-sm font-black text-white sm:text-base" style={{ "--glow": theme.glow } as any}>
               Level {level.id} — {level.title}
             </h1>
             <p className="text-[10px] text-zinc-500">
@@ -559,7 +559,7 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
             <p className="text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: theme.glow }}>
               Chapter {level.chapter} — {theme.name}
             </p>
-            <h2 className="font-display title-carve mt-1 text-2xl font-black text-white" style={{ "--glow": theme.glow } as any}>{level.title}</h2>
+            <h2 className="font-data title-carve mt-1 text-2xl font-black text-white" style={{ "--glow": theme.glow } as any}>{level.title}</h2>
             <div className="mt-4 flex justify-center gap-1.5">
               {Array.from({ length: Math.min(6, level.colours) }, (_, i) => (
                 <GemSvg key={i} c={i} className="animate-pulse-soft h-9 w-9" />
@@ -836,7 +836,7 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
             <p className="text-[10px] font-black uppercase tracking-[0.25em]" style={{ color: theme.glow }}>
               Level complete
             </p>
-            <h2 className="font-display title-carve mt-1 text-2xl font-black text-white" style={{ "--glow": theme.glow } as any}>{level.title}</h2>
+            <h2 className="font-data title-carve mt-1 text-2xl font-black text-white" style={{ "--glow": theme.glow } as any}>{level.title}</h2>
             <div className="mt-4 flex items-end justify-center gap-3">
               {[1, 2, 3].map((s) => (
                 <StarIcon
@@ -887,7 +887,7 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
         <div className="fixed inset-0 z-50 grid place-items-center bg-zinc-950/85 p-4">
           <div className="animate-pop w-full max-w-sm rounded-2xl border border-rose-500/40 bg-zinc-950 p-6 text-center shadow-2xl">
             <p className="text-[10px] font-black uppercase tracking-[0.25em] text-rose-300">Out of moves</p>
-            <h2 className="font-display mt-1 text-xl font-black text-white">So close!</h2>
+            <h2 className="font-data mt-1 text-xl font-black text-white">So close!</h2>
             <p className="mt-2 text-sm text-zinc-400">Score {score.toLocaleString()} — the goals weren&apos;t met.</p>
             <div className="mt-5 grid gap-2">
               {canExtra && (

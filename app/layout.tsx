@@ -7,6 +7,8 @@ import "@fontsource/barlow-condensed/500.css";
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/700.css";
 import "@fontsource/barlow-condensed/800.css";
+import "@fontsource/dm-serif-display/400.css";
+import Link from "next/link";
 import "./globals.css";
 import { currentUser } from "@/lib/session";
 import { MobileNav } from "@/components/MobileNav";
@@ -22,20 +24,33 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const user = await currentUser();
   return (
     <html lang="en">
-      <body className="min-h-screen bg-[#F2F3F5] font-sans text-[#171821] antialiased">
-        <header className="sticky top-0 z-20 border-b border-white/10 bg-[#191923] text-white shadow-[0_4px_18px_rgba(15,15,25,0.12)]">
-          <div className="h-[2px] bg-[#D5F26E]" />
-          <div className="mx-auto flex h-[66px] max-w-[1440px] items-center gap-3 px-4 sm:gap-5 sm:px-6">
-            <span className="flex shrink-0 items-center gap-2.5">
-              <span className="grid h-9 w-9 place-items-center rounded-[11px] bg-[#D5F26E] text-[#171821]">
-                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden>
-                  <path d="M4.5 18.5 12 5l7.5 13.5M7.6 13h8.8M9.7 18.5l2.3-4.2 2.3 4.2" stroke="currentColor" strokeWidth="2.2" strokeLinecap="square" strokeLinejoin="miter" />
+      <body className="min-h-screen bg-[#f2efe6] font-sans text-[#14171c] antialiased">
+        <header className="sticky top-0 z-30 border-b border-[#14171c] bg-[#f2efe6]/92 backdrop-blur-md">
+          <div className="h-[3px] bg-[#10382b]" />
+          <div className="mx-auto flex h-[64px] max-w-[1440px] items-center gap-3 px-4 sm:gap-6 sm:px-6">
+            <Link
+              href="/"
+              className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2"
+              aria-label="ArenaHub home"
+            >
+              <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-[#10382b] text-[#c9f04b]">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+                  <path
+                    d="M4.5 18.5 12 5l7.5 13.5M7.6 13h8.8M9.7 18.5l2.3-4.2 2.3 4.2"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="square"
+                    strokeLinejoin="miter"
+                  />
                 </svg>
               </span>
-              <span className="font-display text-[23px] font-bold leading-none tracking-[0.01em] text-white sm:text-[25px]">
-                Arena<span className="text-[#D5F26E]">Hub</span>
+              <span className="font-display text-[25px] leading-none tracking-[-0.02em] text-[#14171c]">
+                ArenaHub
               </span>
-            </span>
+              <span className="mt-1 hidden font-data text-[10px] font-semibold uppercase tracking-[0.22em] text-[#8b887b] sm:inline">
+                Circuit
+              </span>
+            </Link>
 
             <MobileNav
               isAdmin={!!user && Number(user.is_admin) === 1}
@@ -55,8 +70,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-6 lg:py-8">{children}</main>
+        <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:py-10">{children}</main>
 
+        <footer className="mx-auto mt-10 w-full max-w-[1440px] border-t border-[#d6cfbe] px-4 py-6 text-xs text-[#8b887b] sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="font-display text-base text-[#14171c]">ArenaHub</span>
+            <span>Chess, pool, match-3, quiz and more. Virtual credits only — no cash prizes.</span>
+          </div>
+        </footer>
       </body>
     </html>
   );

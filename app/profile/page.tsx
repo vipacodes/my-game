@@ -21,35 +21,47 @@ export default async function ProfilePage({
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <section className="overflow-hidden rounded-[24px] border border-[#d8d3ef] bg-gradient-to-br from-[#211e39] via-[#171923] to-[#0e111a] p-5 text-white shadow-[0_20px_50px_-30px_rgba(28,24,60,.7)] sm:p-7">
+      <section className="club-panel club-enter overflow-hidden p-5 sm:p-7">
         <div className="flex flex-wrap items-center gap-4 sm:gap-5">
-          <PlayerAvatar avatarKey={selected} userId={Number(user.id)} label={`${selectedAvatar.name} avatar`} size={88} className="border-[3px] border-[#fff0a8] shadow-[0_0_0_4px_rgba(255,232,154,.16),0_10px_28px_rgba(0,0,0,.4)]" />
+          <PlayerAvatar
+            avatarKey={selected}
+            userId={Number(user.id)}
+            label={`${selectedAvatar.name} avatar`}
+            size={88}
+            className="border-2 border-[#c9f04b] shadow-[0_0_0_4px_rgba(201,240,75,0.14),0_10px_28px_rgba(0,0,0,.4)]"
+          />
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[#d5f26e]">Player profile</p>
-            <h1 className="mt-1 truncate font-display text-3xl font-extrabold sm:text-4xl">{displayName}</h1>
-            <p className="mt-1 text-sm text-white/60">@{user.username} · Your mascot: <span className="font-bold text-[#fff0a8]">{selectedAvatar.name}</span></p>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/70">Choose a glossy ArenaHub mascot. Your avatar appears with your name in match lobbies, player lists, chat, tournament rosters and the dashboard.</p>
+            <p className="club-kicker club-kicker--light">Player profile</p>
+            <h1 className="mt-2 truncate font-display text-[36px] leading-none text-[#f7f4e9] sm:text-[44px]">{displayName}</h1>
+            <p className="mt-1.5 text-sm text-[#f7f4e9]/60">
+              @{user.username} · Your mascot: <span className="font-bold text-[#c9f04b]">{selectedAvatar.name}</span>
+            </p>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#f7f4e9]/70">
+              Choose a mascot for your player card. It appears beside your name in lobbies, rosters, chat and tournament line-ups.
+            </p>
           </div>
-          <Link href="/" className="rounded-lg border border-white/15 px-3.5 py-2 text-xs font-bold text-white/80 transition hover:border-white/30 hover:bg-white/5">Back to arena</Link>
+          <Link href="/" className="rounded-lg border border-white/20 px-3.5 py-2 text-xs font-bold text-[#f7f4e9]/80 transition hover:border-white/35 hover:bg-white/5">
+            Back to arena
+          </Link>
         </div>
       </section>
 
       {params.saved && (
-        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+        <div role="status" className="rounded-xl border border-[#c3d6a5] bg-[#e7f0d9] px-4 py-3 text-sm font-semibold text-[#2c5a1f]">
           Avatar saved — you&apos;ll see it across the arena.
         </div>
       )}
       {params.error && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{String(params.error)}</div>
+        <div role="alert" className="rounded-xl border border-[#e3bfb4] bg-[#f4ddd6] px-4 py-3 text-sm text-[#8c3520]">{String(params.error)}</div>
       )}
 
       <section aria-labelledby="avatar-picker-heading">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="club-rule mb-4 flex flex-wrap items-end justify-between gap-3 pt-5">
           <div>
-            <p className="text-xs font-bold text-[#4B3BA8]">Pick your look</p>
-            <h2 id="avatar-picker-heading" className="mt-1 font-display text-2xl font-extrabold text-[#171821] sm:text-3xl">Choose a mascot</h2>
+            <p className="club-kicker">Pick your look</p>
+            <h2 id="avatar-picker-heading" className="mt-2 font-display text-[30px] leading-none text-[#14171c] sm:text-[36px]">Choose a mascot</h2>
           </div>
-          <span className="rounded-full border border-[#d8d3ef] bg-white px-3 py-1.5 text-xs font-bold text-[#4B3BA8]">{AVATARS.length} avatars · change anytime</span>
+          <span className="rounded-full border border-[#d6cfbe] bg-[#fffdf8] px-3 py-1.5 text-xs font-bold text-[#10382b]">{AVATARS.length} avatars · change anytime</span>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {AVATARS.map((avatar) => {
@@ -61,17 +73,17 @@ export default async function ProfilePage({
                   type="submit"
                   aria-label={isSelected ? `${avatar.name} — selected` : `Choose ${avatar.name}`}
                   aria-pressed={isSelected}
-                  className={`group relative flex min-h-[180px] w-full flex-col items-center justify-center overflow-hidden rounded-2xl border-2 p-4 text-center transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-18px_rgba(41,35,81,.5)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#4B3BA8]/25 ${
+                  className={`group relative flex min-h-[180px] w-full flex-col items-center justify-center overflow-hidden rounded-xl border p-4 text-center transition duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6] ${
                     isSelected
-                      ? "border-[#4B3BA8] bg-gradient-to-b from-[#f3f0ff] to-white shadow-[0_0_0_3px_rgba(75,59,168,.13)]"
-                      : "border-[#e0e1e8] bg-white hover:border-[#bdb5e7]"
+                      ? "border-[#10382b] bg-[#e3ece6] shadow-[0_0_0_2px_rgba(16,56,43,0.12)]"
+                      : "border-[#d6cfbe] bg-[#fffdf8] hover:border-[#b8b09c]"
                   }`}
                 >
-                  <span className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/80 to-transparent" />
-                  <PlayerAvatar avatarKey={avatar.key} userId={Number(user.id)} label={avatar.name} size={84} className={`relative z-10 border-2 ${isSelected ? "border-white ring-2 ring-[#4B3BA8]/25" : "border-white group-hover:ring-2 group-hover:ring-[#d8d3ef]"}`} />
-                  <span className="relative z-10 mt-3 font-display text-lg font-extrabold text-[#171821]">{avatar.name}</span>
-                  <span className="relative z-10 mt-0.5 text-[11px] text-[#686C79]">{avatar.title}</span>
-                  <span className={`relative z-10 mt-3 rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-[0.12em] ${isSelected ? "bg-[#4B3BA8] text-white" : "bg-[#f0eff8] text-[#4B3BA8] group-hover:bg-[#e5e1f7]"}`}>
+                  <span className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/70 to-transparent" />
+                  <PlayerAvatar avatarKey={avatar.key} userId={Number(user.id)} label={avatar.name} size={84} className={`relative z-10 border-2 ${isSelected ? "border-[#10382b]" : "border-white group-hover:ring-2 group-hover:ring-[#d6cfbe]"}`} />
+                  <span className="relative z-10 mt-3 font-display text-[19px] leading-none text-[#14171c]">{avatar.name}</span>
+                  <span className="relative z-10 mt-1 text-[11px] text-[#8b887b]">{avatar.title}</span>
+                  <span className={`relative z-10 mt-3 rounded-full px-3 py-1 text-[10px] font-bold ${isSelected ? "bg-[#10382b] text-[#c9f04b]" : "bg-[#e9e4d6] text-[#4c4b43] group-hover:bg-[#e3ece6]"}`}>
                     {isSelected ? "Current avatar" : "Choose mascot"}
                   </span>
                 </button>

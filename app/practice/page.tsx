@@ -12,56 +12,61 @@ const BLURB: Record<string, string> = {
 };
 
 const TILE_FRAME: Record<string, { ring: string; scale: string }> = {
-  chess: { ring: "ring-amber-400/80", scale: "scale-[1.10]" },
-  match3: { ring: "ring-indigo-400/80", scale: "scale-[1.04]" },
-  quiz: { ring: "ring-sky-400/80", scale: "scale-[1.12]" },
-  pool: { ring: "ring-emerald-400/80", scale: "scale-[1.10]" },
+  chess: { ring: "ring-[#c2944a]/70", scale: "scale-[1.10]" },
+  match3: { ring: "ring-[#7054C9]/70", scale: "scale-[1.04]" },
+  quiz: { ring: "ring-[#247AA5]/70", scale: "scale-[1.12]" },
+  pool: { ring: "ring-[#27836C]/70", scale: "scale-[1.10]" },
 };
 
 export default function PracticePage() {
   // Catalogue placeholders have no bot to practise against.
   const playable = GAME_LIST.filter((g) => !g.unavailable);
   return (
-    <div className="mx-auto w-full max-w-5xl rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-      <div className="inline-flex items-center gap-2 rounded-full bg-[#EEEBFA] px-3 py-1 text-xs font-bold text-[#35297D]">
-        Free play · Zero ratings
+    <div className="mx-auto w-full max-w-5xl space-y-6">
+      <div className="club-enter club-rule pb-4 pt-5">
+        <p className="club-kicker">Free play · zero stakes</p>
+        <h1 className="mt-2 font-display text-[40px] leading-none text-[#14171c] sm:text-[50px]">
+          Practice against the house bot
+        </h1>
+        <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#6b6a60]">
+          Sharpen up across every open game at your own pace with zero entry credits at stake. Chess
+          practice includes move hints and undo.
+        </p>
       </div>
-      <h1 className="mt-3 font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-        Practice against the house bot
-      </h1>
-      <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-600">
-        Sharpen up across every open game at your own pace with zero entry credits at stake. Chess
-        practice includes move hints and undo.
-      </p>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {playable.map((g) => {
-          const tile = TILE_FRAME[g.slug] ?? { ring: "ring-slate-300", scale: "scale-105" };
+          const tile = TILE_FRAME[g.slug] ?? { ring: "ring-[#d6cfbe]", scale: "scale-105" };
           return (
             <div
               key={g.slug}
-              className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-[#FAFBFD] p-5 transition-colors hover:border-[#4B3BA8]/40 hover:bg-white"
+              className="club-card flex flex-col gap-3 p-5 transition-colors hover:border-[#b8b09c]"
             >
               <div className="flex items-center gap-3.5">
-                <span className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-2xl bg-slate-100 ring-2 ${tile.ring}`}>
+                <span className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-[#10382b] ring-2 ${tile.ring}`}>
                   <img
                     src={`/games/${g.slug}.jpg`}
                     alt={g.name}
                     className={`h-full w-full object-cover ${tile.scale}`}
                   />
                 </span>
-                <h2 className="font-display text-base font-extrabold text-slate-900">{g.name}</h2>
+                <h2 className="font-display text-[22px] leading-none text-[#14171c]">{g.name}</h2>
               </div>
-              <p className="text-xs leading-relaxed text-slate-600">{BLURB[g.slug] ?? ""}</p>
+              <p className="text-xs leading-relaxed text-[#6b6a60]">{BLURB[g.slug] ?? ""}</p>
               <div className="mt-auto pt-2">
-                <PracticeButton game={g.slug} action={createPracticeAction} label="Start practice" />
+                <PracticeButton
+                  game={g.slug}
+                  action={createPracticeAction}
+                  label="Start practice"
+                  className="club-matchpoint w-full justify-center"
+                />
               </div>
             </div>
           );
         })}
       </div>
 
-      <p className="mt-6 text-center text-xs text-slate-500">
+      <p className="text-center text-xs text-[#8b887b]">
         Practice rooms never affect credits or player rankings.
       </p>
     </div>
