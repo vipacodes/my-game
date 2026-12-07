@@ -17,7 +17,7 @@ const GAME_BLURB: Record<string, string> = {
   match3: "Identical seeded boards — first to fill the target wins.",
   quiz: "20 shared questions — one attempt each; first correct answer scores.",
   pool: "Standard 8-ball with deterministic physics.",
-  penalty: "Coming soon.",
+  penalty: "Swipe to shoot or dive in a live, hidden-choice penalty shootout.",
 };
 
 const TILE_FRAME: Record<string, { accent: string; scale: string; tag: string }> = {
@@ -272,6 +272,11 @@ export default async function GamesPage({
               {hostGame.slug === "pool" && (
                 <p className="self-end pb-2 text-xs leading-relaxed text-slate-500">
                   No clock — eight-ball plays until the 8 is decided.
+                </p>
+              )}
+              {hostGame.slug === "penalty" && (
+                <p className="self-end pb-2 text-xs leading-relaxed text-slate-500">
+                  Three kicks each · 15 seconds per player · one sudden-death pair, then a draw if level. Players swipe to shoot and dive.
                 </p>
               )}
 

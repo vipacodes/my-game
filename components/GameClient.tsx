@@ -8,6 +8,7 @@ import { ChessBoard } from "./games/ChessBoard";
 import { Match3Board } from "./games/Match3Board";
 import { QuizBoard } from "./games/QuizBoard";
 import { PoolTable } from "./games/PoolTable";
+import { PenaltyBoard } from "./games/PenaltyBoard";
 import { LoadingOverlay } from "./LoadingOverlay";
 import { sfx, soundEnabled, setSoundEnabled } from "./games/sound";
 import { PracticeDifficultyControl } from "./games/PracticeButton";
@@ -18,6 +19,7 @@ const POLL_MS: Record<string, number> = {
   match3: 1000,
   chess: 900,
   pool: 1200,
+  penalty: 850,
 };
 
 type View = any;
@@ -72,7 +74,7 @@ function viewSig(v: View): string {
         b: Math.floor(Number(gs.clocks.b ?? 0) / 1000),
       };
     }
-    for (const key of ["msLeft", "roundMsLeft"] as const) {
+    for (const key of ["msLeft", "roundMsLeft", "turnMsLeft"] as const) {
       if (typeof gs[key] === "number") stableGameState[key] = Math.floor(gs[key] / 1000);
     }
     // Some views include a fresh `now` value on every read; it is not game
@@ -675,6 +677,9 @@ export function GameClient({
               {view.game === "quiz" && <QuizBoard view={view} me={me} onAct={act} busy={sending} />}
               {view.game === "pool" && (
                 <PoolTable view={view} me={me} onAct={act} busy={sending} />
+              )}
+              {view.game === "penalty" && (
+                <PenaltyBoard view={view} me={me} onAct={act} busy={sending} />
               )}
               </div>
             </div>

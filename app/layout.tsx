@@ -1,24 +1,9 @@
 import type { Metadata } from "next";
-import { Barlow, Barlow_Condensed } from "next/font/google";
 import "./globals.css";
 import { currentUser } from "@/lib/session";
 import { MobileNav } from "@/components/MobileNav";
 import { HeaderNav } from "@/components/HeaderNav";
 import { avatarKeyForUser } from "@/lib/avatars";
-
-const barlow = Barlow({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-barlow",
-  display: "swap",
-});
-
-const barlowCondensed = Barlow_Condensed({
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
-  variable: "--font-barlow-condensed",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "ArenaHub — Competitive Game Circuit",
@@ -29,7 +14,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const user = await currentUser();
   return (
     <html lang="en">
-      <body className={`${barlow.variable} ${barlowCondensed.variable} min-h-screen bg-[#F2F3F5] font-sans text-[#171821] antialiased`}>
+      <body className="min-h-screen bg-[#F2F3F5] font-sans text-[#171821] antialiased">
         <header className="sticky top-0 z-20 border-b border-white/10 bg-[#191923] text-white shadow-[0_4px_18px_rgba(15,15,25,0.12)]">
           <div className="h-[2px] bg-[#D5F26E]" />
           <div className="mx-auto flex h-[66px] max-w-[1440px] items-center gap-3 px-4 sm:gap-5 sm:px-6">

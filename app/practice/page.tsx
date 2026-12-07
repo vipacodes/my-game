@@ -9,6 +9,7 @@ const BLURB: Record<string, string> = {
   match3: "Seeded head-to-head boards — practice cascades and special pieces.",
   quiz: "Both players get the same question. One attempt each; first correct answer scores.",
   pool: "Standard 8-ball with deterministic physics and cue spin.",
+  penalty: "Swipe to place your shot or dive against the house goalkeeper.",
 };
 
 const TILE_FRAME: Record<string, { ring: string; scale: string }> = {
@@ -16,6 +17,7 @@ const TILE_FRAME: Record<string, { ring: string; scale: string }> = {
   match3: { ring: "ring-indigo-400/80", scale: "scale-[1.04]" },
   quiz: { ring: "ring-sky-400/80", scale: "scale-[1.12]" },
   pool: { ring: "ring-emerald-400/80", scale: "scale-[1.10]" },
+  penalty: { ring: "ring-rose-400/80", scale: "scale-[1.18]" },
 };
 
 export default function PracticePage() {

@@ -12,6 +12,7 @@ import * as engine from "../lib/engine";
 import * as rt from "../lib/gameRuntime";
 import { getGame } from "../lib/games";
 import { QUIZ_FEEDBACK_MS } from "../lib/games/quiz";
+import { botStep, ensurePracticeBot } from "../lib/practiceBot";
 
 const req = createRequire(import.meta.url);
 const { Pool } = req("pg");
@@ -91,8 +92,8 @@ await run("UPDATE users SET avatar_key=$1 WHERE id=$2", ["dragon", P1]);
 console.log(`Users: host=${HOST} p1=${P1} p2=${P2}\n`);
 
 // ---------------------------------------------------------------- FREE MATCHES
-console.log("=== Free matches: all four games run end to end ===");
-for (const slug of ["chess", "match3", "quiz", "pool"]) {
+console.log("=== Free matches: all five games run end to end ===");
+for (const slug of ["chess", "match3", "quiz", "pool", "penalty"]) {
   const mod = getGame(slug);
   const roomId = await rt.createRoom({ game: slug, hostId: HOST, title: `Test ${slug}`, entryFee: 0 });
   const lobby = await rt.roomView(roomId, HOST);
@@ -121,7 +122,7 @@ for (const slug of ["chess", "match3", "quiz", "pool"]) {
   check(`${slug}: game state is served to the client`, !!live?.gameState);
 
   // Force a conclusion, per game.
-  if (slug === "chess" || slug === "pool") {
+  if (slug === "chess" || slug === "pool" || slug === "penalty") {
     await rt.submitAction(roomId, live!.you!.userId, { type: "resign" });
   } else if (slug === "quiz") {
     // Drive each shared question through timeout and the reveal pause without
@@ -155,6 +156,32 @@ for (const slug of ["chess", "match3", "quiz", "pool"]) {
   const done = await rt.roomView(roomId, HOST);
   check(`${slug}: match finishes`, done?.state === "finished", done?.state);
   check(`${slug}: a result summary exists`, typeof done?.summary === "string" && done.summary.length > 0);
+}
+
+// ---------------------------------------------------------- PENALTY PRACTICE
+console.log("\n=== Penalty practice bot ===");
+{
+  const botId = await ensurePracticeBot();
+  const roomId = await rt.createRoom({
+    game: "penalty",
+    hostId: HOST,
+    title: "Penalty practice bot probe",
+    entryFee: 0,
+    practice: true,
+    config: { difficulty: "hard" },
+  });
+  await rt.joinRoom(roomId, botId);
+  await rt.startRoom(roomId, HOST);
+  const before = JSON.parse((await rt.getRoom(roomId))!.game_state_json!);
+  await botStep(roomId, true);
+  const after = JSON.parse((await rt.getRoom(roomId))!.game_state_json!);
+  check(
+    "practice bot commits a hidden shot or dive for its assigned role",
+    before.firstShooter === 1 ? !!after.pending.shot : !!after.pending.save
+  );
+  const view = await rt.roomView(roomId, HOST);
+  check("practice bot level is exposed to the human player", view?.practiceDifficulty === "hard");
+  check("practice room view keeps the bot's swipe private until resolution", !JSON.stringify(view).includes('"target"'));
 }
 
 // ---------------------------------------------------------------- QUIZ RUNTIME CONCURRENCY + TIMERS
@@ -389,7 +416,7 @@ console.log("\n=== Paid match: entry, pot, winner-takes-all, settlement ===");
 // ---------------------------------------------------------------- LEAK GUARD
 console.log("\n=== Client view leak guard ===");
 {
-  for (const slug of ["chess", "match3", "quiz", "pool"]) {
+  for (const slug of ["chess", "match3", "quiz", "pool", "penalty"]) {
     const roomId = await rt.createRoom({ game: slug, hostId: HOST, title: `Leak ${slug}`, entryFee: 0 });
     await rt.joinRoom(roomId, P1);
     await rt.startRoom(roomId, HOST);
@@ -400,6 +427,26 @@ console.log("\n=== Client view leak guard ===");
     const leakedAnswer = slug === "quiz" && (raw.includes('"answer"') || "answer" in (gs.question ?? {}));
     check(`${slug}: client view does not expose hidden information`, !leakedAnswer);
     check(`${slug}: client view is the sanitized view, not raw state`, gs.yourSeat !== undefined || slug !== "quiz");
+    if (slug === "penalty") {
+      const room = await rt.getRoom(roomId);
+      const state = JSON.parse(room!.game_state_json!);
+      const shooterId = state.firstShooter === 0 ? HOST : P1;
+      await rt.submitAction(roomId, shooterId, { type: "shoot", target: { x: 0.12, y: 0.16 }, power: 0.7, kickIndex: state.kicksLog.length });
+      const views = await Promise.all([
+        rt.roomView(roomId, HOST),
+        rt.roomView(roomId, P1),
+        rt.roomView(roomId, P2),
+      ]);
+      check(
+        "penalty: hidden shot direction stays private from both players and spectators",
+        views.every((candidate) => !JSON.stringify(candidate).includes('"target"'))
+      );
+      check(
+        "penalty: sanitized views expose readiness without the direction",
+        [views[0], views[1]].every((candidate) => candidate?.gameState?.mySubmitted === true || candidate?.gameState?.opponentSubmitted === true) &&
+          views[2]?.gameState?.yourSeat === null
+      );
+    }
     if (slug === "quiz") {
       const spectator = await rt.roomView(roomId, P2);
       const publicQuestion = spectator?.gameState?.question;

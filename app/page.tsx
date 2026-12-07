@@ -155,7 +155,9 @@ export default async function Home({
             ? "sky"
             : g.slug === "pool"
               ? "emerald"
-              : "zinc";
+              : g.slug === "penalty"
+                ? "emerald"
+                : "zinc";
       if (g.unavailable) {
         return {
           key: `game-${g.slug}`,
