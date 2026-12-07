@@ -220,6 +220,125 @@ export const sfx = {
     tone(240, 130, { gain: 0.11, slide: 85 });
     noise(90, 0.05, 60);
   },
+  poolCueHit: (power = 0.5) => {
+    const p = Math.max(0.12, Math.min(1, power));
+    withAudioContext((c) => {
+      const t0 = c.currentTime + 0.001;
+      // Crisp chalked-leather tip transient
+      const len = Math.max(1, Math.floor(c.sampleRate * 0.026));
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.16));
+      }
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      const bp = c.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(1100 + p * 900, t0);
+      bp.Q.setValueAtTime(1.1, t0);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.06 + p * 0.14, t0 + 0.0015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.025);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(c.destination);
+      src.start(t0);
+      src.stop(t0 + 0.028);
+
+      // Subtle woody shaft body resonance
+      const osc = c.createOscillator();
+      const bg = c.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(210 + p * 120, t0);
+      osc.frequency.exponentialRampToValueAtTime(105, t0 + 0.055);
+      bg.gain.setValueAtTime(0.0001, t0);
+      bg.gain.exponentialRampToValueAtTime(0.04 + p * 0.075, t0 + 0.002);
+      bg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.055);
+      osc.connect(bg);
+      bg.connect(c.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.06);
+    });
+  },
+  poolClack: (intensity = 0.6) => {
+    const k = Math.max(0.08, Math.min(1, intensity));
+    withAudioContext((c) => {
+      const t0 = c.currentTime + 0.001;
+      const jitter = 0.94 + Math.random() * 0.12;
+      // Short phenolic resin impulse burst
+      const len = Math.max(1, Math.floor(c.sampleRate * 0.014));
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.14));
+      }
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      const hp = c.createBiquadFilter();
+      hp.type = "bandpass";
+      hp.frequency.setValueAtTime(2800 * jitter, t0);
+      hp.Q.setValueAtTime(1.8, t0);
+      const ng = c.createGain();
+      ng.gain.setValueAtTime(0.0001, t0);
+      ng.gain.exponentialRampToValueAtTime(0.015 + k * 0.13, t0 + 0.0008);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.013);
+      src.connect(hp);
+      hp.connect(ng);
+      ng.connect(c.destination);
+      src.start(t0);
+      src.stop(t0 + 0.016);
+
+      // Twin resin modal clicks (gives authentic ivory/Aramith snap)
+      for (const [freq, ratio, decay] of [
+        [2180 * jitter, 0.065, 0.022],
+        [3740 * jitter, 0.042, 0.016],
+      ] as const) {
+        const osc = c.createOscillator();
+        const og = c.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, t0);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.92, t0 + decay);
+        og.gain.setValueAtTime(0.0001, t0);
+        og.gain.exponentialRampToValueAtTime(0.008 + k * ratio, t0 + 0.0007);
+        og.gain.exponentialRampToValueAtTime(0.0001, t0 + decay);
+        osc.connect(og);
+        og.connect(c.destination);
+        osc.start(t0);
+        osc.stop(t0 + decay + 0.005);
+      }
+    });
+  },
+  poolCushion: (intensity = 0.5) => {
+    const k = Math.max(0.08, Math.min(1, intensity));
+    withAudioContext((c) => {
+      const t0 = c.currentTime + 0.001;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(132 + k * 34, t0);
+      osc.frequency.exponentialRampToValueAtTime(58, t0 + 0.075);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.018 + k * 0.095, t0 + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.078);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.085);
+    });
+  },
+  poolPocket: () => {
+    // Soft cup rattle + muffled drop into the return chute
+    tone(195, 110, { type: "triangle", gain: 0.095, slide: 78 });
+    noise(65, 0.04, 28);
+    tone(145, 95, { type: "sine", gain: 0.07, delay: 95, slide: 92 });
+  },
+  poolFoul: () => {
+    tone(310, 120, { type: "triangle", gain: 0.075, slide: 210 });
+    tone(195, 165, { type: "triangle", gain: 0.065, delay: 95, slide: 135 });
+  },
+  poolClockTick: () => tone(920, 32, { type: "triangle", gain: 0.04 }),
   kick: () => {
     noise(65, 0.13);
     tone(150, 90, { type: "triangle", gain: 0.11, slide: 85 });

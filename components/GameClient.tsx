@@ -18,7 +18,7 @@ const POLL_MS: Record<string, number> = {
   quiz: 650,
   match3: 1000,
   chess: 900,
-  pool: 1200,
+  pool: 950,
   penalty: 900,
 };
 
@@ -53,6 +53,19 @@ function chessViewForward(cur: View, next: View, forceAuthoritative = false): Vi
   return next;
 }
 
+/** Prevent stale/out-of-order pool polls from rewinding shots or turnSeq mid-animation. */
+function poolViewForward(cur: View, next: View, forceAuthoritative = false): View {
+  if (!cur || cur.game !== "pool" || next.game !== "pool") return next;
+  if (cur.state !== "playing" || next.state !== "playing" || forceAuthoritative) return next;
+  const curShots = Number(cur.gameState?.shots ?? 0);
+  const nextShots = Number(next.gameState?.shots ?? 0);
+  if (nextShots < curShots) return cur;
+  const curSeq = Number(cur.gameState?.turnSeq ?? curShots);
+  const nextSeq = Number(next.gameState?.turnSeq ?? nextShots);
+  if (nextShots === curShots && nextSeq < curSeq) return cur;
+  return next;
+}
+
 /**
  * Cheap content signature of a view. Polls return a fresh object every cycle
  * even when nothing moved; re-rendering 64 squares and their SVG pieces on a
@@ -74,7 +87,7 @@ function viewSig(v: View): string {
         b: Math.floor(Number(gs.clocks.b ?? 0) / 1000),
       };
     }
-    for (const key of ["msLeft", "roundMsLeft", "sessionMsLeft", "countdownMsLeft", "feedbackMsLeft", "turnMsLeft"] as const) {
+    for (const key of ["msLeft", "roundMsLeft", "sessionMsLeft", "countdownMsLeft", "feedbackMsLeft", "turnMsLeft", "settleMsLeft"] as const) {
       if (typeof gs[key] === "number") stableGameState[key] = Math.floor(gs[key] / 1000);
     }
     // Some views include a fresh `now` value on every read; it is not game
@@ -243,7 +256,7 @@ export function GameClient({
       failedPollsRef.current = 0;
       setReconnecting(false);
       setView((cur: View) => {
-        const next = chessViewForward(cur, data, forceAuthoritativeChess);
+        const next = poolViewForward(cur, chessViewForward(cur, data, forceAuthoritativeChess), forceAuthoritativeChess);
         if (next === cur || viewSig(next) === viewSig(cur)) return cur; // no-op poll
         return next;
       });
@@ -348,7 +361,7 @@ export function GameClient({
           // A failed action response is authoritative even when an optimistic
           // chess move left the history length unchanged; accept it so the
           // rejected board/turn can roll back instead of freezing in optimism.
-          const next = chessViewForward(cur, data.view, data.ok === false);
+          const next = poolViewForward(cur, chessViewForward(cur, data.view, data.ok === false), data.ok === false);
           if (next === cur || viewSig(next) === viewSig(cur)) return cur;
           return next;
         });
@@ -433,7 +446,8 @@ export function GameClient({
   const canJoin = state === "lobby" && signedIn && mySeat === null && view.players?.length < view.maxPlayers;
   const immersiveChess = view.game === "chess" && state === "playing";
   const immersiveQuiz = view.game === "quiz" && state === "playing";
-  const immersive = immersiveChess || immersiveQuiz;
+  const immersivePool = view.game === "pool" && state === "playing";
+  const immersive = immersiveChess || immersiveQuiz || immersivePool;
   const unreadChat = chatOpen ? 0 : Math.max(0, (view.chat?.length ?? 0) - seenChatCount);
   const chessState = view.gameState;
   const practiceTurn = chessState?.turn === (mySeat === chessState?.whiteSeat ? "w" : "b");
@@ -441,11 +455,13 @@ export function GameClient({
   return (
     <div
       className={
-        immersiveQuiz
-          ? "fixed inset-0 z-50 flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden overscroll-none bg-[#060b14] text-[#f7f4e9]"
-          : immersiveChess
-            ? "fixed inset-0 z-50 flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden overscroll-none bg-[#061116] px-2 text-[#f7f4e9] sm:px-4"
-            : "space-y-5"
+        immersivePool
+          ? "fixed inset-0 z-50 flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden overscroll-none bg-[#07110d] text-[#f7f4e9]"
+          : immersiveQuiz
+            ? "fixed inset-0 z-50 flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden overscroll-none bg-[#060b14] text-[#f7f4e9]"
+            : immersiveChess
+              ? "fixed inset-0 z-50 flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden overscroll-none bg-[#061116] px-2 text-[#f7f4e9] sm:px-4"
+              : "space-y-5"
       }
       style={
         immersiveChess
@@ -456,7 +472,7 @@ export function GameClient({
       }
     >
       {loadingLabel && <LoadingOverlay label={loadingLabel} />}
-      {immersiveQuiz ? null : immersiveChess ? (
+      {immersiveQuiz || immersivePool ? null : immersiveChess ? (
         <header className="flex shrink-0 items-center gap-2 border-b border-white/10 px-1 py-1.5">
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-xs font-black uppercase tracking-[0.12em] text-white">
@@ -738,7 +754,36 @@ export function GameClient({
                 />
               )}
               {view.game === "pool" && (
-                <PoolTable view={view} me={me} onAct={act} busy={sending} />
+                <PoolTable
+                  view={view}
+                  me={me}
+                  onAct={act}
+                  busy={sending}
+                  immersive={immersivePool}
+                  soundOn={soundOn}
+                  onToggleSound={() => {
+                    const next = !soundOn;
+                    setSoundOn(next);
+                    setSoundEnabled(next);
+                    if (next) sfx.tap();
+                  }}
+                  onOpenChat={() => {
+                    setSeenChatCount(view?.chat?.length ?? 0);
+                    setChatOpen(true);
+                  }}
+                  onRequestExit={() => setResignConfirmOpen(true)}
+                  onSetDifficulty={
+                    view.isPractice
+                      ? (difficulty) => {
+                          void post({ op: "set-difficulty", difficulty });
+                        }
+                      : undefined
+                  }
+                  onClockExpired={() => {
+                    void refresh();
+                  }}
+                  unreadChat={unreadChat}
+                />
               )}
               {view.game === "penalty" && (
                 <PenaltyBoard view={view} me={me} onAct={act} busy={sending} />
@@ -931,7 +976,7 @@ export function GameClient({
           </section>
         </div>
       )}
-      {(view.game === "chess" || view.game === "quiz" || view.game === "match3") && resignConfirmOpen && state === "playing" && (
+      {(view.game === "chess" || view.game === "quiz" || view.game === "match3" || view.game === "pool") && resignConfirmOpen && state === "playing" && (
         <div
           className="fixed inset-0 z-[90] grid place-items-center bg-black/80 p-4 backdrop-blur-sm"
           role="presentation"

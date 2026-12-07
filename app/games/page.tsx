@@ -338,7 +338,7 @@ export default async function GamesPage({
               )}
               {hostGame.slug === "pool" && (
                 <p className="self-end pb-2 text-xs leading-relaxed text-[#8b887b]">
-                  No clock — eight-ball plays until the 8 is decided.
+                  15-second shot clock · casual 8-ball rules · timeout awards ball-in-hand.
                 </p>
               )}
               {hostGame.slug === "penalty" && (

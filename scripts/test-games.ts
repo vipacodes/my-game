@@ -798,6 +798,133 @@ console.log("\n=== POOL ===");
   const v: any = poolView(s, 0);
   check("view exposes table geometry", !!v.table && v.table.pockets.length === 6);
   check("view exposes remaining counts", typeof v.remaining.solid === "number");
+  check("view exposes 15s shot clock and pottedOrder", v.shotClockMs === 15_000 && Array.isArray(v.pottedOrder));
+  const specView: any = poolView(s, null);
+  check("spectator view sets yourSeat null and keeps turnMsLeft", specView.yourSeat === null && typeof specView.turnMsLeft === "number");
+
+  // Full-power break shot stays inside playable table bounds with zero overlapping resting balls
+  const brk = pool.init(7, { maxPower: 1 });
+  pool.action(brk, brk.turn, actor(brk.turn), { type: "shoot", angle: 0, power: 1 }, Date.now());
+  const allInBounds = brk.balls.every(
+    (b) => b.potted || (b.x >= BALL_R - 0.002 && b.x <= TABLE_W - BALL_R + 0.002 && b.y >= BALL_R - 0.002 && b.y <= 1 - BALL_R + 0.002)
+  );
+  check("full-power break keeps every resting ball inside cushion bounds", allInBounds);
+  check("lastShot stores preBalls for accurate opponent replay", Array.isArray(brk.lastShot?.preBalls) && brk.lastShot!.preBalls.length === 16);
+
+  // 2D spin: left/right english diverges on cushion bounce; follow vs draw diverges after head-on hit
+  const leftEng = pool.init(1, { maxPower: 1 });
+  const rightEng = pool.init(1, { maxPower: 1 });
+  for (const st of [leftEng, rightEng]) {
+    st.balls.forEach((b) => { if (b.id !== 0) b.potted = true; });
+    st.balls[0] = { id: 0, x: 0.55, y: 0.45, vx: 0, vy: 0, potted: false };
+  }
+  simulate(leftEng.balls, { angle: -90, power: 0.75, spinX: -0.95, spinY: 0 }, 1);
+  simulate(rightEng.balls, { angle: -90, power: 0.75, spinX: 0.95, spinY: 0 }, 1);
+  check("2D side english alters cushion rebound angle", Math.abs(leftEng.balls[0].x - rightEng.balls[0].x) > 0.05, `${leftEng.balls[0].x.toFixed(3)} vs ${rightEng.balls[0].x.toFixed(3)}`);
+
+  const followSt = pool.init(1, { maxPower: 1 });
+  const drawSt = pool.init(1, { maxPower: 1 });
+  for (const st of [followSt, drawSt]) {
+    st.balls.forEach((b) => { if (b.id !== 0 && b.id !== 1) b.potted = true; });
+    const b1 = st.balls.find((b) => b.id === 1)!;
+    st.balls[0] = { id: 0, x: 0.5, y: 0.5, vx: 0, vy: 0, potted: false };
+    Object.assign(b1, { x: 1.0, y: 0.5, vx: 0, vy: 0, potted: false });
+  }
+  simulate(followSt.balls, { angle: 0, power: 0.65, spinX: 0, spinY: 0.95 }, 1);
+  simulate(drawSt.balls, { angle: 0, power: 0.65, spinX: 0, spinY: -0.95 }, 1);
+  check("follow spin pushes cue ball ahead of draw spin", followSt.balls[0].x > drawSt.balls[0].x + 0.12, `${followSt.balls[0].x.toFixed(3)} vs ${drawSt.balls[0].x.toFixed(3)}`);
+
+  // SimEvent observer emits ball, cushion, and pocket events
+  const evSt = pool.init(1, { maxPower: 1 });
+  evSt.balls.forEach((b) => { if (b.id !== 0 && b.id !== 2) b.potted = true; });
+  stPlace(evSt.balls, 0, 1.72, 0.28);
+  stPlace(evSt.balls, 2, 1.88, 0.12);
+  const kinds = new Set<string>();
+  simulate(evSt.balls, { angle: -45, power: 0.45 }, 1, undefined, (ev) => kinds.add(ev.kind));
+  check("simulate observer reports ball & pocket events", kinds.has("ball") && kinds.has("pocket"), [...kinds].join(","));
+
+  function stPlace(balls: typeof evSt.balls, id: number, x: number, y: number) {
+    const b = balls.find((item) => item.id === id)!;
+    b.x = x;
+    b.y = y;
+    b.vx = 0;
+    b.vy = 0;
+    b.potted = false;
+  }
+
+  // 8-ball potted on the break re-spots without ending the match (arcade rule)
+  const brk8 = pool.init(4, { maxPower: 1 });
+  brk8.balls.forEach((b) => { b.potted = true; });
+  stPlace(brk8.balls, 0, 1.66, 0.34);
+  stPlace(brk8.balls, 1, 1.77, 0.23);
+  stPlace(brk8.balls, 8, 1.88, 0.12);
+  pool.action(brk8, brk8.turn, actor(brk8.turn), { type: "shoot", angle: -45, power: 0.55 }, Date.now());
+  const eightAfterBreak = brk8.balls.find((b) => b.id === 8)!;
+  check("8-ball potted on break re-spots and game continues", brk8.result === null && !eightAfterBreak.potted && brk8.lastShot?.eightRespot === true && !brk8.pottedOrder.includes(8), JSON.stringify(brk8.lastShot?.potted));
+
+  // 8-ball + scratch on break re-spots 8-ball and hands opponent ball-in-hand
+  const brk8s = pool.init(4, { maxPower: 1 });
+  const brk8Shooter = brk8s.turn;
+  brk8s.balls.forEach((b) => { b.potted = true; });
+  stPlace(brk8s.balls, 0, 1.74, 0.26);
+  stPlace(brk8s.balls, 8, 1.88, 0.12);
+  pool.action(brk8s, brk8Shooter, actor(brk8Shooter), { type: "shoot", angle: -45, power: 0.72, spinY: 0.9 }, Date.now());
+  const eightAfterScratch = brk8s.balls.find((b) => b.id === 8)!;
+  check("8-ball + foul on break re-spots 8 and awards opponent ball-in-hand", brk8s.result === null && !eightAfterScratch.potted && brk8s.turn !== brk8Shooter && brk8s.ballInHand[brk8s.turn]);
+
+  // Early 8-ball pot AFTER break loses the match
+  const early8 = pool.init(4, { maxPower: 1 });
+  early8.breakDone = true;
+  const shooterE8 = early8.turn;
+  early8.balls.forEach((b) => { b.potted = true; });
+  stPlace(early8.balls, 0, 1.72, 0.28);
+  stPlace(early8.balls, 1, 0.4, 0.7);
+  stPlace(early8.balls, 8, 1.88, 0.12);
+  pool.action(early8, shooterE8, actor(shooterE8), { type: "shoot", angle: -45, power: 0.55 }, Date.now());
+  check("early 8-ball after break loses the match", early8.result !== null && early8.result.winner === (shooterE8 === 0 ? 1 : 0));
+
+  // Potted-ball order tracking & canRepositionCue + confirmSpot
+  const ord = pool.init(4, { maxPower: 1 });
+  ord.breakDone = true;
+  ord.ballInHand[ord.turn] = true;
+  // Raw shoot rejected while ballInHand is true unless confirmSpot: true
+  let rawRejected = false;
+  try {
+    pool.action(ord, ord.turn, actor(ord.turn), { type: "shoot", angle: 0, power: 0.3 }, Date.now());
+  } catch {
+    rawRejected = true;
+  }
+  check("raw shoot rejected while ballInHand active", rawRejected);
+  // Multi-reposition before firing
+  pool.action(ord, ord.turn, actor(ord.turn), { type: "place", x: 0.45, y: 0.45 }, Date.now());
+  check("canRepositionCue stays true after placing cue ball", ord.canRepositionCue === true);
+  pool.action(ord, ord.turn, actor(ord.turn), { type: "place", x: 0.55, y: 0.52 }, Date.now());
+  check("cue ball can be repositioned again before shooting", ord.balls[0].x === 0.55 && ord.balls[0].y === 0.52);
+  // Atomic confirmSpot shoots cleanly while ballInHand is true
+  ord.ballInHand[ord.turn] = true;
+  ord.balls.forEach((b) => { b.potted = true; });
+  stPlace(ord.balls, 0, 1.72, 0.28);
+  stPlace(ord.balls, 3, 1.88, 0.12);
+  stPlace(ord.balls, 8, 0.5, 0.8);
+  pool.action(ord, ord.turn, actor(ord.turn), { type: "shoot", angle: -45, power: 0.45, confirmSpot: true }, Date.now());
+  check("confirmSpot fires shot and records pottedOrder", ord.pottedOrder.includes(3) && ord.groups[0] !== null);
+
+  // 15-second shot clock expiry triggers foul -> opponent ball-in-hand, NO forfeit even after repeated timeouts
+  const clk = pool.init(2, { maxPower: 1, shotClockMs: 15_000 });
+  const t0 = clk.turnStartsAt;
+  const firstSeat = clk.turn;
+  check("shot clock initializes to 15s", clk.turnExpiresAt - t0 === 15_000);
+  // Tick before expiry does not switch turn
+  pool.tick!(clk, t0 + 14_000);
+  check("turn unchanged before 15s expiry", clk.turn === firstSeat && clk.result === null);
+  // Tick past expiry switches turn and grants opponent ball-in-hand
+  pool.tick!(clk, t0 + 15_100);
+  check("15s timeout awards ball-in-hand to opponent", clk.turn !== firstSeat && clk.ballInHand[clk.turn] === true && clk.result === null);
+  // Repeated timeouts never forfeit the match (foul-only rule)
+  for (let k = 1; k <= 5; k++) {
+    pool.tick!(clk, t0 + 15_100 + k * 15_100);
+  }
+  check("repeated shot-clock timeouts never forfeit match", clk.result === null && clk.turnSeq >= 6);
 }
 
 // ----------------------------------------------------------- PENALTY DUEL

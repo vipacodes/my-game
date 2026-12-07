@@ -4,7 +4,7 @@ import { getGame } from "./games";
 import { legalMoves, inCheck } from "./games/chess";
 import { normalizeAnswer } from "./games/quiz";
 import { rng } from "./games/types";
-import { simulate, groupOf, BALL_R } from "./games/pool";
+import { simulate, groupOf, BALL_R, TABLE_W, TABLE_H, POCKETS, isValidCueSpot, type Ball } from "./games/pool";
 import type { Cell } from "./games/match3";
 
 /**
@@ -134,66 +134,233 @@ function chessBotMove(state: any, moves: any[], botSeat: number, botColour: "w" 
 
 // ----------------------------------------------------------------- pool ----
 
-const POCKETS: [number, number][] = [
-  [0, 0],
-  [1, 0],
-  [2, 0],
-  [0, 1],
-  [1, 1],
-  [2, 1],
-];
+function poolLegalTargets(state: any, botSeat: number): { targets: Ball[]; onEight: boolean; myGroup: string | null } {
+  const balls: Ball[] = (state.balls ?? []) as Ball[];
+  const myGroup: string | null = state.groups?.[botSeat] ?? null;
+  if (!myGroup) {
+    return {
+      targets: balls.filter((b) => !b.potted && b.id !== 0 && b.id !== 8),
+      onEight: false,
+      myGroup: null,
+    };
+  }
+  const own = balls.filter((b) => !b.potted && groupOf(b.id) === myGroup);
+  if (own.length === 0) {
+    return {
+      targets: balls.filter((b) => !b.potted && b.id === 8),
+      onEight: true,
+      myGroup,
+    };
+  }
+  return { targets: own, onEight: false, myGroup };
+}
 
-/** Hard-level aim: search every ball-pocket pair for a real potting shot. */
-function poolAim(state: any, botSeat: number): { angle: number; power: number } | null {
-  const balls = state.balls;
+function isLegalPoolFirstHit(firstHit: number | null, myGroup: string | null, onEight: boolean): boolean {
+  if (firstHit === null) return false;
+  if (onEight) return firstHit === 8;
+  if (!myGroup) return firstHit !== 8;
+  return groupOf(firstHit) === myGroup;
+}
+
+/** Find a valid, collision-free, pocket-clear cue-ball placement. Hard lines up straight behind a target pot. */
+function poolBotPlace(state: any, botSeat: number, diff: Difficulty): { x: number; y: number } {
+  const balls: Ball[] = (state.balls ?? []) as Ball[];
+  const { targets } = poolLegalTargets(state, botSeat);
+
+  if (diff !== "easy") {
+    let best: { x: number; y: number; score: number } | null = null;
+    for (const t of targets) {
+      for (const [px, py] of POCKETS) {
+        const dx = px - t.x;
+        const dy = py - t.y;
+        const dTP = Math.hypot(dx, dy);
+        if (dTP < 0.04) continue;
+        const ux = dx / dTP;
+        const uy = dy / dTP;
+        const standoffs = diff === "hard" ? [0.22, 0.34, 0.48, 0.16] : [0.3, 0.45];
+        for (const dist of standoffs) {
+          const cx = t.x - ux * dist;
+          const cy = t.y - uy * dist;
+          if (!isValidCueSpot(balls, cx, cy)) continue;
+          // Ensure direct path from (cx, cy) -> t -> pocket has no blocker.
+          const blocked = balls.some((b) => {
+            if (b.potted || b.id === 0 || b.id === t.id) return false;
+            const bdx = b.x - cx;
+            const bdy = b.y - cy;
+            const proj = bdx * ux + bdy * uy;
+            if (proj <= 0 || proj >= dist + dTP) return false;
+            const perp = Math.abs(bdx * uy - bdy * ux);
+            return perp < BALL_R * 2.08;
+          });
+          if (blocked) continue;
+          const score = 10 - dTP - Math.abs(dist - 0.28) * 1.5;
+          if (!best || score > best.score) best = { x: cx, y: cy, score };
+        }
+      }
+    }
+    if (best) return { x: best.x, y: best.y };
+  }
+
+  // Preferred open spots, then concentric deterministic fallback.
+  const pref: [number, number][] = [
+    [TABLE_W * 0.24, TABLE_H * 0.5],
+    [TABLE_W * 0.5, TABLE_H * 0.5],
+    [TABLE_W * 0.35, TABLE_H * 0.3],
+    [TABLE_W * 0.35, TABLE_H * 0.7],
+    [TABLE_W * 0.65, TABLE_H * 0.3],
+    [TABLE_W * 0.65, TABLE_H * 0.7],
+  ];
+  for (const [x, y] of pref) {
+    if (isValidCueSpot(balls, x, y)) return { x, y };
+  }
+  for (let x = 0.12; x <= TABLE_W - 0.12; x += BALL_R * 1.5) {
+    for (let y = 0.12; y <= TABLE_H - 0.12; y += BALL_R * 1.5) {
+      if (isValidCueSpot(balls, x, y)) return { x, y };
+    }
+  }
+  return { x: TABLE_W * 0.24, y: TABLE_H * 0.5 };
+}
+
+/** Realistic aim search across all 3 difficulties; respects potted status, legal first hits, and 8-ball rules. */
+function poolBotShot(state: any, botSeat: number, diff: Difficulty): { angle: number; power: number; spinX: number; spinY: number } {
+  const balls: Ball[] = (state.balls ?? []) as Ball[];
   const cue = balls[0];
-  const myGroup = state.groups[botSeat];
-  const targets = balls.filter(
-    (b: any) => b.id !== 0 && b.id !== 8 && (!myGroup || groupOf(b.id) === myGroup)
-  );
-  let best: { angle: number; power: number; score: number } | null = null;
-  for (const t of targets as any[]) {
+  const maxPower = Number(state.config?.maxPower ?? 1);
+
+  // Opening break shot: drive firmly into the apex of the rack.
+  if (!state.breakDone) {
+    const jitter = diff === "easy" ? (Math.random() - 0.5) * 6 : diff === "medium" ? (Math.random() - 0.5) * 2.4 : (Math.random() - 0.5) * 0.9;
+    const baseAngle = Math.atan2(TABLE_H / 2 - cue.y, TABLE_W * 0.72 - cue.x) * (180 / Math.PI);
+    const power = diff === "easy" ? 0.72 + Math.random() * 0.16 : diff === "medium" ? 0.86 + Math.random() * 0.12 : 0.96;
+    return { angle: baseAngle + jitter, power: Math.min(1, power), spinX: 0, spinY: diff === "hard" ? 0.15 : 0 };
+  }
+
+  const { targets, onEight, myGroup } = poolLegalTargets(state, botSeat);
+  if (targets.length === 0) {
+    return { angle: 0, power: 0.45, spinX: 0, spinY: 0 };
+  }
+
+  let bestPot: { angle: number; power: number; score: number } | null = null;
+  let bestSafe: { angle: number; power: number; score: number } | null = null;
+
+  const powerSamples = diff === "hard" ? [0.42, 0.62, 0.82] : [0.58];
+
+  for (const t of targets) {
     for (const [px, py] of POCKETS) {
       const tpx = px - t.x;
       const tpy = py - t.y;
       const dTP = Math.hypot(tpx, tpy);
-      if (dTP < 1e-6) continue;
-      const gx = t.x - (tpx / dTP) * 2 * BALL_R; // ghost-ball point
-      const gy = t.y - (tpy / dTP) * 2 * BALL_R;
+      if (dTP < 1e-5) continue;
+      const gx = t.x - (tpx / dTP) * (2 * BALL_R);
+      const gy = t.y - (tpy / dTP) * (2 * BALL_R);
       const cx = gx - cue.x;
       const cy = gy - cue.y;
       const dCP = Math.hypot(cx, cy);
-      if (dCP < 1e-6) continue;
+      if (dCP < 1e-5) continue;
+
+      // Skip impossible back-cuts (> 78°).
+      const cutCos = (cx * tpx + cy * tpy) / (dCP * dTP);
+      if (cutCos < 0.2) continue;
+
       const angle = (Math.atan2(cy, cx) * 180) / Math.PI;
-      const power = Math.min(0.95, Math.max(0.35, 0.3 + (dCP + dTP) * 0.28));
-      const copy = JSON.parse(JSON.stringify(balls));
-      let res: { firstHit: number | null; potted: number[] };
+      const basePower = Math.min(0.92, Math.max(0.32, 0.28 + (dCP + dTP) * 0.24 + (1 - cutCos) * 0.22));
+      const candidates = diff === "hard" ? [basePower, ...powerSamples] : [basePower];
+
+      for (const power of candidates) {
+        const copy = balls.map((b) => ({ ...b }));
+        let res: { firstHit: number | null; potted: number[] };
+        try {
+          res = simulate(copy, { angle, power, spinX: 0, spinY: 0 }, maxPower);
+        } catch {
+          continue;
+        }
+        const legalHit = isLegalPoolFirstHit(res.firstHit, myGroup, onEight);
+        const scratched = res.potted.includes(0);
+        const earlyEight = !onEight && res.potted.includes(8);
+        if (!legalHit || scratched || earlyEight) continue;
+
+        const ownPotted = res.potted.filter((id) =>
+          onEight ? id === 8 : id !== 0 && id !== 8 && (!myGroup || groupOf(id) === myGroup)
+        ).length;
+        const oppPotted = res.potted.filter((id) => myGroup && id !== 0 && id !== 8 && groupOf(id) !== myGroup).length;
+
+        if (ownPotted > 0) {
+          const score = ownPotted * 12 - oppPotted * 3 + cutCos * 2.5 - dTP * 1.4 - dCP * 0.35;
+          if (!bestPot || score > bestPot.score) {
+            bestPot = { angle, power, score };
+          }
+          if (diff !== "hard") break;
+        }
+      }
+    }
+  }
+
+  if (bestPot) {
+    const jitter =
+      diff === "easy"
+        ? (Math.random() - 0.5) * 9.5
+        : diff === "medium"
+          ? (Math.random() - 0.5) * 3.1
+          : (Math.random() - 0.5) * 0.35;
+    return {
+      angle: bestPot.angle + jitter,
+      power: Math.min(1, Math.max(0.18, bestPot.power)),
+      spinX: 0,
+      spinY: 0,
+    };
+  }
+
+  // Fallback: aim cleanly at an unblocked legal ball without scratching or potting 8 early.
+  for (const t of targets) {
+    const d = Math.hypot(t.x - cue.x, t.y - cue.y);
+    const angle = (Math.atan2(t.y - cue.y, t.x - cue.x) * 180) / Math.PI;
+    const power = Math.min(0.65, Math.max(0.3, 0.25 + d * 0.25));
+    const copy = balls.map((b) => ({ ...b }));
+    try {
+      const res = simulate(copy, { angle, power, spinX: 0, spinY: 0 }, maxPower);
+      const legalHit = isLegalPoolFirstHit(res.firstHit, myGroup, onEight);
+      if (legalHit && !res.potted.includes(0) && (onEight || !res.potted.includes(8))) {
+        const score = 5 - d;
+        if (!bestSafe || score > bestSafe.score) bestSafe = { angle, power, score };
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  if (bestSafe) {
+    const jitter = diff === "easy" ? (Math.random() - 0.5) * 6 : diff === "medium" ? (Math.random() - 0.5) * 2 : 0;
+    return { angle: bestSafe.angle + jitter, power: bestSafe.power, spinX: 0, spinY: 0 };
+  }
+
+  // Snookered: try simple single-cushion kick angles toward a legal ball (hard & medium).
+  if (diff !== "easy") {
+    for (let deg = 0; deg < 360; deg += diff === "hard" ? 10 : 20) {
+      const copy = balls.map((b) => ({ ...b }));
       try {
-        res = simulate(copy, { angle, power, spin: 0 }, state.config.maxPower);
+        const res = simulate(copy, { angle: deg, power: 0.62, spinX: 0, spinY: 0 }, maxPower);
+        if (
+          isLegalPoolFirstHit(res.firstHit, myGroup, onEight) &&
+          !res.potted.includes(0) &&
+          (onEight || !res.potted.includes(8))
+        ) {
+          return { angle: deg, power: 0.62, spinX: 0, spinY: 0 };
+        }
       } catch {
         continue;
       }
-      if (res.potted.includes(t.id) && !res.potted.includes(0)) {
-        const score = 10 - dTP - dCP * 0.3;
-        if (!best || score > best.score) best = { angle, power, score };
-      }
     }
   }
-  if (best) return { angle: best.angle, power: best.power };
-  // No pot found: nudge the nearest legal ball instead of spraying randomly.
-  let nearest: any = null;
-  let nd = Infinity;
-  for (const b of targets as any[]) {
-    const d = Math.hypot(b.x - cue.x, b.y - cue.y);
-    if (d < nd) {
-      nd = d;
-      nearest = b;
-    }
-  }
-  if (!nearest) return null;
+
+  // Last resort: tap directly toward the nearest legal target.
+  const nearest = targets.reduce((a, b) =>
+    Math.hypot(a.x - cue.x, a.y - cue.y) <= Math.hypot(b.x - cue.x, b.y - cue.y) ? a : b
+  );
   return {
     angle: (Math.atan2(nearest.y - cue.y, nearest.x - cue.x) * 180) / Math.PI,
-    power: 0.55,
+    power: 0.45,
+    spinX: 0,
+    spinY: 0,
   };
 }
 
@@ -366,23 +533,18 @@ export async function botStep(roomId: number, force = false): Promise<void> {
     }
     case "pool": {
       if (Number(state.turn) !== Number(bot.seat)) return;
+      // Wait for the previous shot replay to settle plus a short human-like pause
+      // so the bot never fires mid-animation while still staying comfortably inside 15s.
+      if (!force && typeof state.turnStartsAt === "number") {
+        const thinkMs = diff === "easy" ? 1500 : diff === "medium" ? 1150 : 850;
+        if (now < state.turnStartsAt + thinkMs) return;
+      }
       if (state.ballInHand?.[bot.seat]) {
-        // Hard puts the cue ball mid-table where most shots are available.
-        const x = diff === "hard" ? 1.0 : 0.2 + Math.random() * 1.6;
-        const y = diff === "hard" ? 0.5 : 0.15 + Math.random() * 0.7;
-        payload = { type: "place", x, y };
-      } else if (diff === "hard") {
-        const aim = poolAim(state, Number(bot.seat));
-        payload = aim
-          ? { type: "shoot", angle: aim.angle, power: aim.power, spin: 0 }
-          : { type: "shoot", angle: Math.random() * 360, power: 0.6, spin: 0 };
+        const spot = poolBotPlace(state, Number(bot.seat), diff);
+        payload = { type: "place", x: spot.x, y: spot.y };
       } else {
-        payload = {
-          type: "shoot",
-          angle: Math.random() * 360,
-          power: diff === "medium" ? 0.5 + Math.random() * 0.3 : 0.35 + Math.random() * 0.4,
-          spin: 0,
-        };
+        const shot = poolBotShot(state, Number(bot.seat), diff);
+        payload = { type: "shoot", angle: shot.angle, power: shot.power, spin: shot.spinY, spinX: shot.spinX, spinY: shot.spinY };
       }
       break;
     }
