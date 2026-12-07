@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { sfx } from "@/components/games/sound";
-import { GemSvg, GEM_NAMES } from "@/components/games/pieces";
+import { GemSvg, GemDefs, GEM_NAMES } from "@/components/games/pieces";
 import { SceneBackdrop } from "./SceneBackdrop";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 
@@ -409,6 +409,7 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
 
   return (
     <div className="relative space-y-4">
+      <GemDefs />
       <SceneBackdrop chapter={level.chapter} />
 
       {/* HUD */}

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { sfx } from "@/components/games/sound";
-import { GemSvg, GEM_NAMES } from "@/components/games/pieces";
+import { GemSvg, GemDefs, GEM_NAMES } from "@/components/games/pieces";
 import { SceneBackdrop } from "./SceneBackdrop";
 
 /**
@@ -143,6 +143,7 @@ export function AdventureMap({ initial, signedIn }: { initial: Overview; signedI
 
   return (
     <div className="relative space-y-7">
+      <GemDefs />
       <SceneBackdrop chapter="map" />
 
       {/* Header */}

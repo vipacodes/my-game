@@ -24,6 +24,11 @@ import {
   densestClusterCenter,
   rngStep,
   isLegalSwap,
+  predictMatch3Swap,
+  boardFingerprint,
+  SWAP_ANIMATION_MS,
+  FALL_PER_CELL_MS,
+  FX_STAGE_TTL_MS,
   type Cell,
   type Special,
   type Match3State,
@@ -458,7 +463,10 @@ console.log("\n=== MATCH-3 ===");
 
   const v = match3View(s, 0, Date.now());
   check("view exposes score-attack mode without a target", v.mode === "score" && v.target === null);
-  check("view exposes 12×8 dimensions + timing constants", v.rows === 12 && v.cols === 8 && v.swapMs === 180 && v.hintDelayMs === 2000);
+  check(
+    "view exposes 12×8 dimensions + timing constants",
+    v.rows === 12 && v.cols === 8 && v.swapMs === SWAP_ANIMATION_MS && v.fallPerCellMs === FALL_PER_CELL_MS && v.hintDelayMs === 2000
+  );
   check("opponent's exact board is hidden", v.opponentBoard === null);
   check("seat 1 view does not receive seat 0's fx", match3View(s, 1, Date.now()).fx === null);
 }
@@ -1486,6 +1494,183 @@ console.log("\n=== MATCH-3 DIRECT COMBOS ===");
     const st0 = fx.stages[0];
     const both = areaGone(st0, 1, 1, 3, 3) && areaGone(st0, 8, 4, 10, 6);
     check("Propeller + Propeller = DOUBLE STRIKE on two non-overlapping clusters", fx.combo === "DOUBLE STRIKE" && both && nulls(st0) === 20, `nulls=${nulls(st0)}, combo=${fx.combo}`);
+  }
+}
+
+// -------------------------- MATCH-3 INSTANT PREDICTION & BLAST FX METADATA
+console.log("\n=== MATCH-3 INSTANT PREDICTION & BLAST FX ===");
+{
+  // 1. Bit-exact parity over many consecutive live swaps (cascades, spawns, refills).
+  let movesChecked = 0;
+  let multiWave = 0;
+  for (const seed of [11, 42, 777, 2026, 9090]) {
+    const s = match3.init(seed, { ...match3.defaults, seconds: 300 });
+    const t0 = Date.now();
+    s.startedAt = t0;
+    s.deadline = t0 + 300_000;
+    for (let step = 0; step < 8; step++) {
+      const now = t0 + step * 900 + 120;
+      const mv = findValidSwaps(s.boards[0])[step % 3 === 0 ? 0 : (step * 7) % findValidSwaps(s.boards[0]).length];
+      if (!mv) break;
+      // Detached JSON snapshot — exactly what the browser receives over HTTP
+      // (in-process match3View shares `s.boards[0]`, which `action` then mutates).
+      const viewBefore = JSON.stringify(match3View(s, 0, now));
+      const detached = JSON.parse(viewBefore) as ReturnType<typeof match3View>;
+      const pred = predictMatch3Swap(detached, mv.from, mv.to, now);
+      match3.action(s, 0, actor(0), { from: mv.from, to: mv.to }, now);
+      movesChecked++;
+      if ((s.fx?.maxChain ?? 0) >= 2) multiWave++;
+      const same =
+        JSON.stringify(detached) === viewBefore && // prediction never mutates its input
+        boardFingerprint(pred.board) === boardFingerprint(s.boards[0]) &&
+        pred.scores[0] === s.scores[0] &&
+        pred.randState === s.randStates[0] &&
+        pred.nextId === s.nextIds![0] &&
+        pred.fx?.seq === s.fx?.seq &&
+        JSON.stringify(pred.fx?.stages) === JSON.stringify(s.fx?.stages) &&
+        JSON.stringify(pred.fx?.steps) === JSON.stringify(s.fx?.steps);
+      if (!same) {
+        check(`prediction parity seed=${seed} step=${step}`, false, "predicted state diverged from server action");
+        break;
+      }
+      // Every clear stage nulls exactly the gems listed in `popped`.
+      for (let k = 0; k < s.fx!.steps.length; k++) {
+        const nullCount = s.fx!.stages[k * 2].flat().filter((x) => x === null).length;
+        if (s.fx!.steps[k].popped?.length !== nullCount) {
+          check("step popped list matches nulled cells", false, `step ${k}: popped=${s.fx!.steps[k].popped?.length} nulls=${nullCount}`);
+          break;
+        }
+      }
+    }
+  }
+  check(`client prediction is bit-exact with server action (${movesChecked} swaps, ${multiWave} cascades)`, movesChecked >= 35);
+
+  // 2. Concurrent opponent move between snapshot and commit: board/score/refill still match.
+  {
+    const now = Date.now();
+    const s = match3.init(31337, { ...match3.defaults, seconds: 300 });
+    s.deadline = now + 300_000;
+    const view = match3View(s, 0, now);
+    const mine = findValidSwaps(s.boards[0])[0];
+    const pred = predictMatch3Swap(view, mine.from, mine.to, now + 10);
+    const theirs = findValidSwaps(s.boards[1])[1] ?? findValidSwaps(s.boards[1])[0];
+    match3.action(s, 1, actor(1), { from: theirs.from, to: theirs.to }, now + 5);
+    match3.action(s, 0, actor(0), { from: mine.from, to: mine.to }, now + 10);
+    check(
+      "opponent move between predict & commit keeps my board/score/RNG identical",
+      boardFingerprint(pred.board) === boardFingerprint(s.boards[0]) &&
+        pred.scores[0] === s.scores[0] &&
+        pred.randState === s.randStates[0] &&
+        pred.nextId === s.nextIds![0] &&
+        s.fx!.seq === pred.fx!.seq + 1
+    );
+  }
+
+  // 3. Direct combos + blast descriptors & prediction parity on special boards.
+  const checker = (): Match3State => {
+    const st = match3.init(5150, { ...match3.defaults, seconds: 90 });
+    st.deadline = Date.now() + 90_000;
+    for (let r = 0; r < 12; r++)
+      for (let c = 0; c < 8; c++) st.boards[0][r][c] = { c: 4 + ((r + c) % 2), s: null, id: r * 8 + c + 1 };
+    return st;
+  };
+  const nulls = (b: (Cell | null)[][]) => b.flat().filter((x) => x === null).length;
+  const parityCombo = (
+    st: Match3State,
+    from: [number, number],
+    to: [number, number]
+  ): Match3Fx => {
+    const now = Date.now();
+    const pred = predictMatch3Swap(JSON.parse(JSON.stringify(match3View(st, 0, now))), from, to, now);
+    match3.action(st, 0, actor(0), { from, to }, now);
+    check(
+      `${st.fx?.combo}: direct combo prediction matches server`,
+      boardFingerprint(pred.board) === boardFingerprint(st.boards[0]) &&
+        pred.scores[0] === st.scores[0] &&
+        JSON.stringify(pred.fx) === JSON.stringify(st.fx)
+    );
+    return st.fx!;
+  };
+
+  {
+    const st = checker();
+    st.boards[0][5][3] = { c: 1, s: "row", id: 900 };
+    st.boards[0][5][4] = { c: 2, s: "bomb", id: 901 };
+    const fx = parityCombo(st, [5, 3], [5, 4]);
+    const b = fx.steps[0].blasts[0];
+    check(
+      "MEGA CROSS emits 3 swept rows + 3 swept cols",
+      fx.combo === "MEGA CROSS" && b.rows?.join() === "4,5,6" && b.cols?.join() === "3,4,5" && fx.swap?.to.join() === "5,4"
+    );
+    check("MEGA CROSS popped list covers all 51 cleared gems", fx.steps[0].popped?.length === 51 && nulls(fx.stages[0]) === 51);
+  }
+  {
+    const st = checker();
+    st.boards[0][5][3] = { c: 1, s: "bomb", id: 900 };
+    st.boards[0][5][4] = { c: 2, s: "bomb", id: 901 };
+    const fx = parityCombo(st, [5, 3], [5, 4]);
+    check("MEGA TNT emits true 5×5 radius=2 shockwave", fx.steps[0].blasts[0]?.radius === 2);
+  }
+  {
+    const st = checker();
+    st.boards[0][4][3] = { c: 1, s: "ball", id: 900 };
+    st.boards[0][4][4] = { c: 0, s: null, id: 901 };
+    st.boards[0][1][1] = { c: 0, s: null, id: 902 };
+    st.boards[0][7][5] = { c: 0, s: null, id: 903 };
+    const fx = parityCombo(st, [4, 3], [4, 4]);
+    const b = fx.steps[0].blasts[0];
+    check("COLOUR WIPE carries target colour + lightning arc targets", b.colour === 0 && (b.targets?.length ?? 0) >= 3);
+  }
+  {
+    const st = checker();
+    for (const [r, c] of [[5, 4], [5, 5], [6, 5], [6, 6], [7, 4], [7, 6]] as const) st.boards[0][r][c] = { c: 2, s: null, id: r * 8 + c + 1 };
+    st.boards[0][3][2] = { c: 1, s: "prop", id: 900 };
+    st.boards[0][3][3] = { c: 0, s: "bomb", id: 901 };
+    const fx = parityCombo(st, [3, 2], [3, 3]);
+    const propBlast = fx.steps[0].blasts.find((x) => x.kind === "prop");
+    const nuke = fx.steps[0].blasts.find((x) => x.kind === "bomb");
+    check(
+      "Propeller flight starts at swap & impacts the target cluster (not its old cell)",
+      propBlast?.from?.join() === "3,3" && propBlast.at.join() === "6,5" && nuke?.radius === 2 && nuke.at.join() === "6,5",
+      JSON.stringify(fx.steps[0].blasts)
+    );
+  }
+
+  // 4. Stale replay trimming: token & score remain, heavy stage snapshots drop after TTL.
+  {
+    const now = Date.now();
+    const st = match3.init(8080, { ...match3.defaults, seconds: 300 });
+    st.deadline = now + 300_000;
+    const mv = findValidSwaps(st.boards[0])[0];
+    match3.action(st, 0, actor(0), { from: mv.from, to: mv.to }, now);
+    const fresh = match3View(st, 0, now + 500);
+    const stale = match3View(st, 0, now + FX_STAGE_TTL_MS + 10);
+    check(
+      "view ships stages while fresh & trims them after TTL",
+      (fresh.fx?.stages.length ?? 0) >= 2 &&
+        stale.fx?.stages.length === 0 &&
+        stale.fx?.seq === fresh.fx?.seq &&
+        stale.fx?.totalGain === fresh.fx?.totalGain &&
+        JSON.stringify(stale).length < JSON.stringify(fresh).length / 2
+    );
+  }
+
+  // 5. Illegal prediction throws without touching the view.
+  {
+    const st = match3.init(4242, { ...match3.defaults, seconds: 90 });
+    const view = match3View(st, 0, Date.now());
+    const before = JSON.stringify(view);
+    let bad: [number, number][] | null = null;
+    for (let r = 0; r < 12 && !bad; r++)
+      for (let c = 0; c < 7 && !bad; c++)
+        if (!isLegalSwap(view.board, [r, c], [r, c + 1])) bad = [[r, c], [r, c + 1]];
+    let threw = false;
+    try {
+      if (bad) predictMatch3Swap(view, bad[0] as [number, number], bad[1] as [number, number], Date.now());
+    } catch {
+      threw = true;
+    }
+    check("illegal prediction throws & leaves view untouched", threw && JSON.stringify(view) === before);
   }
 }
 

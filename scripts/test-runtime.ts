@@ -583,6 +583,23 @@ console.log("\n=== Client view leak guard ===");
           views[2]?.gameState?.mySubmitted === null
       );
     }
+    if (slug === "match3") {
+      const spectator = await rt.roomView(roomId, P2);
+      const mine = await rt.roomView(roomId, P1);
+      const sg = spectator?.gameState as any;
+      const mg = mine?.gameState as any;
+      check(
+        "match3 spectators get the board/clock but never the opponent refill or id cursors",
+        spectator?.yourSeat === null &&
+          !!sg?.board &&
+          sg?.randState == null &&
+          sg?.nextId == null &&
+          sg?.randStates === undefined &&
+          sg?.boards === undefined &&
+          typeof mg?.randState === "number" &&
+          typeof mg?.nextId === "number"
+      );
+    }
     if (slug === "quiz") {
       const spectator = await rt.roomView(roomId, P2);
       const publicQuestion = spectator?.gameState?.question;
