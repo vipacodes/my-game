@@ -417,6 +417,26 @@ function detectEnd(s: ChessState): void {
   }
 }
 
+/**
+ * Re-evaluate a persisted checkmate before presenting it. Older builds mapped
+ * the winning colour to a fixed seat, so valid mate records can have a winner
+ * seat that contradicts `whiteSeat`. Only return a correction when the board
+ * itself confirms checkmate; this never upgrades a non-mating position.
+ */
+export function verifiedCheckmateResult(state: ChessState): ChessState["result"] | null {
+  if (!state || !Array.isArray(state.board) || state.board.length !== 64) return null;
+  if (state.turn !== "w" && state.turn !== "b") return null;
+  if (!/^checkmate\b/i.test(state.result?.reason ?? "")) return null;
+  if (state.whiteSeat !== 0 && state.whiteSeat !== 1) return null;
+  if (!inCheck(state.board, state.turn) || legalMoves(state, state.turn).length !== 0) return null;
+
+  const winnerColour: Colour = state.turn === "w" ? "b" : "w";
+  return {
+    winner: seatForColour(state, winnerColour),
+    reason: `Checkmate - ${winnerColour === "w" ? "White" : "Black"} wins`,
+  };
+}
+
 const DEFAULT_CONFIG: ChessConfig = { minutesPerSide: 10, incrementSeconds: 5 };
 
 export const chess: GameModule<ChessConfig, ChessState> = {

@@ -11,13 +11,14 @@ import { get, all, run } from "../lib/db";
 import * as engine from "../lib/engine";
 import * as rt from "../lib/gameRuntime";
 import { getGame } from "../lib/games";
+import { ensurePracticeBot } from "../lib/practiceBot";
 import { QUIZ_FEEDBACK_MS } from "../lib/games/quiz";
 
 const req = createRequire(import.meta.url);
 const { Pool } = req("pg");
 const EmbeddedPostgres = req("embedded-postgres").default;
 
-const PORT = 54331;
+const PORT = 54332;
 const DIR = "/tmp/rt-test-pg";
 const PASS = "rt-test";
 
@@ -78,6 +79,35 @@ function check(name: string, cond: boolean, extra = "") {
 
 async function wallet(uid: number) {
   return (await get("SELECT * FROM wallets WHERE user_id=$1", [uid])) as any;
+}
+
+function screenshotMateStart(seed = 3) {
+  const state: any = getGame("chess").init(seed, { minutesPerSide: 0, incrementSeconds: 0 });
+  state.board = new Array(64).fill("");
+  for (const [square, piece] of [
+    [0, "bR"], [1, "bN"], [2, "bB"], [3, "bQ"], [5, "bB"], [6, "bN"], [7, "bR"],
+    [8, "bP"], [9, "bP"], [10, "bP"], [11, "bP"], [13, "bP"], [14, "bP"], [15, "bP"],
+    [28, "bP"], [35, "bK"],
+    [36, "wP"], [39, "wP"], [42, "wN"], [45, "wP"], [48, "wP"], [49, "wP"],
+    [50, "wP"], [51, "wP"], [52, "wQ"], [54, "wP"],
+    [56, "wR"], [58, "wB"], [60, "wK"], [61, "wB"], [62, "wN"], [63, "wR"],
+  ] as const) state.board[square] = piece;
+  state.turn = "w";
+  state.castling = { wK: false, wQ: false, bK: false, bQ: false };
+  state.ep = -1;
+  state.halfmove = 0;
+  state.fullmove = 6;
+  state.moves = [];
+  state.clocks = { w: 0, b: 0 };
+  state.timed = false;
+  state.incrementMs = 0;
+  state.lastMove = null;
+  state.captures = { w: [], b: [] };
+  state.result = null;
+  state.undoStack = [];
+  state.positionHistory = [];
+  state.lastTick = Date.now();
+  return state;
 }
 
 async function main() {
@@ -298,6 +328,84 @@ console.log("\n=== Room action and timed-poll serialization ===");
   check(
     "practice undo rewinds under the room lock",
     undone.moves.length === 0 && undone.undoSeq === 1 && undone.turn === "w"
+  );
+}
+
+// ---------------------------------------------------------------- CHESS RESULT SEAT MAPPING + LEGACY PRACTICE REPAIR
+console.log("\n=== Chess result seat mapping and finished practice repair ===");
+{
+  // Seat 1 is White in this room. This is the reported failure shape: the
+  // human White player mates, and the runtime must persist that same seat/user.
+  const roomId = await rt.createRoom({
+    game: "chess",
+    hostId: HOST,
+    title: "White seat 1 checkmate regression",
+    config: { minutesPerSide: 0, incrementSeconds: 0 },
+  });
+  await rt.joinRoom(roomId, P1);
+  await run("UPDATE game_rooms SET seed=$1 WHERE id=$2", [3, roomId]);
+  await rt.startRoom(roomId, HOST);
+  const initial = await rt.roomView(roomId, P1);
+  check(
+    "odd seed assigns White to seat 1 and the human player",
+    initial?.gameState?.whiteSeat === 1 && initial?.yourSeat === 1
+  );
+  await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(screenshotMateStart()), roomId]);
+  await rt.submitAction(roomId, P1, { from: 52, to: 34 }); // Qe2-c4#
+
+  const completed = (await rt.getRoom(roomId))!;
+  const completedState = JSON.parse(completed.game_state_json!);
+  const completedView = await rt.roomView(roomId, P1);
+  check(
+    "runtime accepts Qc4# as checkmate with White actually mated",
+    completed.state === "finished" && completedState.result?.reason === "Checkmate - White wins"
+  );
+  check(
+    "runtime persists White's seat as winner instead of the opposite seat",
+    completedState.result?.winner === 1 && completed.winner_user_id === P1,
+    JSON.stringify({ result: completedState.result, winnerUserId: completed.winner_user_id })
+  );
+  check(
+    "finished room view shows the same winning seat and user",
+    completedView?.result?.winner === 1 && completedView?.winnerUserId === P1 &&
+      completedView?.summary === "Checkmate - White wins"
+  );
+
+  // Recreate the legacy persisted mismatch: mate is real, the text is right,
+  // but an old winner seat/user points to the opponent. A finished practice
+  // room read should verify the board and repair both persisted fields.
+  const botId = await ensurePracticeBot();
+  const practiceId = await rt.createRoom({
+    game: "chess",
+    hostId: P1,
+    title: "Legacy practice checkmate regression",
+    practice: true,
+    config: { minutesPerSide: 0, incrementSeconds: 0 },
+  });
+  await rt.joinRoom(practiceId, botId);
+  await run("UPDATE game_rooms SET seed=$1 WHERE id=$2", [3, practiceId]);
+  await rt.startRoom(practiceId, P1);
+  await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(screenshotMateStart()), practiceId]);
+  await rt.submitAction(practiceId, botId, { from: 52, to: 34 }); // Bot White plays Qc4#.
+
+  const legacy = (await rt.getRoom(practiceId))!;
+  const legacyState = JSON.parse(legacy.game_state_json!);
+  legacyState.result.winner = 0; // emulate the old fixed-seat mapping
+  await run("UPDATE game_rooms SET game_state_json=$1, winner_user_id=$2 WHERE id=$3", [
+    JSON.stringify(legacyState), P1, practiceId,
+  ]);
+  const repairedView = await rt.roomView(practiceId, P1);
+  const repairedRoom = (await rt.getRoom(practiceId))!;
+  const repairedState = JSON.parse(repairedRoom.game_state_json!);
+  check(
+    "legacy practice checkmate is re-verified from legal moves and check",
+    repairedState.result?.reason === "Checkmate - White wins" && repairedState.result?.winner === 1
+  );
+  check(
+    "legacy practice view and stored winner user are corrected to White's seat",
+    repairedRoom.winner_user_id === botId && repairedView?.winnerUserId === botId &&
+      repairedView?.result?.winner === 1 && repairedView?.summary === "Checkmate - White wins",
+    JSON.stringify({ result: repairedState.result, winnerUserId: repairedRoom.winner_user_id })
   );
 }
 

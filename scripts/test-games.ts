@@ -2,7 +2,7 @@
  * Engine smoke tests. Run with:  npx tsx scripts/test-games.ts
  * These verify the server-authoritative logic BEFORE any UI is built on it.
  */
-import { chess, chessView, legalMoves, inCheck, canClaimDraw, undo as chessUndo } from "../lib/games/chess";
+import { chess, chessView, legalMoves, inCheck, canClaimDraw, undo as chessUndo, verifiedCheckmateResult } from "../lib/games/chess";
 import { quiz, quizView, isCorrect, QUIZ_FEEDBACK_MS, type Question } from "../lib/games/quiz";
 import { match3, match3View, findRuns } from "../lib/games/match3";
 import { createAttempt, tryMove, hammer, addMoves, hasValidMove, starsFor, levelView } from "../lib/games/match3levels";
@@ -232,6 +232,10 @@ console.log("\n=== CHESS RULES REGRESSIONS ===");
       screenshotMateBefore.captures?.w.length === 0 && screenshotMateBefore.captures?.b.length === 0,
     JSON.stringify({ move: screenshotMateBefore.moves.at(-1), result: screenshotMateBefore.result })
   );
+  check(
+    "persisted screenshot mate rechecks to the seat assigned White",
+    verifiedCheckmateResult(JSON.parse(JSON.stringify(screenshotMateBefore)))?.winner === 1
+  );
 
   // A checking move with legal king replies is only check, never checkmate.
   // No capture is involved in this position.
@@ -246,6 +250,14 @@ console.log("\n=== CHESS RULES REGRESSIONS ===");
     inCheck(checkWithEscape.board, "b") && blackReplies.length > 0 && !checkWithEscape.result &&
       checkWithEscape.captures?.w.length === 0 && checkWithEscape.captures?.b.length === 0,
     JSON.stringify({ replies: blackReplies.map((move) => [move.from, move.to]), result: checkWithEscape.result })
+  );
+  const falselyPersistedMate = {
+    ...checkWithEscape,
+    result: { winner: 1 as Seat, reason: "Checkmate - White wins" },
+  };
+  check(
+    "legacy checkmate label is not trusted when legal replies remain",
+    verifiedCheckmateResult(falselyPersistedMate) === null
   );
 
   // Threefold repetition is claimable; fivefold repetition is automatic.

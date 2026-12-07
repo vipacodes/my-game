@@ -1,6 +1,6 @@
 import { all, get, run, tx, type DbRunner } from "./db";
 import { getGame, hasGame } from "./games";
-import { undo as chessUndo } from "./games/chess";
+import { undo as chessUndo, verifiedCheckmateResult } from "./games/chess";
 import { newSeed, Seat } from "./games/types";
 import { ledgerTx, notify, getWallet } from "./engine";
 import { avatarKeyForUser } from "./avatars";
@@ -492,6 +492,101 @@ export async function chatHistory(roomId: number, limit = 50) {
   }));
 }
 
+type ReconciledPracticeResult = {
+  gameState: any;
+  roomState: RoomState;
+  winnerUserId: number | null;
+};
+
+/**
+ * Older Chess builds assumed White always occupied seat 0 when persisting a
+ * checkmate. Recheck finished practice positions from the board and repair the
+ * saved seat/user winner so a previously-finished room displays consistently.
+ */
+async function reconcilePracticeCheckmate(
+  room: RoomRow,
+  players: RoomPlayer[],
+  gameState: any
+): Promise<ReconciledPracticeResult> {
+  const unchanged = {
+    gameState,
+    roomState: room.state,
+    winnerUserId: room.winner_user_id,
+  };
+  if (room.game !== "chess" || room.state !== "finished" || Number(room.is_practice) !== 1 || !gameState) {
+    return unchanged;
+  }
+
+  const expected = verifiedCheckmateResult(gameState);
+  if (!expected) return unchanged;
+  const expectedWinner = players.find((player) => player.seat === expected.winner) ?? null;
+  const expectedWinnerUserId = expectedWinner ? Number(expectedWinner.user_id) : null;
+  const sameId = (left: unknown, right: unknown) =>
+    left == null || right == null ? left == null && right == null : Number(left) === Number(right);
+  const needsRepair =
+    gameState.result?.winner !== expected.winner ||
+    gameState.result?.reason !== expected.reason ||
+    !sameId(room.winner_user_id, expectedWinnerUserId);
+  if (!needsRepair) return unchanged;
+
+  const repaired = await tx(async (r) => {
+    const lockedRoom = await r.get<RoomRow>("SELECT * FROM game_rooms WHERE id=$1 FOR UPDATE", [room.id]);
+    if (!lockedRoom) return null;
+
+    const current = lockedRoom.game_state_json ? JSON.parse(lockedRoom.game_state_json) : null;
+    if (
+      lockedRoom.state !== "finished" ||
+      lockedRoom.game !== "chess" ||
+      Number(lockedRoom.is_practice) !== 1 ||
+      !current
+    ) {
+      return {
+        gameState: current,
+        roomState: lockedRoom.state,
+        winnerUserId: lockedRoom.winner_user_id,
+      };
+    }
+
+    const verified = verifiedCheckmateResult(current);
+    if (!verified) {
+      return {
+        gameState: current,
+        roomState: lockedRoom.state,
+        winnerUserId: lockedRoom.winner_user_id,
+      };
+    }
+
+    const currentPlayers = await r.all<RoomPlayer>(
+      `SELECT p.user_id, p.seat, p.paid_credits, u.username, u.display_name, u.avatar_key
+       FROM game_room_players p JOIN users u ON u.id=p.user_id
+       WHERE p.room_id=$1 ORDER BY p.seat ASC`,
+      [room.id]
+    );
+    const currentWinner = currentPlayers.find((player) => player.seat === verified.winner) ?? null;
+    const winnerUserId = currentWinner ? Number(currentWinner.user_id) : null;
+    const currentNeedsRepair =
+      current.result?.winner !== verified.winner ||
+      current.result?.reason !== verified.reason ||
+      !sameId(lockedRoom.winner_user_id, winnerUserId);
+
+    if (currentNeedsRepair) {
+      current.result = verified;
+      await r.run(
+        "UPDATE game_rooms SET game_state_json=$1, winner_user_id=$2 WHERE id=$3",
+        [JSON.stringify(current), winnerUserId, room.id]
+      );
+    }
+
+    return {
+      gameState: current,
+      roomState: lockedRoom.state,
+      winnerUserId,
+    };
+  });
+
+  return repaired ?? unchanged;
+}
+
 /** Full read model for a client polling a match. */
 export async function roomView(roomId: number, userId: number | null) {
   const room = await getRoom(roomId);
@@ -509,6 +604,11 @@ export async function roomView(roomId: number, userId: number | null) {
       gameState = null;
     }
   }
+
+  const reconciled = await reconcilePracticeCheckmate(room, players, gameState);
+  gameState = reconciled.gameState;
+  room.state = reconciled.roomState;
+  room.winner_user_id = reconciled.winnerUserId;
 
   // Timed reads project the current clock in memory. Ordinary polls must not
   // lock and rewrite the same room row: with two players polling sub-second,
