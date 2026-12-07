@@ -278,9 +278,11 @@ export function GameClient({
         ? view?.game === "penalty"
           ? phase === "flight"
             ? 200
-            : phase === "reveal"
-              ? 600
-              : 900
+            : phase === "ready"
+              ? 500
+              : phase === "reveal"
+                ? 600
+                : 900
           : (POLL_MS[view.game] ?? 1500)
         : st === "finished"
           ? 1500

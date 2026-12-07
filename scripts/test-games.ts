@@ -831,6 +831,16 @@ console.log("\n=== PENALTY DUEL ===");
     earlySaveRejected = true;
   }
   check("the keeper cannot dive before the shot is taken", earlySaveRejected);
+  check("the shootout opens with a keeper countdown phase", s.phase === "ready");
+  let shooterGuardRejected = false;
+  try {
+    penalty.action(s, 0, actor(0), { type: "ready", target: { x: 0.2, y: 0.55 }, kickIndex: 0 }, clock);
+  } catch {
+    shooterGuardRejected = true;
+  }
+  check("the shooter cannot take guard", shooterGuardRejected);
+  penalty.action(s, 1, actor(1), { type: "ready", target: { x: 0.15, y: 0.55 }, kickIndex: 0 }, clock);
+  check("the keeper sets guard position during the countdown", s.keeperStart.x === 0.15);
   let keeperShotRejected = false;
   try {
     penalty.action(s, 1, actor(1), { type: "shoot", target: { x: 0.5, y: 0.5 }, power: 0.5, kickIndex: 0 }, clock);
@@ -847,6 +857,11 @@ console.log("\n=== PENALTY DUEL ===");
     effort = 0.85,
     saveDelay = 30,
   ) => {
+    if (state.phase === "ready") {
+      const readyEnd = state.deadlineAt;
+      penalty.tick?.(state, readyEnd + 1);
+      clock = readyEnd + 500;
+    }
     const idx = state.kicksTaken[0] + state.kicksTaken[1];
     const kicker = (idx % 2 === 0 ? state.firstShooter : 1 - state.firstShooter) as Seat;
     const keeper = (1 - kicker) as Seat;
@@ -863,6 +878,9 @@ console.log("\n=== PENALTY DUEL ===");
   };
 
   // Flight phase: the locked shot becomes public ball flight for everyone.
+  const readyEndS = s.deadlineAt;
+  penalty.tick?.(s, readyEndS + 1);
+  clock = readyEndS + 500;
   penalty.action(s, 0, actor(0), { type: "shoot", target: { x: 0.08, y: 0.12 }, power: 0.75, kickIndex: 0 }, clock);
   check("shooting starts the flight phase", s.phase === "flight" && s.flightAt === clock && s.flightMs === penaltyFlightMs(0.75));
   const keeperFlightView = penaltyView(s, 1, clock + 40);
@@ -915,7 +933,9 @@ console.log("\n=== PENALTY DUEL ===");
   // Continuous tracking: updates streamed during flight move the glove for real.
   {
     const track = penalty.init(2, { ...cfg, kicksPerPlayer: 10 });
-    const t0 = Date.now() + 1000;
+    const trackReadyEnd = track.deadlineAt;
+    penalty.tick?.(track, trackReadyEnd + 1);
+    const t0 = trackReadyEnd + 500;
     penalty.action(track, 0, actor(0), { type: "shoot", target: { x: 0.08, y: 0.12 }, power: 0.5, kickIndex: 0 }, t0);
     penalty.action(track, 1, actor(1), { type: "save", target: { x: 0.5, y: 0.55 }, effort: 0.6, kickIndex: 0 }, t0 + 80);
     penalty.action(track, 1, actor(1), { type: "save", target: { x: 0.2, y: 0.3 }, effort: 0.8, kickIndex: 0 }, t0 + 250);
@@ -965,7 +985,8 @@ console.log("\n=== PENALTY DUEL ===");
 
   // Aim-clock expiry and stale intents.
   const timed = penalty.init(2, { kicksPerPlayer: 5, turnMs: 5_000, suddenDeath: true });
-  penalty.tick?.(timed, timed.deadlineAt + 1);
+  penalty.tick?.(timed, timed.deadlineAt + 1); // countdown -> aim
+  penalty.tick?.(timed, timed.deadlineAt + 1); // aim expiry
   check("an expired shooter is charged a miss by the server clock", timed.kicksLog[0]?.shot.timedOut === true && timed.kicksLog[0]?.outcome === "miss" && timed.phase === "reveal");
   const nextShooter = (1 - timed.firstShooter) as Seat;
   let staleRejected = false;
@@ -975,6 +996,18 @@ console.log("\n=== PENALTY DUEL ===");
     staleRejected = true;
   }
   check("a swipe from an expired kick cannot play into the next kick", staleRejected && timed.pending.shot === null && timed.kicksLog.length === 1);
+
+  // Guard positioning: taking guard on the shot side saves without a dive.
+  {
+    const guard = penalty.init(2, { ...cfg, kicksPerPlayer: 10 });
+    const readyDeadline = guard.deadlineAt;
+    penalty.action(guard, 1, actor(1), { type: "ready", target: { x: 0.12, y: 0.55 }, kickIndex: 0 }, readyDeadline - 1000);
+    penalty.tick?.(guard, readyDeadline + 1);
+    const shootAt = guard.deadlineAt - 1000;
+    penalty.action(guard, 0, actor(0), { type: "shoot", target: { x: 0.12, y: 0.5 }, power: 0.4, kickIndex: 0 }, shootAt);
+    penalty.tick?.(guard, shootAt + penaltyFlightMs(0.4) + 401);
+    check("a keeper who takes guard on the shot side saves without diving", guard.kicksLog[0]?.outcome === "saved" && guard.points[1] === 1);
+  }
 
   const resign = penalty.init(2, cfg);
   penalty.action(resign, 0, actor(0), { type: "resign" }, Date.now() + 100);
