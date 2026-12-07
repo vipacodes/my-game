@@ -31,6 +31,15 @@ const TILE_FRAME: Record<string, { accent: string; scale: string; tag: string }>
 const FIELD =
   "w-full rounded-xl border border-slate-200 bg-[#F7F7F8] px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-colors focus:border-[#4B3BA8] focus:bg-white";
 
+function parsePrizeStructure(value: string | null | undefined): { place: number; pct: number }[] {
+  try {
+    const parsed: unknown = JSON.parse(value || "[]");
+    return Array.isArray(parsed) ? (parsed as { place: number; pct: number }[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 export default async function GamesPage({
   searchParams,
 }: {
@@ -43,19 +52,39 @@ export default async function GamesPage({
   const hostGame = sp.host ? GAME_LIST.find((g) => g.slug === String(sp.host) && !g.unavailable) : undefined;
   const joinGame = sp.join ? GAME_LIST.find((g) => g.slug === String(sp.join) && !g.unavailable) : undefined;
 
-  const wallet = user
-    ? ((await get("SELECT * FROM wallets WHERE user_id=$1", [user.id])) as any)
-    : null;
+  let liveDataUnavailable = false;
+  let wallet: any = null;
+  if (user) {
+    try {
+      wallet = await get("SELECT * FROM wallets WHERE user_id=$1", [user.id]);
+    } catch (error) {
+      liveDataUnavailable = true;
+      console.error("Games page failed to load the viewer wallet", error);
+    }
+  }
 
-  const openRooms = (await listOpenRooms({ state: "lobby" })).filter(
-    (room) => !GAME_LIST.find((g) => g.slug === String(room.game))?.unavailable
-  );
+  let openRooms: Awaited<ReturnType<typeof listOpenRooms>> = [];
+  try {
+    openRooms = (await listOpenRooms({ state: "lobby" })).filter(
+      (room) => !GAME_LIST.find((g) => g.slug === String(room.game))?.unavailable
+    );
+  } catch (error) {
+    liveDataUnavailable = true;
+    console.error("Games page failed to load open rooms", error);
+  }
+
   const visibleRooms = joinGame
     ? openRooms.filter((room) => String(room.game) === joinGame.slug)
     : openRooms;
   const playersByRoom = new Map<number, Awaited<ReturnType<typeof roomPlayers>>>();
   for (const r of visibleRooms) {
-    playersByRoom.set(Number(r.id), await roomPlayers(Number(r.id)));
+    try {
+      playersByRoom.set(Number(r.id), await roomPlayers(Number(r.id)));
+    } catch (error) {
+      liveDataUnavailable = true;
+      playersByRoom.set(Number(r.id), []);
+      console.error(`Games page failed to load players for room ${r.id}`, error);
+    }
   }
 
   const quizCategories =
@@ -141,6 +170,12 @@ export default async function GamesPage({
           <span className="font-mono text-xs font-semibold tabular-nums text-slate-500">{visibleRooms.length} waiting</span>
         </div>
 
+        {liveDataUnavailable && (
+          <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            Live match details are temporarily unavailable. You can still browse games and practice while we reconnect.
+          </p>
+        )}
+
         {visibleRooms.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
             <p className="text-sm text-slate-500">{joinGame ? `No open ${joinGame.name} rooms right now. You can host one instead.` : "No open matches right now. Host one from any game card above."}</p>
@@ -164,7 +199,7 @@ export default async function GamesPage({
               <tbody className="divide-y divide-slate-100">
                 {visibleRooms.map((r) => {
                   const players = playersByRoom.get(Number(r.id)) ?? [];
-                  const structure = JSON.parse(r.prize_structure || "[]") as { place: number; pct: number }[];
+                  const structure = parsePrizeStructure(r.prize_structure);
                   const mod = GAME_LIST.find((g) => g.slug === r.game);
                   return (
                     <tr key={r.id} className="transition-colors hover:bg-[#F7F7F8]">
