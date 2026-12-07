@@ -86,7 +86,7 @@ export function ChessBoard({
   onAct,
   onUndo,
   onRequestExit,
-  onOpenChat,
+  chatPanel,
   busy,
 }: {
   view: any;
@@ -95,7 +95,7 @@ export function ChessBoard({
   /** Practice rooms only: rewind the last move (and the bot's reply). */
   onUndo?: () => void;
   onRequestExit: () => void;
-  onOpenChat: () => void;
+  chatPanel?: React.ReactNode;
   busy: boolean;
 }) {
   const gs = view.gameState;
@@ -381,7 +381,7 @@ export function ChessBoard({
     : !hasSeat
       ? `${colourLabel(gs.turn)} to move`
       : myTurn ? "Your move" : "Opponent's move";
-  const actionCount = (view.isPractice && hasSeat ? 2 : 0) + 3 + (canResign ? 1 : 0);
+  const actionCount = (view.isPractice && hasSeat ? 2 : 0) + 2 + (canResign ? 1 : 0);
   const order: number[] = [];
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) order.push(whiteDown ? r * 8 + c : (7 - r) * 8 + (7 - c));
 
@@ -495,7 +495,7 @@ export function ChessBoard({
     <div
       className={
         fullscreen
-          ? "relative flex h-full min-h-0 w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-3xl p-1.5 sm:gap-3 sm:p-3"
+          ? "relative flex h-full min-h-0 w-full flex-col items-center gap-1.5 overflow-hidden rounded-3xl p-1 sm:gap-2 sm:p-3"
           : view.isPractice
             ? "relative space-y-4 rounded-3xl p-3 sm:p-4"
             : "space-y-4"
@@ -559,10 +559,26 @@ export function ChessBoard({
         </div>
       )}
 
+      {fullscreen && view.isPractice && (
+        <div
+          className="flex w-full max-w-[720px] flex-1 items-center justify-center"
+          style={{ minHeight: 72, maxHeight: "min(24dvh, 300px)" }}
+        >
+          <PracticePlayerStrip
+            whitePlayer={whitePlayer}
+            blackPlayer={blackPlayer}
+            myUserId={me?.userId}
+            turn={gs.turn}
+            check={!!gs.check}
+            finished={finished}
+          />
+        </div>
+      )}
+
       {/* The square board expands to the available viewport height on live chess screens. */}
       <div
         className={fullscreen ? "mx-auto aspect-square w-full shrink-0" : "mx-auto w-full max-w-[540px]"}
-        style={fullscreen ? { width: "min(100%, 720px, calc(100dvh - 220px))" } : undefined}
+        style={fullscreen ? { width: "min(100%, 720px, max(150px, calc(100dvh - 400px)))" } : undefined}
       >
         <div
           className="rounded-[20px] p-[7px] sm:p-[9px]"
@@ -734,17 +750,6 @@ export function ChessBoard({
               <path d="M3 6h.01M3 12h.01M3 18h.01" />
             </svg>
           </ActionButton>
-          <ActionButton
-            label="Chat"
-            onClick={() => {
-              sfx.tap();
-              onOpenChat();
-            }}
-          >
-            <svg viewBox="0 0 24 24" className="h-6 w-6 text-amber-200" fill="none" stroke="currentColor" strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M20.5 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.3-3A7.5 7.5 0 1 1 20.5 11.5Z" />
-            </svg>
-          </ActionButton>
           {canResign && (
             <ActionButton
               label={view.isPractice ? "Exit" : "Resign"}
@@ -760,6 +765,15 @@ export function ChessBoard({
               </svg>
             </ActionButton>
           )}
+        </div>
+      )}
+
+      {fullscreen && chatPanel && (
+        <div
+          className="flex w-full max-w-[720px] flex-1 items-stretch justify-center"
+          style={{ minHeight: "min(112px, 18dvh)", maxHeight: "min(28dvh, 320px)" }}
+        >
+          {chatPanel}
         </div>
       )}
 
@@ -978,6 +992,68 @@ function PracticeHeader({
           <path d="M12 8V5m-3 7h.01M15 12h.01M9 16h6" />
         </svg>
       </span>
+    </div>
+  );
+}
+
+function PracticePlayerStrip({
+  whitePlayer,
+  blackPlayer,
+  myUserId,
+  turn,
+  check,
+  finished,
+}: {
+  whitePlayer: any;
+  blackPlayer: any;
+  myUserId?: number | string | null;
+  turn: "w" | "b";
+  check: boolean;
+  finished: boolean;
+}) {
+  const players = [
+    { color: "w" as const, label: "White", player: whitePlayer },
+    { color: "b" as const, label: "Black", player: blackPlayer },
+  ];
+
+  return (
+    <div className="grid w-full grid-cols-2 gap-2">
+      {players.map(({ color, label, player }) => {
+        const name = player?.name || (player?.username === "practice_bot" ? "Practice Bot" : "Waiting for player");
+        const isYou = player && myUserId != null && Number(player.userId) === Number(myUserId);
+        const isBot = player?.username === "practice_bot";
+        const active = !finished && turn === color;
+        const status = finished ? "Match finished" : active ? (check ? "In check · to move" : "To move") : "Waiting";
+
+        return (
+          <div
+            key={color}
+            aria-current={active ? "step" : undefined}
+            className={`flex min-w-0 items-center gap-2 rounded-2xl border px-2.5 py-2 sm:gap-3 sm:px-3 ${
+              active
+                ? "border-amber-300/50 bg-amber-300/10 shadow-[0_0_24px_-16px_rgba(251,191,36,0.8)]"
+                : "border-white/10 bg-black/15"
+            }`}
+          >
+            <PlayerAvatar
+              avatarKey={player?.avatarKey}
+              userId={player?.userId}
+              label={`${name} avatar`}
+              size={40}
+              className={active ? "ring-2 ring-amber-200/60" : "ring-1 ring-white/15"}
+            />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[8px] font-black uppercase tracking-[0.14em] text-amber-200/75 sm:text-[9px]">
+                {label}{isYou ? " · You" : isBot ? " · House bot" : ""}
+              </p>
+              <p className="truncate text-[10px] font-bold text-white sm:text-xs" title={name}>{name}</p>
+              <p className={`truncate text-[9px] font-semibold sm:text-[10px] ${active ? "text-amber-100" : "text-zinc-500"}`}>
+                {status}
+              </p>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

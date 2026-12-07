@@ -192,7 +192,6 @@ export function GameClient({
   const [soundOn, setSoundOn] = useState(true);
   const [loadingLabel, setLoadingLabel] = useState<string | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
   const [resignConfirmOpen, setResignConfirmOpen] = useState(false);
   const [joinConfirmOpen, setJoinConfirmOpen] = useState(false);
   const failedPollsRef = useRef(0);
@@ -453,30 +452,6 @@ export function GameClient({
                   : "Live match"}
             </p>
           </div>
-          {view.isPractice && (
-            <div className="flex shrink-0 items-center gap-0.5 rounded-lg border border-zinc-700 bg-zinc-900/70 p-0.5" aria-label="Practice bot difficulty">
-              {(["easy", "medium", "hard"] as const).map((difficulty) => (
-                <button
-                  key={difficulty}
-                  type="button"
-                  aria-label={`${difficulty} bot difficulty`}
-                  title={`${difficulty} bot difficulty`}
-                  disabled={sending}
-                  onClick={() => {
-                    if (difficulty !== (view.practiceDifficulty ?? "medium"))
-                      void post({ op: "set-difficulty", difficulty });
-                  }}
-                  className={`rounded-md px-1.5 py-1 text-[9px] font-black uppercase transition-colors disabled:opacity-50 ${
-                    (view.practiceDifficulty ?? "medium") === difficulty
-                      ? "bg-amber-400/20 text-amber-200"
-                      : "text-zinc-500 hover:text-white"
-                  }`}
-                >
-                  {difficulty === "medium" ? "MED" : difficulty.toUpperCase()}
-                </button>
-              ))}
-            </div>
-          )}
           {hasChessSeat && practiceTurn && chessState?.canClaimDraw && (
             <button
               type="button"
@@ -691,7 +666,23 @@ export function GameClient({
                   onAct={(p: any) => act(p, (v) => chessOptimistic(v, p))}
                   onUndo={view.isPractice ? undoChess : undefined}
                   onRequestExit={() => setResignConfirmOpen(true)}
-                  onOpenChat={() => setChatOpen(true)}
+                  chatPanel={immersiveChess ? (
+                    <ChatPanel
+                      messages={view.chat ?? []}
+                      myId={me?.userId}
+                      value={chatBody}
+                      onChange={setChatBody}
+                      onSend={async () => {
+                        if (!chatBody.trim()) return;
+                        const body = chatBody;
+                        setChatBody("");
+                        await post({ op: "chat", body });
+                      }}
+                      endRef={chatEndRef}
+                      disabled={!me}
+                      fullHeight
+                    />
+                  ) : null}
                 />
               )}
               {view.game === "match3" && (
@@ -710,7 +701,6 @@ export function GameClient({
               view={view}
               me={me}
               onRematch={() => {
-                setChatOpen(false);
                 setResignConfirmOpen(false);
                 void post({ op: "rematch" }, "Rematching…");
               }}
@@ -798,42 +788,6 @@ export function GameClient({
           </aside>
         )}
       </div>
-      {immersiveChess && chatOpen && (
-        <div
-          className="fixed inset-0 z-[80] grid place-items-center bg-black/75 p-4 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Match chat"
-          onClick={() => setChatOpen(false)}
-        >
-          <div className="w-full max-w-lg" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-2 flex items-center justify-between px-1">
-              <h2 className="text-sm font-black uppercase tracking-[0.16em] text-white">Match chat</h2>
-              <button
-                type="button"
-                onClick={() => setChatOpen(false)}
-                className="rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-bold text-zinc-300 hover:text-white"
-              >
-                Close
-              </button>
-            </div>
-            <ChatPanel
-              messages={view.chat ?? []}
-              myId={me?.userId}
-              value={chatBody}
-              onChange={setChatBody}
-              onSend={async () => {
-                if (!chatBody.trim()) return;
-                const body = chatBody;
-                setChatBody("");
-                await post({ op: "chat", body });
-              }}
-              endRef={chatEndRef}
-              disabled={!me}
-            />
-          </div>
-        </div>
-      )}
       {joinConfirmOpen && canJoin && view.entryFee > 0 && (
         <div
           className="fixed inset-0 z-[90] grid place-items-center bg-black/80 p-4 backdrop-blur-sm"
@@ -1167,6 +1121,7 @@ function ChatPanel({
   onSend,
   endRef,
   disabled,
+  fullHeight = false,
 }: {
   messages: any[];
   myId?: number;
@@ -1175,16 +1130,24 @@ function ChatPanel({
   onSend: () => void;
   endRef: React.RefObject<HTMLDivElement | null>;
   disabled: boolean;
+  fullHeight?: boolean;
 }) {
   return (
-    <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
-      <h2 className="mb-3 flex items-center gap-2 border-b border-zinc-800/80 pb-2 text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">
+    <section
+      className={fullHeight
+        ? "flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-sky-200/15 bg-[#08191f]/90 p-2.5 shadow-[0_14px_36px_-24px_rgba(0,0,0,0.9)] sm:p-3"
+        : "rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4"}
+    >
+      <h2 className={`flex items-center gap-2 border-b border-zinc-800/80 text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400 ${fullHeight ? "mb-2 pb-1.5 text-[10px]" : "mb-3 pb-2"}`}>
         <svg viewBox="0 0 24 24" className="h-4 w-4 text-sky-400" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z" />
         </svg>
         Match chat
       </h2>
-      <div className="mb-3 max-h-56 space-y-2 overflow-y-auto pr-1">
+      <div className={fullHeight
+        ? "mb-2 min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pr-1"
+        : "mb-3 max-h-56 space-y-2 overflow-y-auto pr-1"}
+      >
         {messages.length === 0 && <p className="text-xs text-zinc-600">No messages yet.</p>}
         {messages.map((m, i) => (
           <div
@@ -1220,7 +1183,7 @@ function ChatPanel({
             e.preventDefault();
             onSend();
           }}
-          className="flex gap-2"
+          className={`flex gap-2 ${fullHeight ? "shrink-0" : ""}`}
         >
           <input
             value={value}
