@@ -597,6 +597,8 @@ export async function roomView(roomId: number, userId: number | null) {
     ? (mod.view as any)(gameState, seat, now)
     : (room.game === "quiz" || room.game === "penalty") && mod.view && gameState
     ? (mod.view as any)(gameState, null, now) // spectators only receive a sanitized public view
+    : room.game === "match3" && mod.view && gameState
+    ? (mod.view as (state: unknown, seat: number, now: number) => unknown)(gameState, 0, now) // spectators watch seat 0 with clock/fx fields, not raw dual-board state
     : gameState;
 
   return {

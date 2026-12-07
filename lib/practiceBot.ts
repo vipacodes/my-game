@@ -5,6 +5,7 @@ import { legalMoves, inCheck } from "./games/chess";
 import { normalizeAnswer } from "./games/quiz";
 import { rng } from "./games/types";
 import { simulate, groupOf, BALL_R } from "./games/pool";
+import type { Cell } from "./games/match3";
 
 /**
  * Practice bot — a lazy, clearly-labelled house opponent for practice sessions.
@@ -248,34 +249,70 @@ export async function botStep(roomId: number, force = false): Promise<void> {
       break;
     }
     case "match3": {
-      // Real-time race: probe adjacent swaps until one is legal. Hard keeps
-      // probing and takes the highest-scoring swap it finds.
-      const rnd = rng((now ^ (roomId * 2654435761)) >>> 0);
-      const tries = diff === "hard" ? 60 : diff === "medium" ? 24 : 10;
-      let best: { payload: any; gain: number } | null = null;
+      // Real-time score attack on a dynamic (default 12×8) board. Enumerate
+      // every orthogonal adjacent pair (including direct special swaps), sample
+      // deterministically per difficulty, and score probes by points gained.
+      const board = state.boards?.[bot.seat];
+      const rows = board?.length ?? 0;
+      const cols = board?.[0]?.length ?? 0;
+      if (!rows || !cols) return;
+      const pairs: { from: [number, number]; to: [number, number] }[] = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (c + 1 < cols) pairs.push({ from: [r, c], to: [r, c + 1] });
+          if (r + 1 < rows) pairs.push({ from: [r, c], to: [r + 1, c] });
+        }
+      }
+      const rnd = rng(((now >>> 0) ^ Math.imul(roomId, 2654435761)) >>> 0);
+      for (let i = pairs.length - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1));
+        [pairs[i], pairs[j]] = [pairs[j], pairs[i]];
+      }
+      const tries = Math.min(pairs.length, diff === "hard" ? 90 : diff === "medium" ? 36 : 12);
+      type SwapPayload = { from: [number, number]; to: [number, number] };
+      const legal: { payload: SwapPayload; gain: number }[] = [];
+      let best: { payload: SwapPayload; gain: number } | null = null;
       for (let i = 0; i < tries; i++) {
-        const r = Math.floor(rnd() * 8);
-        const c = Math.floor(rnd() * 8);
-        const horiz = rnd() < 0.5;
-        const r2 = r + (horiz ? 0 : 1);
-        const c2 = c + (horiz ? 1 : 0);
-        if (r2 > 7 || c2 > 7) continue;
-        const probe = JSON.parse(JSON.stringify(state));
-        const before = probe.scores?.[bot.seat] ?? 0;
+        const cand = pairs[i];
+        // Probe a lightweight copy: cascade replays (`fx`/`seatFx`) can hold
+        // dozens of board snapshots and are never read while scoring a move.
+        const probeBoards: Cell[][][] = [state.boards[0], state.boards[1]];
+        probeBoards[bot.seat] = (board as Cell[][]).map((row) => row.map((cell) => ({ ...cell })));
+        const probe = {
+          ...state,
+          boards: probeBoards,
+          scores: [...(state.scores ?? [0, 0])],
+          meters: [...(state.meters ?? [0, 0])],
+          randStates: [...(state.randStates ?? [1, 1])],
+          nextIds: state.nextIds ? [...state.nextIds] : [1, 1],
+          result: null,
+          lastMove: null,
+          fx: null,
+          seatFx: [null, null],
+        };
+        const before = probe.scores[bot.seat] ?? 0;
         try {
-          mod.action(probe, bot.seat, actor, { from: [r, c], to: [r2, c2] }, now);
+          mod.action(probe, bot.seat, actor, { from: cand.from, to: cand.to }, now);
         } catch {
           continue; // not a matching swap - try another
         }
-        const gain = diff === "hard" ? (probe.scores?.[bot.seat] ?? 0) - before : 1;
-        if (diff !== "hard") {
-          payload = { from: [r, c], to: [r2, c2] };
+        const gain = (probe.scores[bot.seat] ?? 0) - before;
+        const entry = { payload: { from: cand.from, to: cand.to }, gain };
+        legal.push(entry);
+        if (diff === "easy") {
+          best = entry; // easy takes the first legal swap it stumbles on
           break;
         }
-        if (!best || gain > best.gain) best = { payload: { from: [r, c], to: [r2, c2] }, gain };
-        if (best.gain >= 4) break; // big cascade found
+        if (!best || gain > best.gain) best = entry;
+        if (diff === "hard" && best.gain >= 1200) break; // cascade (+1,000) or combo found
       }
-      if (diff === "hard") payload = best?.payload ?? null;
+      if (diff === "medium" && legal.length > 1 && rnd() < 0.25) {
+        // Medium spots good cascades most of the time but occasionally settles
+        // for an ordinary match so practice doesn't feel like a perfect solver.
+        payload = legal[Math.floor(rnd() * legal.length)].payload;
+      } else {
+        payload = best?.payload ?? null;
+      }
       if (!payload) return;
       break;
     }

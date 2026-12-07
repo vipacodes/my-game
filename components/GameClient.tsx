@@ -523,13 +523,13 @@ export function GameClient({
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-zinc-800 text-emerald-300">
             <GameIcon slug={view.game} className="h-6 w-6" />
           </span>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-[calc(100%-3.75rem)] sm:basis-auto">
             <h1 className="truncate text-lg font-bold text-white">{view.title}</h1>
-            <p className="text-xs text-zinc-500">
+            <p className="truncate text-xs text-zinc-500" title={`${view.gameName} · ${view.gameTagline}`}>
               {view.gameName} · {view.gameTagline}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               onClick={() => {
                 const v = !soundOn;
@@ -692,7 +692,12 @@ export function GameClient({
                 />
               )}
               {view.game === "match3" && (
-                <Match3Board view={view} me={me} busy={sending} onAct={(p: any) => act(p, (v) => match3Optimistic(v, p))} />
+                <Match3Board
+                  view={view}
+                  me={me}
+                  busy={sending}
+                  onAct={(p: { from: [number, number]; to: [number, number] }) => act(p, (v) => match3Optimistic(v, p))}
+                />
               )}
               {view.game === "quiz" && (
                 <QuizBoard
@@ -811,7 +816,13 @@ export function GameClient({
   
             {view.game !== "chess" && mySeat !== null && state === "playing" && (
               <button
-                onClick={() => act({ type: "resign" })}
+                onClick={() => {
+                  if (view.game === "chess" || view.game === "quiz" || view.game === "match3") {
+                    setResignConfirmOpen(true);
+                  } else {
+                    void act({ type: "resign" });
+                  }
+                }}
                 disabled={sending}
                 className="press flex w-full items-center justify-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/5 px-4 py-2 text-xs font-bold uppercase tracking-wider text-rose-300/90 transition-colors hover:border-rose-400/60 hover:text-rose-200 disabled:opacity-50"
               >
@@ -911,7 +922,7 @@ export function GameClient({
           </section>
         </div>
       )}
-      {(view.game === "chess" || view.game === "quiz") && resignConfirmOpen && state === "playing" && (
+      {(view.game === "chess" || view.game === "quiz" || view.game === "match3") && resignConfirmOpen && state === "playing" && (
         <div
           className="fixed inset-0 z-[90] grid place-items-center bg-black/80 p-4 backdrop-blur-sm"
           role="presentation"

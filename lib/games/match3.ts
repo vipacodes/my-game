@@ -1,47 +1,96 @@
 import { GameModule, PlayerInfo, Seat, rng } from "./types";
 
 /**
- * Match-3 race - two players, ONE shared opening board, first to fill the
- * objective meter wins. Server-authoritative: the client only ever says
- * "swap A with B"; the server validates, resolves cascades, and owns both meters.
+ * GEM RUSH — 1v1 server-authoritative match-3 score attack.
  *
- * Fairness model (honest):
- *   - The OPENING board is generated from the match seed, so both seats start on
- *     an identical, equally-solvable board.
- *   - Refills after a swap use a per-seat RNG stream. Because the two players
- *     make different moves, their boards diverge from that point - this is
- *     inherent to the genre (the same is true of the commercial titles) and is
- *     not a fairness flaw: the opening, the objective and the rules are identical.
+ * Mechanics guided by dgkanatsios/MatchThreeGame (Unity), adapted for ranked play:
+ *   - Board: 12 rows × 8 columns (Constants.Rows = 12, Constants.Columns = 8).
+ *   - Scoring: (cleared − 2) × 60 per cascade step (Match3Score = 60), plus a flat
+ *     +1,000 bonus on every chain step after the first (SubsequentMatchScore = 1000).
+ *   - Win condition: highest score when the clock expires. An exact tie at 0:00
+ *     triggers ONE 15-second overtime; still tied after OT = draw (entry refunded).
+ *   - Swap feel: SWAP_ANIMATION_MS (~0.2s) out-and-back on invalid swaps,
+ *     distance-scaled gravity (FALL_PER_CELL_MS ~0.05s per cell), and a 2-second
+ *     idle hint pulse (WaitBeforePotentialMatchesCheck = 2s) in every mode.
+ *   - Specials (GEM RUSH four-piece suite, spawned on the player's swap step only,
+ *     and never on a step that already detonated a special — the reference's
+ *     `addBonus` rule):
+ *       4 in a line  → Rocket (row or column, following the match's orientation)
+ *       L / T shape  → TNT (3×3 blast)
+ *       5 in a line  → Light Ball (clears a whole colour)
+ *       2×2 square   → Propeller (flies to the densest 3×3 same-colour cluster)
+ *   - Direct special swaps (deterministic, server-resolved):
+ *       Light Ball + gem       → wipes every gem of that gem's colour
+ *       Light Ball + special   → converts every gem of that colour into that special & fires all
+ *       Light Ball + Light Ball→ clears the entire board
+ *       Rocket + Rocket        → row + column cross at the drop cell
+ *       Rocket + TNT           → 3 rows + 3 columns cross at the drop cell
+ *       TNT + TNT              → 5×5 blast at the drop cell
+ *       Propeller + Rocket     → 3×3 + full row/column cross at the densest cluster
+ *       Propeller + TNT        → 5×5 blast at the densest cluster
+ *       Propeller + Propeller  → 3×3 blasts at the two densest distinct clusters
  *
- * Scope is deliberately the "engaging core" only: swap -> match -> cascade ->
- * meter, with the genre power-up suite. No home decoration, no story, no
- * long-term meta.
- *
- * Power-ups (created by the shape of the match, activated when caught in a
- * later clear — specials caught in blasts chain, which is the combo system):
- *   - Rocket    4 in a line   -> clears the whole row (horizontal match) or
- *                                column (vertical match).
- *   - TNT       L/T shape     -> 3x3 explosion around the intersection.
- *   - Light Ball 5 in a line  -> clears every gem of its colour on the board.
- *   - Propeller 2x2 square    -> swaps that complete a 2x2 block of one colour
- *                                spawn it; on activation it swoops onto the
- *                                densest cluster of the objective colour and
- *                                blasts a 3x3 there.
+ * Fairness & persistence:
+ *   - Both seats receive the identical seeded opening board, guaranteed run-free
+ *     and with at least one legal swap.
+ *   - Each seat has its own serializable mulberry32 refill stream and tile-ID counter,
+ *     so the whole state survives JSON round-trips and reconnects.
+ *   - After every settled move, deadlocked boards reshuffle deterministically.
+ *   - Legacy in-flight rooms (8×8, `config.targetCount > 0`) keep their original
+ *     dimensions and target-gem finish rule until they settle.
  */
 
 export type Special = null | "row" | "col" | "bomb" | "ball" | "prop";
+export type Coord = [number, number];
 
 export interface Cell {
-  c: number; // colour index
+  c: number; // colour index (0..colours-1)
   s: Special;
+  /** Stable per-board tile id for exact swap/fall animation tracking. Optional for legacy saves. */
+  id?: number;
 }
 
 export interface Match3Config {
-  size: number; // board edge (8)
-  colours: number; // 6
-  targetCount: number; // objective: gems of the target colour to clear
-  targetColour: number | null; // null = derive from seed
-  seconds: number; // round length
+  /** Board rows (default 12). */
+  rows?: number;
+  /** Board columns (default 8). */
+  cols?: number;
+  /** Legacy square edge — honoured only when rows/cols are omitted. */
+  size?: number;
+  colours: number;
+  seconds: number;
+  /** One overtime period on a regulation tie (default 15; 0 disables OT). */
+  overtimeSeconds?: number;
+  /** Legacy target-race settings (pre-upgrade rooms only). */
+  targetCount?: number | null;
+  targetColour?: number | null;
+}
+
+export interface BlastEvent {
+  at: Coord;
+  kind: Special;
+}
+
+export interface CascadeStepInfo {
+  chain: number; // 1-based
+  cleared: number;
+  gained: number;
+  cascadeBonus: number;
+  blasts: BlastEvent[];
+  specialCreated: { at: Coord; kind: Special } | null;
+}
+
+export interface Match3Fx {
+  seat: Seat;
+  /** Monotonic per-match id — never collides when two moves share a millisecond. */
+  seq: number;
+  at: number;
+  stages: (Cell | null)[][][];
+  steps: CascadeStepInfo[];
+  totalGain: number;
+  maxChain: number;
+  combo: string | null;
+  reshuffled: boolean;
 }
 
 export interface Match3State {
@@ -53,18 +102,53 @@ export interface Match3State {
   scores: [number, number];
   startedAt: number;
   deadline: number;
-  lastMove: { seat: Seat; from: [number, number]; to: [number, number]; at: number } | null;
-  /** Stages of the most recent cascade (clear -> gravity, per chain step),
-   *  recorded for client-side replay animations. Pure presentation data. */
-  fx: { seat: Seat; stages: Cell[][][]; at: number } | null;
+  phase?: "regulation" | "overtime";
+  phaseStartedAt?: number;
+  overtimeMs?: number;
+  lastMove: { seat: Seat; from: Coord; to: Coord; at: number } | null;
+  fx: Match3Fx | null;
+  /** Per-seat latest cascade replay so an opponent's move never overwrites your animation. */
+  seatFx?: [Match3Fx | null, Match3Fx | null];
+  event?: "overtime" | null;
   result: { winner: Seat | null; reason: string } | null;
-  /**
-   * Serializable PRNG state, one stream per seat. Stored as numbers (not
-   * closures) so the whole match state can be persisted to the database and
-   * restored on reconnect or server restart.
-   */
   randStates: [number, number];
+  nextIds?: [number, number];
+  fxSeq?: number;
 }
+
+export const MATCH3_SCORE = 60;
+export const CASCADE_BONUS = 1000;
+/** Reference: Constants.AnimationDuration = 0.2f. */
+export const SWAP_ANIMATION_MS = 180;
+/** Reference: Constants.WaitBeforePotentialMatchesCheck = 2f. */
+export const HINT_DELAY_MS = 2000;
+/** Reference: Constants.MoveAnimationMinDuration = 0.05f per cell of fall distance. */
+export const FALL_PER_CELL_MS = 45;
+
+const DEFAULT_ROWS = 12;
+const DEFAULT_COLS = 8;
+
+const DEFAULT_CONFIG: Match3Config = {
+  rows: DEFAULT_ROWS,
+  cols: DEFAULT_COLS,
+  colours: 6,
+  seconds: 90,
+  overtimeSeconds: 15,
+  targetCount: null,
+  targetColour: null,
+};
+
+const clampInt = (v: unknown, min: number, max: number, fallback: number): number => {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+};
+
+const keyOf = (r: number, c: number) => `${r},${c}`;
+const parseKey = (k: string): Coord => {
+  const comma = k.indexOf(",");
+  return [Number(k.slice(0, comma)), Number(k.slice(comma + 1))];
+};
+const fmt = (n: number) => n.toLocaleString("en-US");
 
 /** One step of mulberry32 that returns both the next state and a float in [0,1). */
 export function rngStep(s: number): { next: number; value: number } {
@@ -74,31 +158,12 @@ export function rngStep(s: number): { next: number; value: number } {
   return { next: a, value: ((t ^ (t >>> 14)) >>> 0) / 4294967296 };
 }
 
-const DEFAULT_CONFIG: Match3Config = {
-  size: 8,
-  colours: 6,
-  targetCount: 40,
-  targetColour: null,
-  seconds: 90,
-};
+export function boardDims(board: (Cell | null)[][]): { rows: number; cols: number } {
+  return { rows: board.length, cols: board[0]?.length ?? 0 };
+}
 
-export function generateBoard(size: number, colours: number, rand: () => number): Cell[][] {
-  const g: Cell[][] = [];
-  for (let r = 0; r < size; r++) {
-    const row: Cell[] = [];
-    for (let c = 0; c < size; c++) {
-      let colour = 0;
-      // Reject any colour that would create an immediate 3-in-a-row.
-      let guard = 0;
-      do {
-        colour = Math.floor(rand() * colours);
-        guard++;
-      } while (guard < 50 && createsRun(g, row, r, c, colour));
-      row.push({ c: colour, s: null });
-    }
-    g.push(row);
-  }
-  return g;
+export function isLegacyTarget(state: Match3State): boolean {
+  return typeof state.config?.targetCount === "number" && state.config.targetCount > 0;
 }
 
 export function createsRun(g: Cell[][], row: Cell[], r: number, c: number, colour: number): boolean {
@@ -107,28 +172,97 @@ export function createsRun(g: Cell[][], row: Cell[], r: number, c: number, colou
   return left2 || up2;
 }
 
+function drawRunFreeBoard(rows: number, cols: number, colours: number, rand: () => number): Cell[][] {
+  const g: Cell[][] = [];
+  for (let r = 0; r < rows; r++) {
+    const row: Cell[] = [];
+    for (let c = 0; c < cols; c++) {
+      let colour = 0;
+      let guard = 0;
+      do {
+        colour = Math.floor(rand() * colours);
+        guard++;
+      } while (guard < 60 && createsRun(g, row, r, c, colour));
+      if (createsRun(g, row, r, c, colour)) {
+        for (let alt = 0; alt < colours; alt++) {
+          if (!createsRun(g, row, r, c, alt)) {
+            colour = alt;
+            break;
+          }
+        }
+      }
+      row.push({ c: colour, s: null });
+    }
+    g.push(row);
+  }
+  return g;
+}
+
+/**
+ * Deterministic run-free board with a guaranteed opening move for any grid
+ * ≥3×3 and ≥3 colours: `(r + 2c) % 3` has distinct horizontal AND vertical
+ * triples, and repainting (0,1)=1 / (0,2)=0 leaves every line run-free while
+ * making the swap [0,1]↔[1,1] complete `0-0-0` across row 0.
+ */
+function constructivePlayableColours(rows: number, cols: number): number[][] {
+  const grid: number[][] = [];
+  for (let r = 0; r < rows; r++) {
+    const row: number[] = [];
+    for (let c = 0; c < cols; c++) row.push((r + 2 * c) % 3);
+    grid.push(row);
+  }
+  grid[0][0] = 0;
+  grid[0][1] = 1;
+  grid[0][2] = 0;
+  grid[1][1] = 0;
+  return grid;
+}
+
+/**
+ * Build a run-free `rows × cols` board that is guaranteed to have at least one
+ * legal swap. `cols` defaults to `rows` so existing square-board callers
+ * (including the solo level engine) keep their exact signature.
+ */
+export function generateBoard(
+  rows: number,
+  colours: number,
+  rand: () => number,
+  cols = rows,
+  requireMove = false
+): Cell[][] {
+  let board = drawRunFreeBoard(rows, cols, colours, rand);
+  if (!requireMove) return board;
+  for (let attempt = 0; attempt < 64 && !findPotentialSwap(board); attempt++) {
+    board = drawRunFreeBoard(rows, cols, colours, rand);
+  }
+  if (!findPotentialSwap(board) && rows >= 3 && cols >= 3 && colours >= 3) {
+    board = constructivePlayableColours(rows, cols).map((row) => row.map((c) => ({ c, s: null })));
+  }
+  return board;
+}
+
 export function cloneBoard(b: Cell[][]): Cell[][] {
   return b.map((row) => row.map((cell) => ({ ...cell })));
 }
 
 export interface MatchGroup {
-  cells: [number, number][];
+  cells: Coord[];
   horizontal: boolean;
 }
 
-/** All horizontal and vertical runs of 3 or more. */
+/** All horizontal and vertical runs of 3 or more (rectangular-board safe). */
 export function findRuns(board: (Cell | null)[][]): MatchGroup[] {
-  const size = board.length;
+  const { rows, cols } = boardDims(board);
   const groups: MatchGroup[] = [];
   const col = (r: number, c: number) => board[r]?.[c]?.c ?? -1;
-  for (let r = 0; r < size; r++) {
+  for (let r = 0; r < rows; r++) {
     let runStart = 0;
-    for (let c = 1; c <= size; c++) {
-      const same = c < size && col(r, c) === col(r, runStart) && col(r, c) >= 0;
+    for (let c = 1; c <= cols; c++) {
+      const same = c < cols && col(r, c) >= 0 && col(r, c) === col(r, runStart);
       if (!same) {
         const len = c - runStart;
         if (len >= 3 && col(r, runStart) >= 0) {
-          const cells: [number, number][] = [];
+          const cells: Coord[] = [];
           for (let k = runStart; k < c; k++) cells.push([r, k]);
           groups.push({ cells, horizontal: true });
         }
@@ -136,14 +270,14 @@ export function findRuns(board: (Cell | null)[][]): MatchGroup[] {
       }
     }
   }
-  for (let c = 0; c < size; c++) {
+  for (let c = 0; c < cols; c++) {
     let runStart = 0;
-    for (let r = 1; r <= size; r++) {
-      const same = r < size && col(r, c) === col(runStart, c) && col(r, c) >= 0;
+    for (let r = 1; r <= rows; r++) {
+      const same = r < rows && col(r, c) >= 0 && col(r, c) === col(runStart, c);
       if (!same) {
         const len = r - runStart;
         if (len >= 3 && col(runStart, c) >= 0) {
-          const cells: [number, number][] = [];
+          const cells: Coord[] = [];
           for (let k = runStart; k < r; k++) cells.push([k, c]);
           groups.push({ cells, horizontal: false });
         }
@@ -154,21 +288,16 @@ export function findRuns(board: (Cell | null)[][]): MatchGroup[] {
   return groups;
 }
 
-/**
- * A 2x2 block of one colour containing any of the given cells (Propeller seed).
- * `host` is the swapped cell that powers the new special; `anchor` is the
- * block's top-left corner.
- */
+/** A 2x2 block of one colour containing any of the given cells (Propeller seed). */
 export function findSquareAt(
   board: (Cell | null)[][],
-  cells: [number, number][]
-): { host: [number, number]; anchor: [number, number] } | null {
-  const size = board.length;
+  cells: Coord[]
+): { host: Coord; anchor: Coord } | null {
+  const { rows, cols } = boardDims(board);
   const col = (r: number, c: number) => board[r]?.[c]?.c ?? -1;
   for (const [r, c] of cells) {
-    // The block must contain (r,c): try all four 2x2 windows that include it.
     for (const [ar, ac] of [[r - 1, c - 1], [r - 1, c], [r, c - 1], [r, c]] as const) {
-      if (ar < 0 || ac < 0 || ar + 1 >= size || ac + 1 >= size) continue;
+      if (ar < 0 || ac < 0 || ar + 1 >= rows || ac + 1 >= cols) continue;
       const colour = col(ar, ac);
       if (colour < 0) continue;
       if (col(ar, ac + 1) === colour && col(ar + 1, ac) === colour && col(ar + 1, ac + 1) === colour) {
@@ -179,38 +308,7 @@ export function findSquareAt(
   return null;
 }
 
-/** Decide which special tile (if any) a cascade step earns, and where it lands. */
-export function specialFor(
-  groups: MatchGroup[],
-  board: (Cell | null)[][],
-  swapAt: [number, number] | null,
-  squareAt: { host: [number, number]; anchor: [number, number] } | null
-): { at: [number, number]; kind: Special } | null {
-  // 2x2 square (swap-completed) -> Propeller, highest tier of this step.
-  if (squareAt) return { at: squareAt.host, kind: "prop" };
-  // L / T intersection -> TNT
-  const seen = new Map<string, number>();
-  for (const g of groups) {
-    for (const [r, c] of g.cells) seen.set(`${r},${c}`, (seen.get(`${r},${c}`) ?? 0) + 1);
-  }
-  for (const [key, count] of seen) {
-    if (count >= 2) {
-      const [r, c] = key.split(",").map(Number);
-      return { at: [r, c], kind: "bomb" };
-    }
-  }
-  // Longest run decides the tier
-  let best: MatchGroup | null = null;
-  for (const g of groups) if (!best || g.cells.length > best.cells.length) best = g;
-  if (!best) return null;
-  const len = best.cells.length;
-  if (len >= 5) return { at: preferCell(best.cells, swapAt), kind: "ball" };
-  // Rocket flies the way the match lay: horizontal 4 -> row blast, vertical -> column.
-  if (len === 4) return { at: preferCell(best.cells, swapAt), kind: best.horizontal ? "row" : "col" };
-  return null;
-}
-
-export function preferCell(cells: [number, number][], swapAt: [number, number] | null): [number, number] {
+export function preferCell(cells: Coord[], swapAt: Coord | null): Coord {
   if (swapAt) {
     const hit = cells.find(([r, c]) => r === swapAt[0] && c === swapAt[1]);
     if (hit) return hit;
@@ -218,262 +316,799 @@ export function preferCell(cells: [number, number][], swapAt: [number, number] |
   return cells[Math.floor(cells.length / 2)];
 }
 
-/** Activate any special tiles caught in the clear, cascading. Mutates `cleared`. */
-function activateSpecials(
-  board: Cell[][],
-  cleared: Set<string>,
-  targetColour: number,
-  onClear: (r: number, c: number, cell: Cell) => void
-): void {
-  const size = board.length;
+/** Decide which special tile (if any) a swap earns, and where it lands. */
+export function specialFor(
+  groups: MatchGroup[],
+  board: (Cell | null)[][],
+  swapAt: Coord | null,
+  squareAt: { host: Coord; anchor: Coord } | null
+): { at: Coord; kind: Special } | null {
+  void board;
+  // 5+ in a line outranks every other shape.
+  let longest: MatchGroup | null = null;
+  for (const g of groups) if (!longest || g.cells.length > longest.cells.length) longest = g;
+  if (longest && longest.cells.length >= 5) {
+    return { at: preferCell(longest.cells, swapAt), kind: "ball" };
+  }
+  // Swap-completed 2x2 square -> Propeller.
+  if (squareAt) return { at: squareAt.host, kind: "prop" };
+  // L / T intersection -> TNT (prefer an intersection on the swapped cell).
+  const seen = new Map<string, number>();
+  for (const g of groups) {
+    for (const [r, c] of g.cells) seen.set(keyOf(r, c), (seen.get(keyOf(r, c)) ?? 0) + 1);
+  }
+  let crossing: Coord | null = null;
+  for (const [key, count] of seen) {
+    if (count >= 2) {
+      const at = parseKey(key);
+      if (swapAt && at[0] === swapAt[0] && at[1] === swapAt[1]) return { at, kind: "bomb" };
+      if (!crossing) crossing = at;
+    }
+  }
+  if (crossing) return { at: crossing, kind: "bomb" };
+  if (longest && longest.cells.length === 4) {
+    return { at: preferCell(longest.cells, swapAt), kind: longest.horizontal ? "row" : "col" };
+  }
+  return null;
+}
+
+/** True when swapping these two tiles activates them directly without needing a line match. */
+export function isDirectSpecialPair(a: Cell | null | undefined, b: Cell | null | undefined): boolean {
+  if (!a || !b) return false;
+  if (a.s === "ball" || b.s === "ball") return true;
+  return a.s !== null && b.s !== null;
+}
+
+export interface ValidSwap {
+  from: Coord;
+  to: Coord;
+  /** Gems involved in the resulting match (or the two specials), used for idle hint pulsing. */
+  cells: Coord[];
+  kind: "match" | "special";
+}
+
+function touchesEither(cells: Coord[], a: Coord, b: Coord): boolean {
+  return cells.some(
+    ([r, c]) => (r === a[0] && c === a[1]) || (r === b[0] && c === b[1])
+  );
+}
+
+/**
+ * Enumerate legal swaps on a settled board (reference `Utilities.GetPotentialMatches`,
+ * extended with 2×2 squares and direct special swaps). Pass `firstOnly` for an
+ * early-exit solvability check.
+ */
+export function findValidSwaps(board: (Cell | null)[][], firstOnly = false): ValidSwap[] {
+  const { rows, cols } = boardDims(board);
+  const out: ValidSwap[] = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      for (const [dr, dc] of [[0, 1], [1, 0]] as const) {
+        const r2 = r + dr;
+        const c2 = c + dc;
+        if (r2 >= rows || c2 >= cols) continue;
+        const a = board[r][c];
+        const b = board[r2][c2];
+        if (!a || !b) continue;
+        const from: Coord = [r, c];
+        const to: Coord = [r2, c2];
+        if (isDirectSpecialPair(a, b)) {
+          out.push({ from, to, cells: [from, to], kind: "special" });
+          if (firstOnly) return out;
+          continue;
+        }
+        if (a.c === b.c) continue;
+        board[r][c] = b;
+        board[r2][c2] = a;
+        const hitCells: Coord[] = [];
+        const seen = new Set<string>();
+        for (const g of findRuns(board)) {
+          if (!touchesEither(g.cells, from, to)) continue;
+          for (const [gr, gc] of g.cells) {
+            const k = keyOf(gr, gc);
+            if (!seen.has(k)) {
+              seen.add(k);
+              hitCells.push([gr, gc]);
+            }
+          }
+        }
+        if (hitCells.length === 0) {
+          const sq = findSquareAt(board, [from, to]);
+          if (sq) {
+            const [ar, ac] = sq.anchor;
+            hitCells.push([ar, ac], [ar, ac + 1], [ar + 1, ac], [ar + 1, ac + 1]);
+          }
+        }
+        board[r][c] = a;
+        board[r2][c2] = b;
+        if (hitCells.length > 0) {
+          out.push({ from, to, cells: hitCells, kind: "match" });
+          if (firstOnly) return out;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+export function findPotentialSwap(board: (Cell | null)[][]): ValidSwap | null {
+  return findValidSwaps(board, true)[0] ?? null;
+}
+
+/** Fast boolean legality check — used by the server AND by the client for instant swap-back animation. */
+export function isLegalSwap(board: (Cell | null)[][], from: Coord, to: Coord): boolean {
+  const { rows, cols } = boardDims(board);
+  const ok = (p: Coord) =>
+    Array.isArray(p) &&
+    Number.isInteger(p[0]) &&
+    Number.isInteger(p[1]) &&
+    p[0] >= 0 &&
+    p[1] >= 0 &&
+    p[0] < rows &&
+    p[1] < cols;
+  if (!ok(from) || !ok(to)) return false;
+  if (Math.abs(from[0] - to[0]) + Math.abs(from[1] - to[1]) !== 1) return false;
+  const a = board[from[0]][from[1]];
+  const b = board[to[0]][to[1]];
+  if (!a || !b) return false;
+  if (isDirectSpecialPair(a, b)) return true;
+  if (a.c === b.c) return false;
+  board[from[0]][from[1]] = b;
+  board[to[0]][to[1]] = a;
+  const legal =
+    findRuns(board).some((g) => touchesEither(g.cells, from, to)) ||
+    findSquareAt(board, [from, to]) !== null;
+  board[from[0]][from[1]] = a;
+  board[to[0]][to[1]] = b;
+  return legal;
+}
+
+/**
+ * Densest 3×3 same-colour cluster centre. Deterministic: highest single-colour
+ * count wins, ties break in row-major order. `avoid` excludes centres whose 3×3
+ * window would overlap an already-chosen blast (used by Propeller + Propeller).
+ */
+export function densestClusterCenter(board: (Cell | null)[][], avoid: Coord[] = []): Coord {
+  const { rows, cols } = boardDims(board);
+  let best: Coord = [rows >> 1, cols >> 1];
+  let bestScore = -1;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (avoid.some(([ar, ac]) => Math.abs(ar - r) < 3 && Math.abs(ac - c) < 3)) continue;
+      const counts = new Map<number, number>();
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const cell = board[r + dr]?.[c + dc];
+          if (cell) counts.set(cell.c, (counts.get(cell.c) ?? 0) + 1);
+        }
+      }
+      let score = 0;
+      for (const n of counts.values()) if (n > score) score = n;
+      if (score > bestScore) {
+        bestScore = score;
+        best = [r, c];
+      }
+    }
+  }
+  return best;
+}
+
+function addArea(cleared: Set<string>, rows: number, cols: number, r0: number, c0: number, r1: number, c1: number) {
+  for (let r = Math.max(0, r0); r <= Math.min(rows - 1, r1); r++) {
+    for (let c = Math.max(0, c0); c <= Math.min(cols - 1, c1); c++) cleared.add(keyOf(r, c));
+  }
+}
+
+/** Activate special tiles caught in `cleared`, chaining blasts. Returns true if any special fired. */
+function activateSpecials(board: (Cell | null)[][], cleared: Set<string>, blasts: BlastEvent[]): boolean {
+  const { rows, cols } = boardDims(board);
   const queue = [...cleared];
+  const queued = new Set(queue);
   const done = new Set<string>();
+  let fired = false;
   while (queue.length) {
     const key = queue.shift()!;
     if (done.has(key)) continue;
     done.add(key);
-    const [r, c] = key.split(",").map(Number);
+    const [r, c] = parseKey(key);
     const cell = board[r]?.[c];
     if (!cell || !cell.s) continue;
-    const extra: [number, number][] = [];
-    if (cell.s === "row") for (let k = 0; k < size; k++) extra.push([r, k]);
-    if (cell.s === "col") for (let k = 0; k < size; k++) extra.push([k, c]);
+    fired = true;
+    blasts.push({ at: [r, c], kind: cell.s });
+    const extra: Coord[] = [];
+    if (cell.s === "row") for (let k = 0; k < cols; k++) extra.push([r, k]);
+    if (cell.s === "col") for (let k = 0; k < rows; k++) extra.push([k, c]);
     if (cell.s === "bomb") {
       for (let dr = -1; dr <= 1; dr++)
         for (let dc = -1; dc <= 1; dc++) extra.push([r + dr, c + dc]);
     }
     if (cell.s === "ball") {
-      // Light Ball: every gem of the ball's colour leaves the board.
-      for (let rr = 0; rr < size; rr++)
-        for (let cc = 0; cc < size; cc++)
+      for (let rr = 0; rr < rows; rr++)
+        for (let cc = 0; cc < cols; cc++)
           if (board[rr]?.[cc]?.c === cell.c) extra.push([rr, cc]);
     }
     if (cell.s === "prop") {
-      // Propeller: swoops onto the densest 3x3 cluster of the objective colour
-      // (deterministic - lowest index wins ties - so replays and audits match).
-      let bestR = -1;
-      let bestC = -1;
-      let bestScore = -1;
-      for (let rr = 0; rr < size; rr++) {
-        for (let cc = 0; cc < size; cc++) {
-          let score = 0;
-          for (let dr = -1; dr <= 1; dr++)
-            for (let dc = -1; dc <= 1; dc++) {
-              const v = board[rr + dr]?.[cc + dc]?.c;
-              if (v === targetColour) score++;
-            }
-          if (score > bestScore) {
-            bestScore = score;
-            bestR = rr;
-            bestC = cc;
-          }
-        }
-      }
-      if (bestScore <= 0) {
-        bestR = size >> 1;
-        bestC = size >> 1;
-      }
+      const [br, bc] = densestClusterCenter(board);
       for (let dr = -1; dr <= 1; dr++)
-        for (let dc = -1; dc <= 1; dc++) extra.push([bestR + dr, bestC + dc]);
+        for (let dc = -1; dc <= 1; dc++) extra.push([br + dr, bc + dc]);
     }
     for (const [er, ec] of extra) {
-      if (er < 0 || ec < 0 || er >= size || ec >= size) continue;
-      const k = `${er},${ec}`;
-      if (!cleared.has(k)) {
-        cleared.add(k);
+      if (er < 0 || ec < 0 || er >= rows || ec >= cols) continue;
+      const k = keyOf(er, ec);
+      cleared.add(k);
+      if (!queued.has(k)) {
+        queued.add(k);
         queue.push(k);
       }
     }
   }
-  void onClear;
-  void targetColour;
+  return fired;
 }
 
-/** Resolve every cascade from the current board. Returns gems cleared per colour. */
+/**
+ * Resolve a direct special+special / Light Ball+gem swap AFTER the two tiles have
+ * traded places: the dragged tile sits at `to`, its partner at `from`.
+ * Consumes the swapped specials' own flags so `activateSpecials` only chains
+ * *other* specials caught in the blast (except Light Ball + special, where the
+ * converted colour intentionally fires).
+ */
+function applyDirectCombo(
+  board: (Cell | null)[][],
+  from: Coord,
+  to: Coord,
+  cleared: Set<string>,
+  blasts: BlastEvent[]
+): string | null {
+  const dragged = board[to[0]]?.[to[1]];
+  const partner = board[from[0]]?.[from[1]];
+  if (!isDirectSpecialPair(dragged, partner) || !dragged || !partner) return null;
+  const { rows, cols } = boardDims(board);
+  const [cr, cc] = to;
+
+  const consumeBoth = () => {
+    dragged.s = null;
+    partner.s = null;
+    cleared.add(keyOf(from[0], from[1]));
+    cleared.add(keyOf(to[0], to[1]));
+  };
+
+  // Light Ball involved -----------------------------------------------------
+  const ballAtTo = dragged.s === "ball";
+  if (dragged.s === "ball" || partner.s === "ball") {
+    const ballCell = ballAtTo ? dragged : partner;
+    const otherCell = ballAtTo ? partner : dragged;
+    const ballPos = ballAtTo ? to : from;
+    const otherPos = ballAtTo ? from : to;
+    if (otherCell.s === "ball") {
+      consumeBoth();
+      addArea(cleared, rows, cols, 0, 0, rows - 1, cols - 1);
+      blasts.push({ at: to, kind: "ball" });
+      return "TOTAL WIPEOUT";
+    }
+    const colour = otherCell.c;
+    if (otherCell.s) {
+      // Light Ball + special: remove the ball, turn every gem of that colour
+      // into the paired special, then let activateSpecials fire all of them.
+      const kind = otherCell.s;
+      board[ballPos[0]][ballPos[1]] = null;
+      ballCell.s = null;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cell = board[r][c];
+          if (cell && cell.c === colour) {
+            if (!cell.s) cell.s = kind;
+            cleared.add(keyOf(r, c));
+          }
+        }
+      }
+      cleared.add(keyOf(otherPos[0], otherPos[1]));
+      blasts.push({ at: otherPos, kind });
+      return kind === "bomb" ? "PRISM TNT" : kind === "prop" ? "PRISM FLEET" : "PRISM ROCKETS";
+    }
+    // Light Ball + normal gem: wipe that colour.
+    ballCell.s = null;
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++)
+        if (board[r][c]?.c === colour) cleared.add(keyOf(r, c));
+    cleared.add(keyOf(ballPos[0], ballPos[1]));
+    cleared.add(keyOf(otherPos[0], otherPos[1]));
+    blasts.push({ at: ballPos, kind: "ball" });
+    return "COLOUR WIPE";
+  }
+
+  const isRocket = (s: Special) => s === "row" || s === "col";
+  const sA = dragged.s;
+  const sB = partner.s;
+
+  if (isRocket(sA) && isRocket(sB)) {
+    consumeBoth();
+    addArea(cleared, rows, cols, cr, 0, cr, cols - 1);
+    addArea(cleared, rows, cols, 0, cc, rows - 1, cc);
+    blasts.push({ at: to, kind: "row" }, { at: to, kind: "col" });
+    return "CROSS BLAST";
+  }
+  if ((isRocket(sA) && sB === "bomb") || (sA === "bomb" && isRocket(sB))) {
+    consumeBoth();
+    for (let r = cr - 1; r <= cr + 1; r++) if (r >= 0 && r < rows) addArea(cleared, rows, cols, r, 0, r, cols - 1);
+    for (let c = cc - 1; c <= cc + 1; c++) if (c >= 0 && c < cols) addArea(cleared, rows, cols, 0, c, rows - 1, c);
+    blasts.push({ at: to, kind: "bomb" });
+    return "MEGA CROSS";
+  }
+  if (sA === "bomb" && sB === "bomb") {
+    consumeBoth();
+    addArea(cleared, rows, cols, cr - 2, cc - 2, cr + 2, cc + 2);
+    blasts.push({ at: to, kind: "bomb" });
+    return "MEGA TNT";
+  }
+  if ((sA === "prop" && isRocket(sB)) || (isRocket(sA) && sB === "prop")) {
+    consumeBoth();
+    const [tr, tc] = densestClusterCenter(board);
+    addArea(cleared, rows, cols, tr, 0, tr, cols - 1);
+    addArea(cleared, rows, cols, 0, tc, rows - 1, tc);
+    blasts.push({ at: [tr, tc], kind: "prop" }, { at: [tr, tc], kind: "row" }, { at: [tr, tc], kind: "col" });
+    return "SKY CROSS";
+  }
+  if ((sA === "prop" && sB === "bomb") || (sA === "bomb" && sB === "prop")) {
+    consumeBoth();
+    const [tr, tc] = densestClusterCenter(board);
+    addArea(cleared, rows, cols, tr - 2, tc - 2, tr + 2, tc + 2);
+    blasts.push({ at: [tr, tc], kind: "prop" }, { at: [tr, tc], kind: "bomb" });
+    return "SKY NUKE";
+  }
+  if (sA === "prop" && sB === "prop") {
+    consumeBoth();
+    const t1 = densestClusterCenter(board);
+    const t2 = densestClusterCenter(board, [t1]);
+    addArea(cleared, rows, cols, t1[0] - 1, t1[1] - 1, t1[0] + 1, t1[1] + 1);
+    addArea(cleared, rows, cols, t2[0] - 1, t2[1] - 1, t2[0] + 1, t2[1] + 1);
+    blasts.push({ at: t1, kind: "prop" }, { at: t2, kind: "prop" });
+    return "DOUBLE STRIKE";
+  }
+  return null;
+}
+
+/** Deterministic in-place reshuffle of gem colours (tile ids & specials stay on their cells). */
+export function reshuffleBoard(board: Cell[][], rand: () => number, colours: number): void {
+  const { rows, cols } = boardDims(board);
+  const cells: Cell[] = [];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) if (board[r][c]) cells.push(board[r][c]);
+
+  // Preserve the exact colour multiset whenever a run-free ordering exists:
+  // deal from a shuffled bag in reading order, pulling forward the first colour
+  // that does not complete a left/up run. IDs and specials stay on their cells.
+  const originalBag = cells.map((cell) => cell.c);
+  for (let attempt = 0; attempt < 120; attempt++) {
+    const pool = originalBag.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    let placed = true;
+    for (let i = 0; i < cells.length; i++) {
+      const r = Math.floor(i / cols);
+      const c = i % cols;
+      const blocked = (k: number) =>
+        (c >= 2 && cells[i - 1].c === k && cells[i - 2].c === k) ||
+        (r >= 2 && board[r - 1][c]?.c === k && board[r - 2][c]?.c === k);
+      let pick = -1;
+      for (let k = i; k < pool.length; k++) {
+        if (!blocked(pool[k])) {
+          pick = k;
+          break;
+        }
+      }
+      if (pick < 0) {
+        placed = false;
+        break;
+      }
+      [pool[i], pool[pick]] = [pool[pick], pool[i]];
+      cells[i].c = pool[i];
+    }
+    if (placed && findRuns(board).length === 0 && findPotentialSwap(board)) return;
+  }
+  // Pathological colour distribution fallback: redraw colours on the existing tiles.
+  for (let attempt = 0; attempt < 200; attempt++) {
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cell = board[r][c];
+        if (!cell) continue;
+        let colour = 0;
+        let guard = 0;
+        const blocked = (k: number) =>
+          (c >= 2 && board[r][c - 1]?.c === k && board[r][c - 2]?.c === k) ||
+          (r >= 2 && board[r - 1][c]?.c === k && board[r - 2][c]?.c === k);
+        do {
+          colour = Math.floor(rand() * colours);
+          guard++;
+        } while (guard < 40 && blocked(colour));
+        if (blocked(colour)) {
+          for (let alt = 0; alt < colours; alt++) {
+            if (!blocked(alt)) {
+              colour = alt;
+              break;
+            }
+          }
+        }
+        cell.c = colour;
+      }
+    }
+    if (findRuns(board).length === 0 && findPotentialSwap(board)) return;
+  }
+  if (rows >= 3 && cols >= 3 && colours >= 3) {
+    const guaranteed = constructivePlayableColours(rows, cols);
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) if (board[r][c]) board[r][c].c = guaranteed[r][c];
+  }
+}
+
+/** Hydrate fields introduced after launch so persisted/legacy room JSON stays valid. */
+function normalizeState(state: Match3State): void {
+  state.meters ??= [0, 0];
+  state.scores ??= [0, 0];
+  state.phase ??= "regulation";
+  state.overtimeMs ??= clampInt(state.config?.overtimeSeconds ?? 15, 0, 120, 15) * 1000;
+  if (state.phase === "overtime") {
+    const expectedStart = state.deadline - state.overtimeMs;
+    if (
+      state.phaseStartedAt == null ||
+      Math.abs(state.deadline - state.phaseStartedAt - state.overtimeMs) > 1000
+    ) {
+      state.phaseStartedAt = expectedStart;
+    }
+  } else {
+    state.phaseStartedAt ??= state.startedAt;
+  }
+  state.randStates ??= [(state.seed ^ 0x5f356495) | 0, (state.seed ^ 0x27d4eb2d) | 0];
+  state.fxSeq ??= 0;
+  state.event ??= null;
+  if (!state.seatFx) {
+    state.seatFx = [
+      state.fx?.seat === 0 ? state.fx : null,
+      state.fx?.seat === 1 ? state.fx : null,
+    ];
+  }
+  if (!state.nextIds) state.nextIds = [1, 1];
+  for (const seat of [0, 1] as const) {
+    let maxId = state.nextIds[seat] - 1;
+    for (const row of state.boards[seat]) {
+      for (const cell of row) {
+        if (cell && typeof cell.id === "number" && cell.id > maxId) maxId = cell.id;
+      }
+    }
+    let next = maxId + 1;
+    for (const row of state.boards[seat]) {
+      for (const cell of row) {
+        if (cell && typeof cell.id !== "number") cell.id = next++;
+      }
+    }
+    state.nextIds[seat] = next;
+  }
+}
+
+interface CascadeResult {
+  steps: CascadeStepInfo[];
+  stages: (Cell | null)[][][];
+  totalGain: number;
+  maxChain: number;
+  combo: string | null;
+  reshuffled: boolean;
+}
+
+/** Resolve every cascade from the current board, mutating `state.boards[seat]`. */
 function resolveCascades(
   state: Match3State,
   seat: Seat,
-  swapAt: [number, number] | null,
-  squareAt: { host: [number, number]; anchor: [number, number] } | null
-): { cleared: number; score: number; byColour: number[]; stages: Cell[][][] } {
-  const board = state.boards[seat];
+  swap: { from: Coord; to: Coord } | null,
+  squareAt: { host: Coord; anchor: Coord } | null
+): CascadeResult {
+  const board: (Cell | null)[][] = state.boards[seat];
+  const { rows, cols } = boardDims(board);
+  const colours = state.config.colours;
   const rand = () => {
     const { next, value } = rngStep(state.randStates[seat]);
     state.randStates[seat] = next;
     return value;
   };
-  const size = board.length;
+  const nextId = () => state.nextIds![seat]++;
+  const snapshot = (withNulls: boolean): (Cell | null)[][] =>
+    board.map((row) =>
+      row.map((cell) => (cell ? { ...cell } : withNulls ? null : ({ c: 0, s: null } as Cell)))
+    );
+
   let chain = 0;
-  let totalCleared = 0;
-  let score = 0;
-  const byColour = new Array(state.config.colours).fill(0);
-  const stages: Cell[][][] = [];
-  const snapshot = (withNulls: boolean): Cell[][] =>
-    board.map((row) => row.map((cell) => (cell ? { ...cell } : withNulls ? null : ({ c: 0, s: null } as any))));
+  let totalGain = 0;
+  let combo: string | null = null;
+  const byColour = new Array(colours).fill(0);
+  const stages: (Cell | null)[][][] = [];
+  const steps: CascadeStepInfo[] = [];
 
-  for (let iter = 0; iter < 40; iter++) {
-    const runs = findRuns(board);
-    // A square-only swap (no 3-in-a-line) still resolves on the first step.
-    const square = iter === 0 ? squareAt : null;
-    if (runs.length === 0 && !square) break;
-    chain++;
-
+  for (let iter = 0; iter < 60; iter++) {
     const cleared = new Set<string>();
-    for (const g of runs) for (const [r, c] of g.cells) cleared.add(`${r},${c}`);
-    if (square) {
-      const [ar, ac] = square.anchor;
-      for (const [rr, cc] of [[ar, ac], [ar, ac + 1], [ar + 1, ac], [ar + 1, ac + 1]] as const) {
-        cleared.add(`${rr},${cc}`);
+    const blasts: BlastEvent[] = [];
+    let special: { at: Coord; kind: Special } | null = null;
+
+    if (iter === 0 && swap && isDirectSpecialPair(board[swap.to[0]]?.[swap.to[1]], board[swap.from[0]]?.[swap.from[1]])) {
+      combo = applyDirectCombo(board, swap.from, swap.to, cleared, blasts);
+      if (!combo) break;
+      activateSpecials(board, cleared, blasts);
+    } else {
+      const runs = findRuns(board);
+      const square = iter === 0 ? squareAt : null;
+      if (runs.length === 0 && !square) break;
+      for (const g of runs) for (const [r, c] of g.cells) cleared.add(keyOf(r, c));
+      if (square) {
+        const [ar, ac] = square.anchor;
+        cleared.add(keyOf(ar, ac));
+        cleared.add(keyOf(ar, ac + 1));
+        cleared.add(keyOf(ar + 1, ac));
+        cleared.add(keyOf(ar + 1, ac + 1));
+      }
+      const firedSpecial = activateSpecials(board, cleared, blasts);
+      // Reference `addBonus` rule: only the player's own swap step can create a
+      // bonus, and never when that clear already detonated an existing special.
+      if (iter === 0 && !firedSpecial) {
+        special = specialFor(runs, board, swap?.to ?? null, square);
       }
     }
-    activateSpecials(board, cleared, state.targetColour, () => {});
 
-    const special = specialFor(runs, board, chain === 1 ? swapAt : null, chain === 1 ? square : null);
-
+    chain++;
+    const [hostR, hostC] = special ? special.at : [-1, -1];
+    const hostCell = special ? board[hostR]?.[hostC] : null;
     for (const key of cleared) {
-      const [r, c] = key.split(",").map(Number);
-      const cell = board[r][c];
+      const [r, c] = parseKey(key);
+      const cell = board[r]?.[c];
       if (!cell) continue;
-      if (special && special.at[0] === r && special.at[1] === c) continue; // survives as a special
-      byColour[cell.c] += 1;
-      totalCleared += 1;
-      board[r][c] = null as any;
+      if (special && r === hostR && c === hostC) continue; // survives as the new special
+      if (cell.c >= 0 && cell.c < colours) byColour[cell.c] += 1;
+      board[r][c] = null;
     }
     if (special) {
-      board[special.at[0]][special.at[1]] = { c: board[special.at[0]][special.at[1]]?.c ?? 0, s: special.kind };
+      board[hostR][hostC] = { c: hostCell?.c ?? 0, s: special.kind, id: hostCell?.id ?? nextId() };
     }
 
-    // Stage 1 of this chain step: the matched gems are gone (nulls) - the
-    // client draws a burst on exactly these cells.
-    if (stages.length < 24) stages.push(snapshot(true));
+    const clearedCount = cleared.size;
+    const cascadeBonus = chain >= 2 ? CASCADE_BONUS : 0;
+    const gained = Math.max(0, clearedCount - 2) * MATCH3_SCORE + cascadeBonus;
+    totalGain += gained;
+    steps.push({ chain, cleared: clearedCount, gained, cascadeBonus, blasts, specialCreated: special });
 
-    score += cleared.size * 10 * chain;
+    // Stage A of this chain step: matched gems are gone (nulls) — client bursts them.
+    if (stages.length < 40) stages.push(snapshot(true));
 
-    // Gravity
-    for (let c = 0; c < size; c++) {
+    // Gravity + ceiling refill (new tiles get fresh ids so the client drops them from above row 0).
+    for (let c = 0; c < cols; c++) {
       const column: Cell[] = [];
-      for (let r = size - 1; r >= 0; r--) if (board[r][c]) column.push(board[r][c]);
-      for (let r = size - 1, k = 0; r >= 0; r--, k++) {
-        board[r][c] = k < column.length ? column[k] : { c: Math.floor(rand() * state.config.colours), s: null };
+      for (let r = rows - 1; r >= 0; r--) {
+        const cell = board[r][c];
+        if (cell) column.push(cell);
+      }
+      for (let r = rows - 1, k = 0; r >= 0; r--, k++) {
+        board[r][c] =
+          k < column.length
+            ? column[k]
+            : { c: Math.floor(rand() * colours), s: null, id: nextId() };
       }
     }
-    // Stage 2: gravity + refill have settled.
-    if (stages.length < 24) stages.push(snapshot(false));
+    // Stage B: gravity + refill settled.
+    if (stages.length < 40) stages.push(snapshot(false));
   }
 
-  state.scores[seat] += score;
-  state.meters[seat] += byColour[state.targetColour];
-  return { cleared: totalCleared, score, byColour, stages };
+  state.scores[seat] += totalGain;
+  if (state.targetColour >= 0 && state.targetColour < byColour.length) {
+    state.meters[seat] += byColour[state.targetColour];
+  }
+
+  // Deadlock guard: never leave a player staring at an unplayable board.
+  let reshuffled = false;
+  if (!state.result && !findPotentialSwap(board as Cell[][])) {
+    reshuffleBoard(board as Cell[][], rand, colours);
+    reshuffled = true;
+    stages.push(snapshot(false));
+  }
+
+  return { steps, stages, totalGain, maxChain: chain, combo, reshuffled };
 }
 
 function finish(state: Match3State, now: number): void {
   if (state.result) return;
   const timeUp = now >= state.deadline;
-  const m0 = state.meters[0];
-  const m1 = state.meters[1];
-  const target = state.config.targetCount;
-  if (m0 >= target && m1 >= target) {
-    // Both filled - highest meter wins, score breaks the tie.
-    state.result =
-      m0 === m1
-        ? state.scores[0] === state.scores[1]
-          ? { winner: null, reason: "Both finished level - draw" }
-          : { winner: state.scores[0] > state.scores[1] ? 0 : 1, reason: "Tie broken on score" }
-        : { winner: m0 > m1 ? 0 : 1, reason: `Objective met - ${Math.max(m0, m1)}/${target}` };
+
+  if (isLegacyTarget(state)) {
+    const m0 = state.meters[0];
+    const m1 = state.meters[1];
+    const target = state.config.targetCount!;
+    if (m0 >= target && m1 >= target) {
+      state.result =
+        m0 === m1
+          ? state.scores[0] === state.scores[1]
+            ? { winner: null, reason: "Both finished level - draw" }
+            : { winner: state.scores[0] > state.scores[1] ? 0 : 1, reason: "Tie broken on score" }
+          : { winner: m0 > m1 ? 0 : 1, reason: `Objective met - ${Math.max(m0, m1)}/${target}` };
+      return;
+    }
+    if (m0 >= target) {
+      state.result = { winner: 0, reason: `Filled the objective ${m0}/${target}` };
+      return;
+    }
+    if (m1 >= target) {
+      state.result = { winner: 1, reason: `Filled the objective ${m1}/${target}` };
+      return;
+    }
+    if (timeUp) {
+      state.result =
+        m0 === m1
+          ? state.scores[0] === state.scores[1]
+            ? { winner: null, reason: `Time up, level at ${m0} - draw` }
+            : { winner: state.scores[0] > state.scores[1] ? 0 : 1, reason: `Time up - score tiebreak ${Math.max(...state.scores)}-${Math.min(...state.scores)}` }
+          : { winner: m0 > m1 ? 0 : 1, reason: `Time up - ${Math.max(m0, m1)}/${target}` };
+    }
     return;
   }
-  if (m0 >= target) {
-    state.result = { winner: 0, reason: `Filled the objective ${m0}/${target}` };
+
+  if (!timeUp) return;
+  const [s0, s1] = state.scores;
+  const phase = state.phase ?? "regulation";
+  if (s0 !== s1) {
+    const hi = Math.max(s0, s1);
+    const lo = Math.min(s0, s1);
+    state.result = {
+      winner: s0 > s1 ? 0 : 1,
+      reason: `${phase === "overtime" ? "Overtime" : "Time up"} — ${fmt(hi)}–${fmt(lo)} pts`,
+    };
     return;
   }
-  if (m1 >= target) {
-    state.result = { winner: 1, reason: `Filled the objective ${m1}/${target}` };
-    return;
+
+  const otMs = state.overtimeMs ?? 15000;
+  if (phase === "regulation" && otMs > 0) {
+    const otStart = state.deadline;
+    state.phase = "overtime";
+    state.phaseStartedAt = otStart;
+    state.deadline = otStart + otMs;
+    state.event = "overtime";
+    if (now < state.deadline) return;
+    // Poll arrived after regulation AND overtime both elapsed: settle below.
   }
-  if (timeUp) {
-    state.result =
-      m0 === m1
-        ? state.scores[0] === state.scores[1]
-          ? { winner: null, reason: `Time up, level at ${m0} - draw` }
-          : { winner: state.scores[0] > state.scores[1] ? 0 : 1, reason: `Time up - score tiebreak ${Math.max(...state.scores)}-${Math.min(...state.scores)}` }
-        : { winner: m0 > m1 ? 0 : 1, reason: `Time up - ${Math.max(m0, m1)}/${target}` };
-  }
+  state.result = {
+    winner: null,
+    reason: `Dead heat at ${fmt(s0)} pts${otMs > 0 ? " after overtime" : ""} — draw`,
+  };
 }
 
 export const match3: GameModule<Match3Config, Match3State> = {
   slug: "match3",
   name: "Gem Rush",
-  tagline: "Match gems, fill the objective first",
+  tagline: "8×12 score attack — cascades & combos",
   maxPlayers: 2,
   defaults: DEFAULT_CONFIG,
 
   init(seed: number, config: Match3Config): Match3State {
-    const cfg = { ...DEFAULT_CONFIG, ...config };
+    const raw = { ...DEFAULT_CONFIG, ...(config ?? {}) };
+    const rows = clampInt(config?.rows ?? config?.size ?? DEFAULT_ROWS, 4, 16, DEFAULT_ROWS);
+    const cols = clampInt(config?.cols ?? config?.size ?? DEFAULT_COLS, 4, 12, DEFAULT_COLS);
+    const colours = clampInt(raw.colours, 3, 6, 6);
+    const seconds = clampInt(raw.seconds, 10, 600, 90);
+    const overtimeSeconds = clampInt(raw.overtimeSeconds ?? 15, 0, 120, 15);
+    const legacyTarget =
+      typeof config?.targetCount === "number" && config.targetCount > 0
+        ? clampInt(config.targetCount, 1, 10000, 40)
+        : null;
+    const cfg: Match3Config = {
+      rows,
+      cols,
+      colours,
+      seconds,
+      overtimeSeconds,
+      targetCount: legacyTarget,
+      targetColour: legacyTarget !== null ? (config?.targetColour ?? null) : null,
+    };
     const r0 = rng(seed);
-    const targetColour = cfg.targetColour ?? Math.floor(r0() * cfg.colours);
-    // Identical opening board for both seats - same seed, same generator.
-    const opening = generateBoard(cfg.size, cfg.colours, rng(seed));
+    const targetColour =
+      cfg.targetColour != null
+        ? clampInt(cfg.targetColour, 0, colours - 1, 0)
+        : Math.floor(r0() * colours);
+
+    const opening = generateBoard(rows, colours, rng(seed), cols, true);
+    const nextIds: [number, number] = [1, 1];
+    const withIds = (): Cell[][] =>
+      opening.map((row) => row.map((cell) => ({ ...cell, id: nextIds[0]++ })));
+    const board0 = withIds();
+    nextIds[1] = nextIds[0];
+    nextIds[0] = 1;
+    const board1 = withIds();
+
     const now = Date.now();
     return {
       config: cfg,
       seed,
       targetColour,
-      boards: [cloneBoard(opening), cloneBoard(opening)],
+      boards: [board0, board1],
       meters: [0, 0],
       scores: [0, 0],
       startedAt: now,
-      deadline: now + cfg.seconds * 1000,
+      deadline: now + seconds * 1000,
+      phase: "regulation",
+      phaseStartedAt: now,
+      overtimeMs: overtimeSeconds * 1000,
       lastMove: null,
       fx: null,
+      seatFx: [null, null],
+      event: null,
       result: null,
-      randStates: [seed ^ 0x5f356495, seed ^ 0x27d4eb2d],
+      randStates: [(seed ^ 0x5f356495) | 0, (seed ^ 0x27d4eb2d) | 0],
+      nextIds,
+      fxSeq: 0,
     };
   },
 
-  action(state: Match3State, seat: Seat, actor: PlayerInfo, payload: any, nowMs = Date.now()): void {
+  action(state: Match3State, seat: Seat, actor: PlayerInfo, payload: unknown, nowMs = Date.now()): void {
+    normalizeState(state);
     if (state.result) throw new Error("This match is already finished.");
+    const body = (payload ?? null) as { type?: unknown; from?: unknown; to?: unknown } | null;
+    if (body?.type === "resign") {
+      state.result = { winner: seat === 0 ? 1 : 0, reason: `${actor.name} resigned` };
+      return;
+    }
     if (nowMs >= state.deadline) {
       finish(state, nowMs);
       if (state.result) throw new Error("Time is up.");
     }
-    const a = payload?.from;
-    const b = payload?.to;
+
+    const a = body?.from;
+    const b = body?.to;
     if (!Array.isArray(a) || !Array.isArray(b)) throw new Error("Malformed swap.");
-    const [r1, c1] = a.map(Number);
-    const [r2, c2] = b.map(Number);
-    const size = state.config.size;
-    const ok = (r: number, c: number) => Number.isInteger(r) && Number.isInteger(c) && r >= 0 && c >= 0 && r < size && c < size;
-    if (!ok(r1, c1) || !ok(r2, c2)) throw new Error("Swap is off the board.");
-    if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) throw new Error("You can only swap with a neighbour.");
-
+    const from: Coord = [Number(a[0]), Number(a[1])];
+    const to: Coord = [Number(b[0]), Number(b[1])];
     const board = state.boards[seat];
-    const tmp = board[r1][c1];
-    board[r1][c1] = board[r2][c2];
-    board[r2][c2] = tmp;
-
-    const runs = findRuns(board);
-    // A swap is valid when it completes a 3-in-a-line OR a 2x2 square (Propeller).
-    // The colour guard matters: squares can already sit on the board (the
-    // generator only forbids 3-in-a-lines), so a same-colour no-op swap must
-    // never count as completing one - the swapped gems must differ for the
-    // square to genuinely be new.
-    const square =
-      board[r1][c1].c !== board[r2][c2].c ? findSquareAt(board, [[r1, c1], [r2, c2]]) : null;
-    if (runs.length === 0 && !square) {
-      // Invalid swap - put it back. The server decides, not the client.
-      const back = board[r1][c1];
-      board[r1][c1] = board[r2][c2];
-      board[r2][c2] = back;
-      throw new Error("That swap makes no match.");
+    const { rows, cols } = boardDims(board);
+    const inBounds = (p: Coord) =>
+      Number.isInteger(p[0]) && Number.isInteger(p[1]) && p[0] >= 0 && p[1] >= 0 && p[0] < rows && p[1] < cols;
+    if (!inBounds(from) || !inBounds(to)) throw new Error("Swap is off the board.");
+    if (Math.abs(from[0] - to[0]) + Math.abs(from[1] - to[1]) !== 1) {
+      throw new Error("You can only swap with a neighbour.");
     }
 
-    const res = resolveCascades(state, seat, [r2, c2], square);
-    state.lastMove = { seat, from: [r1, c1], to: [r2, c2], at: nowMs };
-    if (res.stages.length > 0) state.fx = { seat, stages: res.stages, at: nowMs };
+    const tmp = board[from[0]][from[1]];
+    board[from[0]][from[1]] = board[to[0]][to[1]];
+    board[to[0]][to[1]] = tmp;
+
+    const direct = isDirectSpecialPair(board[to[0]][to[1]], board[from[0]][from[1]]);
+    let square: { host: Coord; anchor: Coord } | null = null;
+    if (!direct) {
+      const runs = findRuns(board).filter((g) => touchesEither(g.cells, from, to));
+      square =
+        board[from[0]][from[1]].c !== board[to[0]][to[1]].c ? findSquareAt(board, [from, to]) : null;
+      if (runs.length === 0 && !square) {
+        const back = board[from[0]][from[1]];
+        board[from[0]][from[1]] = board[to[0]][to[1]];
+        board[to[0]][to[1]] = back;
+        throw new Error("That swap makes no match.");
+      }
+    }
+
+    state.event = null;
+    const res = resolveCascades(state, seat, { from, to }, square);
+    state.lastMove = { seat, from, to, at: nowMs };
+    if (res.stages.length > 0) {
+      const fx: Match3Fx = {
+        seat,
+        seq: ++state.fxSeq!,
+        at: nowMs,
+        stages: res.stages,
+        steps: res.steps,
+        totalGain: res.totalGain,
+        maxChain: res.maxChain,
+        combo: res.combo,
+        reshuffled: res.reshuffled,
+      };
+      state.fx = fx;
+      state.seatFx![seat] = fx;
+    }
     finish(state, nowMs);
   },
 
   tick(state: Match3State, nowMs: number): void {
+    normalizeState(state);
     if (state.result) return;
     finish(state, nowMs);
   },
@@ -487,25 +1122,43 @@ export const match3: GameModule<Match3Config, Match3State> = {
   },
 
   summary(state: Match3State): string {
-    return state.result?.reason ?? "Race in progress";
+    return state.result?.reason ?? "Score attack in progress";
   },
 
   view: match3View,
 };
 
 export function match3View(state: Match3State, seat: Seat, nowMs: number) {
+  normalizeState(state);
+  const { rows, cols } = boardDims(state.boards[seat]);
+  const legacy = isLegacyTarget(state);
+  const phase = state.phase ?? "regulation";
+  const phaseStartedAt = phase === "overtime" ? state.phaseStartedAt ?? state.startedAt : state.startedAt;
+  const myFx = state.seatFx?.[seat] ?? (state.fx?.seat === seat ? state.fx : null);
   return {
+    mode: legacy ? ("target" as const) : ("score" as const),
+    rows,
+    cols,
     board: state.boards[seat],
-    opponentBoard: null, // opponent's exact board is hidden - only the meter is public
+    opponentBoard: null, // opponent's exact board stays hidden; only their score is public
     meters: state.meters,
     scores: state.scores,
-    target: state.config.targetCount,
-    targetColour: state.targetColour,
+    target: legacy ? state.config.targetCount : null,
+    targetColour: legacy ? state.targetColour : null,
+    phase,
+    phaseStartedAt,
+    phaseDurationMs: Math.max(1, state.deadline - phaseStartedAt),
+    overtimeSeconds: Math.round((state.overtimeMs ?? 15000) / 1000),
     msLeft: Math.max(0, state.deadline - nowMs),
     startedAt: state.startedAt,
     deadline: state.deadline,
     lastMove: state.lastMove,
-    fx: state.fx,
+    fx: myFx,
+    event: state.event ?? null,
+    result: state.result,
+    swapMs: SWAP_ANIMATION_MS,
+    hintDelayMs: HINT_DELAY_MS,
+    fallPerCellMs: FALL_PER_CELL_MS,
     yourSeat: seat,
   };
 }

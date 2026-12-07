@@ -8,7 +8,7 @@ import { Client } from "pg";
 
 const GAMES: [string, string, string][] = [
   ["Chess", "chess", "Classical 1v1 chess"],
-  ["Gem Rush", "match3", "Two-player match-3 on a seeded board"],
+  ["Gem Rush", "match3", "8×12 match-3 score attack — highest score wins"],
   ["Quiz Duel", "quiz", "Trivia and emoji puzzles on a buzzer"],
   ["Eight-Ball", "pool", "Classic 8-ball pool"],
   ["Penalty Duel", "penalty", "Shootout mind games"],
