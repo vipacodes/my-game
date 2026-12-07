@@ -2,7 +2,7 @@
  * Engine smoke tests. Run with:  npx tsx scripts/test-games.ts
  * These verify the server-authoritative logic BEFORE any UI is built on it.
  */
-import { chess, chessView, legalMoves, canClaimDraw, undo as chessUndo } from "../lib/games/chess";
+import { chess, chessView, legalMoves, inCheck, canClaimDraw, undo as chessUndo } from "../lib/games/chess";
 import { quiz, quizView, isCorrect, QUIZ_FEEDBACK_MS, type Question } from "../lib/games/quiz";
 import { match3, match3View, findRuns } from "../lib/games/match3";
 import { createAttempt, tryMove, hammer, addMoves, hasValidMove, starsFor, levelView } from "../lib/games/match3levels";
@@ -52,6 +52,7 @@ console.log("\n=== CHESS ===");
   check("checkmate detected", !!s.result, JSON.stringify(s.result));
   check("Black wins by checkmate", s.result?.winner === 1, JSON.stringify(s.result));
   check("summary mentions checkmate", /checkmate/i.test(chess.summary(s)), chess.summary(s));
+  check("Fool's mate is checkmate without any captures", s.result?.reason.toLowerCase().includes("checkmate") === true && s.captures?.w.length === 0 && s.captures?.b.length === 0);
 
   // Illegal move rejection
   const s2 = chess.init(4, cfg);
@@ -200,6 +201,21 @@ console.log("\n=== CHESS RULES REGRESSIONS ===");
   stalemate.board[17] = "wQ"; // b6
   play(stalemate, 17, 10, 0); // Qc7
   check("stalemate is a draw, not a win", stalemate.result?.winner === null && /stalemate/i.test(stalemate.result.reason), JSON.stringify(stalemate.result));
+
+  // A checking move with legal king replies is only check, never checkmate.
+  // No capture is involved in this position.
+  const checkWithEscape = emptyPosition();
+  checkWithEscape.board[0] = "bK"; // a8
+  checkWithEscape.board[56] = "wR"; // a1
+  checkWithEscape.board[63] = "wK"; // h1
+  play(checkWithEscape, 56, 8, 0); // Ra7+, with Kxa7 available
+  const blackReplies = legalMoves(checkWithEscape, "b");
+  check(
+    "check with legal replies does not end the match",
+    inCheck(checkWithEscape.board, "b") && blackReplies.length > 0 && !checkWithEscape.result &&
+      checkWithEscape.captures?.w.length === 0 && checkWithEscape.captures?.b.length === 0,
+    JSON.stringify({ replies: blackReplies.map((move) => [move.from, move.to]), result: checkWithEscape.result })
+  );
 
   // Threefold repetition is claimable; fivefold repetition is automatic.
   const repetitionCycle: [number, number, Seat][] = [
