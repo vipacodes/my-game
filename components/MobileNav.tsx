@@ -79,17 +79,17 @@ export function MobileNav({
       {open && (
         <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <button type="button" aria-label="Close menu" className="absolute inset-0 bg-[#14171c]/70 backdrop-blur-sm transition-opacity" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-0 flex h-full w-[min(22rem,90vw)] flex-col border-l border-[#d6cfbe] bg-[#f2efe6] p-5 text-[#14171c] shadow-[-20px_0_60px_rgba(20,23,28,0.24)] sm:p-6">
-            <div className="mb-6 flex items-center justify-between border-b border-[#d6cfbe] pb-5">
+          <div className="absolute right-0 top-0 isolate flex h-full w-[min(22rem,90vw)] flex-col border-l border-[#275242] bg-[#10382b] p-5 text-[#f2efe6] shadow-[-20px_0_60px_rgba(20,23,28,0.38)] sm:p-6">
+            <div className="mb-6 flex items-center justify-between border-b border-white/15 pb-5">
               <div>
-                <span className="block font-display text-[25px] font-bold leading-none tracking-wide text-[#14171c]">Arena<span className="text-[#10382b]">Hub</span></span>
-                <span className="mt-1.5 block text-[10px] font-bold uppercase tracking-[0.18em] text-[#777467]">Navigation</span>
+                <span className="block font-display text-[25px] font-bold leading-none tracking-wide text-[#f2efe6]">Arena<span className="text-[#d5f26e]">Hub</span></span>
+                <span className="mt-1.5 block text-[10px] font-bold uppercase tracking-[0.18em] text-[#c6d1c8]">Navigation</span>
               </div>
               <button
                 type="button"
                 aria-label="Close menu"
                 onClick={() => setOpen(false)}
-                className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-[#d6cfbe] bg-[#fffdf8] text-[#4c4b43] shadow-sm transition-colors hover:border-[#b8b09c] hover:bg-[#e8e3d5] hover:text-[#14171c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b]"
+                className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-white/20 bg-[#fffdf8] text-[#4c4b43] shadow-sm transition-colors hover:border-[#d5f26e] hover:bg-white hover:text-[#14171c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d5f26e]"
               >
                 <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
                   <path d="m6 6 12 12M18 6 6 18" />
@@ -105,27 +105,27 @@ export function MobileNav({
                     href={href}
                     aria-current={active ? "page" : undefined}
                     onClick={() => setOpen(false)}
-                    className={`group flex min-h-[54px] items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] ${
+                    className={`group flex min-h-[54px] items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d5f26e] ${
                       active
-                        ? "border-[#14171c] bg-[#14171c] text-[#f2efe6] shadow-[0_4px_14px_rgba(20,23,28,0.16)]"
-                        : "border-[#d6cfbe] bg-[#fffdf8] text-[#4c4b43] shadow-sm hover:border-[#b8b09c] hover:bg-[#e8e3d5] hover:text-[#14171c]"
+                        ? "border-[#d5f26e] bg-[#d5f26e] text-[#14171c] shadow-[0_4px_14px_rgba(213,242,110,0.2)]"
+                        : "border-[#d6cfbe] bg-[#fffdf8] text-[#4c4b43] shadow-sm hover:border-[#d5f26e] hover:bg-white hover:text-[#14171c]"
                     }`}
                   >
-                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${active ? "bg-white/10 text-[#d5f26e]" : "bg-[#f2efe6] text-[#777467] group-hover:bg-[#f2efe6] group-hover:text-[#10382b]"}`}>
+                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${active ? "bg-white/65 text-[#10382b]" : "bg-[#f2efe6] text-[#777467] group-hover:bg-[#f2efe6] group-hover:text-[#10382b]"}`}>
                       <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                         {icon}
                       </svg>
                     </span>
                     <span className="flex-1">{label}</span>
-                    <svg viewBox="0 0 20 20" className={`h-4 w-4 ${active ? "text-[#d5f26e]" : "text-[#aaa697] group-hover:text-[#10382b]"}`} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <svg viewBox="0 0 20 20" className={`h-4 w-4 ${active ? "text-[#10382b]" : "text-[#aaa697] group-hover:text-[#10382b]"}`} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                       <path d="m7.5 4.5 5.5 5.5-5.5 5.5" />
                     </svg>
                   </Link>
                 );
               })}
             </nav>
-            <div className="mt-auto space-y-3 border-t border-[#d6cfbe] pt-5">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#777467]">Your account</p>
+            <div className="mt-auto space-y-3 border-t border-white/15 pt-5">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#c6d1c8]">Your account</p>
               {accountAction}
             </div>
           </div>
