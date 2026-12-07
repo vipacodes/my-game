@@ -80,6 +80,27 @@ function viewSig(v: View): string {
     // Some views include a fresh `now` value on every read; it is not game
     // state and must not defeat the no-op poll optimization.
     delete stableGameState.now;
+    if (v?.game === "match3") {
+      // Replay boards (up to 40 snapshots) and the deterministic prediction
+      // cursors never change what is on screen: the board animates its own
+      // predicted scene and reconciles by fingerprint. Leaving them in the
+      // signature made every poll serialize tens of thousands of cells.
+      delete stableGameState.randState;
+      delete stableGameState.nextId;
+      const fx = stableGameState.fx;
+      if (fx && typeof fx === "object") {
+        stableGameState.fx = {
+          seq: fx.seq,
+          at: fx.at,
+          seat: fx.seat,
+          combo: fx.combo ?? null,
+          totalGain: fx.totalGain ?? 0,
+          maxChain: fx.maxChain ?? 0,
+          reshuffled: !!fx.reshuffled,
+          steps: fx.steps?.length ?? 0,
+        };
+      }
+    }
   }
 
   const chat = Array.isArray(v?.chat) ? v.chat : [];
@@ -153,22 +174,6 @@ function chessOptimistic(v: View, payload: any): View {
     ...v,
     gameState: { ...gs, board, turn: gs.turn === "w" ? "b" : "w", lastMove: { from, to }, legal: [] },
   };
-}
-
-/** Optimistic match-3 swap: exchange the two cells immediately. */
-function match3Optimistic(v: View, payload: any): View {
-  const gs = v?.gameState;
-  if (v?.game !== "match3" || !Array.isArray(gs?.board) || v.state !== "playing") return v;
-  const a = payload?.from;
-  const b = payload?.to;
-  if (!Array.isArray(a) || !Array.isArray(b)) return v;
-  const board = gs.board.map((row: any[]) => row.slice());
-  const cellA = board[a[0]]?.[a[1]];
-  const cellB = board[b[0]]?.[b[1]];
-  if (!cellA || !cellB) return v;
-  board[a[0]][a[1]] = cellB;
-  board[b[0]][b[1]] = cellA;
-  return { ...v, gameState: { ...gs, board } };
 }
 
 export function GameClient({
@@ -424,6 +429,9 @@ export function GameClient({
   const canJoin = state === "lobby" && signedIn && mySeat === null && view.players?.length < view.maxPlayers;
   const immersiveChess = view.game === "chess" && state === "playing";
   const immersiveQuiz = view.game === "quiz" && state === "playing";
+  // Gem Rush gets a compact live shell (no tall header card, no ambient blurs
+  // behind the board) while keeping the Circuit Club chrome around it.
+  const compactMatch3 = view.game === "match3" && state === "playing";
   const immersive = immersiveChess || immersiveQuiz;
   const unreadChat = chatOpen ? 0 : Math.max(0, (view.chat?.length ?? 0) - seenChatCount);
   const chessState = view.gameState;
@@ -436,7 +444,9 @@ export function GameClient({
           ? "fixed inset-0 z-50 flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden overscroll-none bg-[#060b14] text-[#f7f4e9]"
           : immersiveChess
             ? "fixed inset-0 z-50 flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden overscroll-none bg-[#061116] px-2 text-[#f7f4e9] sm:px-4"
-            : "space-y-5"
+            : compactMatch3
+              ? "space-y-1.5"
+              : "space-y-5"
       }
       style={
         immersiveChess
@@ -514,6 +524,80 @@ export function GameClient({
               </svg>
             )}
           </button>
+        </header>
+      ) : compactMatch3 ? (
+        <header className="flex items-center gap-1.5">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-zinc-800/80 text-emerald-300">
+            <GameIcon slug={view.game} className="h-4 w-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[13px] font-black leading-tight text-white">
+              {view.title}
+              {view.isPractice ? <span className="ml-1.5 text-[10px] font-bold text-amber-300">Practice</span> : null}
+            </h1>
+            <p className="truncate text-[10px] leading-tight text-zinc-500">
+              {view.isPractice ? "House bot" : view.entryFee > 0 ? `Live · ${view.entryFee} entry` : "Live match"} · 8×12
+              score attack
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const v = !soundOn;
+              setSoundOn(v);
+              setSoundEnabled(v);
+              if (v) sfx.tap();
+            }}
+            className="press grid h-8 w-8 shrink-0 place-items-center rounded-full border border-zinc-700 bg-zinc-900 text-zinc-300"
+            aria-label={soundOn ? "Sound on — tap to mute" : "Sound off — tap to unmute"}
+          >
+            {soundOn ? (
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M11 5 6 9H3v6h3l5 4Z" />
+                <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+                <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M11 5 6 9H3v6h3l5 4Z" />
+                <path d="m16 9 6 6M22 9l-6 6" />
+              </svg>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setChatOpen(true)}
+            className="press relative grid h-8 w-8 shrink-0 place-items-center rounded-full border border-zinc-700 bg-zinc-900 text-zinc-300"
+            aria-label="Open match chat"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M21 12a8 8 0 0 1-8 8H7l-4 3V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z" />
+            </svg>
+            {unreadChat > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-[#D5F26E] px-0.5 text-[9px] font-black text-zinc-950">
+                {unreadChat > 9 ? "9+" : unreadChat}
+              </span>
+            )}
+          </button>
+          {mySeat !== null ? (
+            <button
+              type="button"
+              onClick={() => setResignConfirmOpen(true)}
+              disabled={sending}
+              className="press grid h-8 w-8 shrink-0 place-items-center rounded-full border border-rose-500/30 bg-rose-500/5 text-rose-300/90 hover:text-rose-200 disabled:opacity-50"
+              aria-label="Resign match"
+              title="Resign match"
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M5 21V4" />
+                <path d="M5 4h12l-2.5 4L17 12H5" />
+              </svg>
+            </button>
+          ) : (
+            <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-1 text-[10px] font-semibold text-zinc-400">
+              Spectating
+            </span>
+          )}
         </header>
       ) : (
         <>
@@ -653,7 +737,9 @@ export function GameClient({
         className={
           immersive
             ? "flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
-            : "grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]"
+            : compactMatch3
+              ? "grid gap-3"
+              : "grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]"
         }
       >
         {/* Board */}
@@ -665,11 +751,14 @@ export function GameClient({
               className={
                 immersive
                   ? "relative flex h-full min-h-0 w-full items-center justify-center overflow-hidden"
-                  : "relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-6"
+                  : compactMatch3
+                    ? "relative -mx-3 overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/30 p-1 sm:-mx-4 sm:p-1.5"
+                    : "relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-6"
               }
             >
-              {/* Ambient drifting glows behind non-immersive boards. */}
-              {!immersive && <div aria-hidden className="pointer-events-none absolute inset-0 opacity-50">
+              {/* Ambient drifting glows behind non-immersive boards (skipped for
+                  Gem Rush: large blurs stall low-power GPUs mid-swipe). */}
+              {!immersive && !compactMatch3 && <div aria-hidden className="pointer-events-none absolute inset-0 opacity-50">
                 <div
                   className="absolute -left-16 -top-20 h-56 w-56 rounded-full bg-emerald-500/15 blur-3xl"
                   style={{ animation: "tp-ambient 11s ease-in-out infinite alternate" }}
@@ -692,12 +781,7 @@ export function GameClient({
                 />
               )}
               {view.game === "match3" && (
-                <Match3Board
-                  view={view}
-                  me={me}
-                  busy={sending}
-                  onAct={(p: { from: [number, number]; to: [number, number] }) => act(p, (v) => match3Optimistic(v, p))}
-                />
+                <Match3Board view={view} me={me} onAct={act} />
               )}
               {view.game === "quiz" && (
                 <QuizBoard
@@ -751,7 +835,7 @@ export function GameClient({
           )}
         </div>
 
-        {!immersive && (
+        {!immersive && !compactMatch3 && (
           <aside className="space-y-4">
             {view.game !== "chess" && (
               <section className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/40">
@@ -837,7 +921,7 @@ export function GameClient({
           </aside>
         )}
       </div>
-      {immersive && chatOpen && (
+      {(immersive || compactMatch3) && chatOpen && (
         <div
           className="fixed inset-0 z-[80] grid place-items-center bg-black/75 p-4 backdrop-blur-sm"
           role="dialog"
