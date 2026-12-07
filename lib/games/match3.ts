@@ -9,12 +9,13 @@ import { GameModule, PlayerInfo, Seat, rng } from "./types";
  *     +1,000 bonus on every chain step after the first (SubsequentMatchScore = 1000).
  *   - Win condition: highest score when the clock expires. An exact tie at 0:00
  *     triggers ONE 15-second overtime; still tied after OT = draw (entry refunded).
- *   - Swap feel: SWAP_ANIMATION_MS (~0.2s) out-and-back on invalid swaps,
- *     distance-scaled gravity (FALL_PER_CELL_MS ~0.05s per cell), and a 2-second
- *     idle hint pulse (WaitBeforePotentialMatchesCheck = 2s) in every mode.
- *   - Specials (GEM RUSH four-piece suite, spawned on the player's swap step only,
- *     and never on a step that already detonated a special — the reference's
- *     `addBonus` rule):
+ *   - Swap feel: snappy SWAP_ANIMATION_MS snap (out-and-back on invalid swaps),
+ *     pop overlapped with distance-scaled gravity like the reference's same-frame
+ *     remove + collapse, instant client prediction via `predictMatch3Swap`, and a
+ *     2-second idle hint pulse (WaitBeforePotentialMatchesCheck = 2s) in every mode.
+ *   - Specials (GEM RUSH four-piece suite, spawned on the player's swap step at the
+ *     swapped/preferred match cell, and never on a step that already detonated a
+ *     special — the reference's `addBonus` rule):
  *       4 in a line  → Rocket (row or column, following the match's orientation)
  *       L / T shape  → TNT (3×3 blast)
  *       5 in a line  → Light Ball (clears a whole colour)
@@ -67,8 +68,27 @@ export interface Match3Config {
 }
 
 export interface BlastEvent {
+  /** Impact centre (for Propeller / Sky combos this is the TARGET cluster). */
   at: Coord;
   kind: Special;
+  /** Launch cell when the effect travels (Propeller -> cluster, combos from drop cell). */
+  from?: Coord;
+  /** Chebyshev blast radius: 1 = 3×3, 2 = 5×5. */
+  radius?: number;
+  /** Full rows swept by this blast (1 for a Rocket, 3 for Mega Cross / Prism Rockets). */
+  rows?: number[];
+  /** Full columns swept by this blast. */
+  cols?: number[];
+  /** Target colour for Light Ball wipes / Prism conversions. */
+  colour?: number;
+  /** Cells struck by Light Ball arcs (capped for compact wire payloads). */
+  targets?: Coord[];
+}
+
+export interface PoppedGem {
+  at: Coord;
+  c: number;
+  s: Special;
 }
 
 export interface CascadeStepInfo {
@@ -78,6 +98,8 @@ export interface CascadeStepInfo {
   cascadeBonus: number;
   blasts: BlastEvent[];
   specialCreated: { at: Coord; kind: Special } | null;
+  /** Gems removed on this step (before nulling), so clients pop the real gems in colour. */
+  popped?: PoppedGem[];
 }
 
 export interface Match3Fx {
@@ -91,6 +113,8 @@ export interface Match3Fx {
   maxChain: number;
   combo: string | null;
   reshuffled: boolean;
+  /** The swap that started this replay (dragged gem lands at `to`). */
+  swap?: { from: Coord; to: Coord };
 }
 
 export interface Match3State {
@@ -118,12 +142,21 @@ export interface Match3State {
 
 export const MATCH3_SCORE = 60;
 export const CASCADE_BONUS = 1000;
-/** Reference: Constants.AnimationDuration = 0.2f. */
-export const SWAP_ANIMATION_MS = 180;
+/** Snappy swap snap (reference uses 0.2s; client prediction removes network wait). */
+export const SWAP_ANIMATION_MS = 135;
 /** Reference: Constants.WaitBeforePotentialMatchesCheck = 2f. */
 export const HINT_DELAY_MS = 2000;
-/** Reference: Constants.MoveAnimationMinDuration = 0.05f per cell of fall distance. */
-export const FALL_PER_CELL_MS = 45;
+/**
+ * Gravity speed per cell of drop. The reference destroys matched candies in the
+ * same frame and runs its 0.3s explosion concurrently with a 0.05s/cell collapse;
+ * we overlap the pop with gravity (tiny anticipation lead) at 34ms/cell so waves
+ * land in ~150–280ms instead of pausing on empty holes first.
+ */
+export const FALL_PER_CELL_MS = 34;
+/** Short pop anticipation before falling gems start moving (explosion continues concurrently). */
+export const POP_LEAD_MS = 50;
+/** Server views only ship replay stages while fresh, so steady-state polls stay tiny. */
+export const FX_STAGE_TTL_MS = 12_000;
 
 const DEFAULT_ROWS = 12;
 const DEFAULT_COLS = 8;
@@ -499,6 +532,24 @@ function addArea(cleared: Set<string>, rows: number, cols: number, r0: number, c
   }
 }
 
+/** Up to 24 cells of `colour` for Light Ball lightning arcs (clear logic uses all cells). */
+function colourArcTargets(board: (Cell | null)[][], colour: number): Coord[] {
+  const { rows, cols } = boardDims(board);
+  const out: Coord[] = [];
+  for (let r = 0; r < rows && out.length < 24; r++) {
+    for (let c = 0; c < cols && out.length < 24; c++) {
+      if (board[r]?.[c]?.c === colour) out.push([r, c]);
+    }
+  }
+  return out;
+}
+
+const inRange = (lo: number, hi: number, size: number): number[] => {
+  const out: number[] = [];
+  for (let i = Math.max(0, lo); i <= Math.min(size - 1, hi); i++) out.push(i);
+  return out;
+};
+
 /** Activate special tiles caught in `cleared`, chaining blasts. Returns true if any special fired. */
 function activateSpecials(board: (Cell | null)[][], cleared: Set<string>, blasts: BlastEvent[]): boolean {
   const { rows, cols } = boardDims(board);
@@ -514,21 +565,27 @@ function activateSpecials(board: (Cell | null)[][], cleared: Set<string>, blasts
     const cell = board[r]?.[c];
     if (!cell || !cell.s) continue;
     fired = true;
-    blasts.push({ at: [r, c], kind: cell.s });
+    const kind = cell.s;
     const extra: Coord[] = [];
-    if (cell.s === "row") for (let k = 0; k < cols; k++) extra.push([r, k]);
-    if (cell.s === "col") for (let k = 0; k < rows; k++) extra.push([k, c]);
-    if (cell.s === "bomb") {
+    if (kind === "row") {
+      blasts.push({ at: [r, c], kind, rows: [r] });
+      for (let k = 0; k < cols; k++) extra.push([r, k]);
+    } else if (kind === "col") {
+      blasts.push({ at: [r, c], kind, cols: [c] });
+      for (let k = 0; k < rows; k++) extra.push([k, c]);
+    } else if (kind === "bomb") {
+      blasts.push({ at: [r, c], kind, radius: 1 });
       for (let dr = -1; dr <= 1; dr++)
         for (let dc = -1; dc <= 1; dc++) extra.push([r + dr, c + dc]);
-    }
-    if (cell.s === "ball") {
+    } else if (kind === "ball") {
+      blasts.push({ at: [r, c], kind, colour: cell.c, targets: colourArcTargets(board, cell.c) });
       for (let rr = 0; rr < rows; rr++)
         for (let cc = 0; cc < cols; cc++)
           if (board[rr]?.[cc]?.c === cell.c) extra.push([rr, cc]);
-    }
-    if (cell.s === "prop") {
-      const [br, bc] = densestClusterCenter(board);
+    } else if (kind === "prop") {
+      const target = densestClusterCenter(board);
+      const [br, bc] = target;
+      blasts.push({ at: target, from: [r, c], kind, radius: 1 });
       for (let dr = -1; dr <= 1; dr++)
         for (let dc = -1; dc <= 1; dc++) extra.push([br + dr, bc + dc]);
     }
@@ -582,10 +639,11 @@ function applyDirectCombo(
     if (otherCell.s === "ball") {
       consumeBoth();
       addArea(cleared, rows, cols, 0, 0, rows - 1, cols - 1);
-      blasts.push({ at: to, kind: "ball" });
+      blasts.push({ at: to, kind: "ball", radius: Math.max(rows, cols) });
       return "TOTAL WIPEOUT";
     }
     const colour = otherCell.c;
+    const arcTargets = colourArcTargets(board, colour);
     if (otherCell.s) {
       // Light Ball + special: remove the ball, turn every gem of that colour
       // into the paired special, then let activateSpecials fire all of them.
@@ -602,7 +660,7 @@ function applyDirectCombo(
         }
       }
       cleared.add(keyOf(otherPos[0], otherPos[1]));
-      blasts.push({ at: otherPos, kind });
+      blasts.push({ at: otherPos, kind, colour, targets: arcTargets, radius: kind === "bomb" ? 1 : undefined });
       return kind === "bomb" ? "PRISM TNT" : kind === "prop" ? "PRISM FLEET" : "PRISM ROCKETS";
     }
     // Light Ball + normal gem: wipe that colour.
@@ -612,7 +670,7 @@ function applyDirectCombo(
         if (board[r][c]?.c === colour) cleared.add(keyOf(r, c));
     cleared.add(keyOf(ballPos[0], ballPos[1]));
     cleared.add(keyOf(otherPos[0], otherPos[1]));
-    blasts.push({ at: ballPos, kind: "ball" });
+    blasts.push({ at: ballPos, from: otherPos, kind: "ball", colour, targets: arcTargets });
     return "COLOUR WIPE";
   }
 
@@ -624,35 +682,43 @@ function applyDirectCombo(
     consumeBoth();
     addArea(cleared, rows, cols, cr, 0, cr, cols - 1);
     addArea(cleared, rows, cols, 0, cc, rows - 1, cc);
-    blasts.push({ at: to, kind: "row" }, { at: to, kind: "col" });
+    blasts.push({ at: to, kind: "row", rows: [cr] }, { at: to, kind: "col", cols: [cc] });
     return "CROSS BLAST";
   }
   if ((isRocket(sA) && sB === "bomb") || (sA === "bomb" && isRocket(sB))) {
     consumeBoth();
-    for (let r = cr - 1; r <= cr + 1; r++) if (r >= 0 && r < rows) addArea(cleared, rows, cols, r, 0, r, cols - 1);
-    for (let c = cc - 1; c <= cc + 1; c++) if (c >= 0 && c < cols) addArea(cleared, rows, cols, 0, c, rows - 1, c);
-    blasts.push({ at: to, kind: "bomb" });
+    const hitRows = inRange(cr - 1, cr + 1, rows);
+    const hitCols = inRange(cc - 1, cc + 1, cols);
+    for (const r of hitRows) addArea(cleared, rows, cols, r, 0, r, cols - 1);
+    for (const c of hitCols) addArea(cleared, rows, cols, 0, c, rows - 1, c);
+    blasts.push({ at: to, kind: "bomb", radius: 1, rows: hitRows, cols: hitCols });
     return "MEGA CROSS";
   }
   if (sA === "bomb" && sB === "bomb") {
     consumeBoth();
     addArea(cleared, rows, cols, cr - 2, cc - 2, cr + 2, cc + 2);
-    blasts.push({ at: to, kind: "bomb" });
+    blasts.push({ at: to, kind: "bomb", radius: 2 });
     return "MEGA TNT";
   }
   if ((sA === "prop" && isRocket(sB)) || (isRocket(sA) && sB === "prop")) {
     consumeBoth();
-    const [tr, tc] = densestClusterCenter(board);
+    const target = densestClusterCenter(board);
+    const [tr, tc] = target;
     addArea(cleared, rows, cols, tr, 0, tr, cols - 1);
     addArea(cleared, rows, cols, 0, tc, rows - 1, tc);
-    blasts.push({ at: [tr, tc], kind: "prop" }, { at: [tr, tc], kind: "row" }, { at: [tr, tc], kind: "col" });
+    blasts.push(
+      { at: target, from: to, kind: "prop", radius: 1 },
+      { at: target, kind: "row", rows: [tr] },
+      { at: target, kind: "col", cols: [tc] }
+    );
     return "SKY CROSS";
   }
   if ((sA === "prop" && sB === "bomb") || (sA === "bomb" && sB === "prop")) {
     consumeBoth();
-    const [tr, tc] = densestClusterCenter(board);
+    const target = densestClusterCenter(board);
+    const [tr, tc] = target;
     addArea(cleared, rows, cols, tr - 2, tc - 2, tr + 2, tc + 2);
-    blasts.push({ at: [tr, tc], kind: "prop" }, { at: [tr, tc], kind: "bomb" });
+    blasts.push({ at: target, from: to, kind: "prop", radius: 1 }, { at: target, kind: "bomb", radius: 2 });
     return "SKY NUKE";
   }
   if (sA === "prop" && sB === "prop") {
@@ -661,7 +727,7 @@ function applyDirectCombo(
     const t2 = densestClusterCenter(board, [t1]);
     addArea(cleared, rows, cols, t1[0] - 1, t1[1] - 1, t1[0] + 1, t1[1] + 1);
     addArea(cleared, rows, cols, t2[0] - 1, t2[1] - 1, t2[0] + 1, t2[1] + 1);
-    blasts.push({ at: t1, kind: "prop" }, { at: t2, kind: "prop" });
+    blasts.push({ at: t1, from: to, kind: "prop", radius: 1 }, { at: t2, from: to, kind: "prop", radius: 1 });
     return "DOUBLE STRIKE";
   }
   return null;
@@ -855,11 +921,13 @@ function resolveCascades(
     chain++;
     const [hostR, hostC] = special ? special.at : [-1, -1];
     const hostCell = special ? board[hostR]?.[hostC] : null;
+    const popped: PoppedGem[] = [];
     for (const key of cleared) {
       const [r, c] = parseKey(key);
       const cell = board[r]?.[c];
       if (!cell) continue;
       if (special && r === hostR && c === hostC) continue; // survives as the new special
+      popped.push({ at: [r, c], c: cell.c, s: cell.s });
       if (cell.c >= 0 && cell.c < colours) byColour[cell.c] += 1;
       board[r][c] = null;
     }
@@ -871,7 +939,7 @@ function resolveCascades(
     const cascadeBonus = chain >= 2 ? CASCADE_BONUS : 0;
     const gained = Math.max(0, clearedCount - 2) * MATCH3_SCORE + cascadeBonus;
     totalGain += gained;
-    steps.push({ chain, cleared: clearedCount, gained, cascadeBonus, blasts, specialCreated: special });
+    steps.push({ chain, cleared: clearedCount, gained, cascadeBonus, blasts, specialCreated: special, popped });
 
     // Stage A of this chain step: matched gems are gone (nulls) — client bursts them.
     if (stages.length < 40) stages.push(snapshot(true));
@@ -1101,6 +1169,7 @@ export const match3: GameModule<Match3Config, Match3State> = {
         combo: res.combo,
         reshuffled: res.reshuffled,
       };
+      fx.swap = { from: [from[0], from[1]], to: [to[0], to[1]] };
       state.fx = fx;
       state.seatFx![seat] = fx;
     }
@@ -1134,13 +1203,19 @@ export function match3View(state: Match3State, seat: Seat, nowMs: number) {
   const legacy = isLegacyTarget(state);
   const phase = state.phase ?? "regulation";
   const phaseStartedAt = phase === "overtime" ? state.phaseStartedAt ?? state.startedAt : state.startedAt;
-  const myFx = state.seatFx?.[seat] ?? (state.fx?.seat === seat ? state.fx : null);
+  const rawFx = state.seatFx?.[seat] ?? (state.fx?.seat === seat ? state.fx : null);
+  // Ship full replay boards only while fresh: steady-state polls carry just the
+  // token/score summary instead of re-sending up to 40 board snapshots forever,
+  // and a client reconnecting much later lands straight on the settled board.
+  const myFx: Match3Fx | null =
+    rawFx && nowMs - rawFx.at > FX_STAGE_TTL_MS ? { ...rawFx, stages: [] } : rawFx;
   return {
     mode: legacy ? ("target" as const) : ("score" as const),
     rows,
     cols,
+    colours: state.config.colours,
     board: state.boards[seat],
-    opponentBoard: null, // opponent's exact board stays hidden; only their score is public
+    opponentBoard: null, // opponent's exact board & RNG stay hidden; only their score is public
     meters: state.meters,
     scores: state.scores,
     target: legacy ? state.config.targetCount : null,
@@ -1149,6 +1224,7 @@ export function match3View(state: Match3State, seat: Seat, nowMs: number) {
     phaseStartedAt,
     phaseDurationMs: Math.max(1, state.deadline - phaseStartedAt),
     overtimeSeconds: Math.round((state.overtimeMs ?? 15000) / 1000),
+    overtimeMs: state.overtimeMs ?? 15000,
     msLeft: Math.max(0, state.deadline - nowMs),
     startedAt: state.startedAt,
     deadline: state.deadline,
@@ -1159,6 +1235,127 @@ export function match3View(state: Match3State, seat: Seat, nowMs: number) {
     swapMs: SWAP_ANIMATION_MS,
     hintDelayMs: HINT_DELAY_MS,
     fallPerCellMs: FALL_PER_CELL_MS,
+    popLeadMs: POP_LEAD_MS,
     yourSeat: seat,
+    /** Requesting seat's own deterministic refill cursor for bit-exact instant client prediction. */
+    randState: state.randStates[seat],
+    nextId: state.nextIds?.[seat] ?? 1,
+    fxSeq: state.fxSeq ?? 0,
+  };
+}
+
+export type Match3PublicView = ReturnType<typeof match3View>;
+
+/**
+ * Compact content identity for one board (ids + colour + special). Used to
+ * reconcile an optimistic client replay with its authoritative server commit
+ * without serializing whole cascade replays.
+ */
+export function boardFingerprint(board: (Cell | null)[][] | null | undefined): string {
+  if (!board) return "";
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let r = 0; r < board.length; r++) {
+    const row = board[r] ?? [];
+    for (let c = 0; c < row.length; c++) {
+      const cell = row[c];
+      const code = !cell
+        ? 0
+        : ((cell.id ?? 0) * 64 + ((cell.c + 8) & 63)) * 8 +
+          (cell.s === "row" ? 1 : cell.s === "col" ? 2 : cell.s === "bomb" ? 3 : cell.s === "ball" ? 4 : cell.s === "prop" ? 5 : 0);
+      h1 = Math.imul(h1 ^ code, 0x01000193);
+      h2 = Math.imul(h2 + code + r * 31 + c, 0x85ebca6b) ^ (h2 >>> 13);
+    }
+  }
+  return `${board.length}x${rowLen(board)}:${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`;
+}
+
+const rowLen = (b: (Cell | null)[][]) => b[0]?.length ?? 0;
+
+export interface Match3Prediction {
+  fx: Match3Fx | null;
+  board: Cell[][];
+  scores: [number, number];
+  meters: [number, number];
+  randState: number;
+  nextId: number;
+  fxSeq: number;
+  phase: "regulation" | "overtime";
+  phaseStartedAt: number;
+  deadline: number;
+  result: Match3State["result"];
+}
+
+/**
+ * Run the exact authoritative engine on a copy of one seat's public view so the
+ * board swaps, pops, cascades and scores immediately on device while the POST
+ * commits in the background. Because refill RNG + tile IDs come from the same
+ * per-seat cursor, normal predictions are bit-identical to the server's result.
+ * The server still validates and recomputes every move under a row lock.
+ */
+export function predictMatch3Swap(
+  view: Match3PublicView,
+  from: Coord,
+  to: Coord,
+  nowMs: number
+): Match3Prediction {
+  // Spectator views carry no seat and deliberately withhold the refill cursor,
+  // so they cannot replay the hidden opponent board: prediction is player-only.
+  const seat: Seat = view.yourSeat === 1 ? 1 : 0;
+  if (view.yourSeat === null || typeof view.randState !== "number") {
+    throw new Error("Prediction is only available to a seated player.");
+  }
+  const rows = view.rows;
+  const cols = view.cols;
+  const blank = (): Cell[][] =>
+    Array.from({ length: rows }, () => Array.from({ length: cols }, () => ({ c: 0, s: null })));
+  const boards: [Cell[][], Cell[][]] = seat === 0 ? [cloneBoard(view.board), blank()] : [blank(), cloneBoard(view.board)];
+  const randStates: [number, number] = [1, 1];
+  randStates[seat] = view.randState ?? 1;
+  const nextIds: [number, number] = [1, 1];
+  nextIds[seat] = view.nextId ?? 1;
+  const startedAt = view.startedAt ?? nowMs;
+  const state: Match3State = {
+    config: {
+      rows,
+      cols,
+      colours: view.colours ?? 6,
+      seconds: Math.max(1, Math.round((view.phaseDurationMs ?? 90_000) / 1000)),
+      overtimeSeconds: view.overtimeSeconds ?? 15,
+      targetCount: view.target ?? null,
+      targetColour: view.targetColour ?? null,
+    },
+    seed: 0,
+    targetColour: view.targetColour ?? -1,
+    boards,
+    meters: [view.meters?.[0] ?? 0, view.meters?.[1] ?? 0],
+    scores: [view.scores?.[0] ?? 0, view.scores?.[1] ?? 0],
+    startedAt,
+    deadline: view.deadline ?? nowMs + 90_000,
+    phase: view.phase ?? "regulation",
+    phaseStartedAt: view.phaseStartedAt ?? startedAt,
+    overtimeMs: view.overtimeMs ?? (view.overtimeSeconds ?? 15) * 1000,
+    lastMove: null,
+    fx: null,
+    seatFx: [null, null],
+    event: null,
+    result: null,
+    randStates,
+    nextIds,
+    fxSeq: view.fxSeq ?? view.fx?.seq ?? 0,
+  };
+  match3.action(state, seat, { userId: -1, name: "preview", seat }, { from, to }, nowMs);
+  return {
+    fx: state.seatFx![seat],
+    board: state.boards[seat],
+    scores: state.scores,
+    meters: state.meters,
+    randState: state.randStates[seat],
+    nextId: state.nextIds![seat],
+    fxSeq: state.fxSeq!,
+    phase: state.phase ?? "regulation",
+    phaseStartedAt: state.phaseStartedAt ?? startedAt,
+    deadline: state.deadline,
+    result: state.result,
   };
 }

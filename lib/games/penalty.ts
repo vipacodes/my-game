@@ -31,6 +31,7 @@ import { GameModule, GameResult, PlayerInfo, Seat } from "./types";
 export const PENALTY_KICKS_PER_PLAYER = 5;
 export const PENALTY_TURN_MS = 15_000;
 export const PENALTY_REVEAL_MS = 2_800;
+export const PENALTY_READY_MS = 2_100;
 export const PENALTY_FLIGHT_GRACE_MS = 400;
 
 export interface PenaltyConfig {
@@ -64,6 +65,11 @@ export interface PenaltySaveIntent {
   /** Server timestamp (ms) at which the dive was received; the keeper can
    *  only be as far as their dive could physically travel by ball arrival. */
   at?: number;
+  /** Every position update received during the flight, in order. The keeper
+   *  tracks the ball continuously; the glove chases these points at a
+   *  physically capped speed, so the outcome is the glove's true position
+   *  when the ball arrives — never a teleport. */
+  path?: { target: PenaltyTarget; effort: number; at: number }[];
   timedOut?: boolean;
 }
 
@@ -82,17 +88,20 @@ export interface PenaltyKick {
   at: number;
 }
 
-export type PenaltyPhase = "aim" | "flight" | "reveal" | "finished";
+export type PenaltyPhase = "ready" | "aim" | "flight" | "reveal" | "finished";
 
 export interface PenaltyState {
   config: PenaltyConfig;
   seed: number;
   firstShooter: Seat;
   phase: PenaltyPhase;
-  /** Phase deadline (aim expiry / flight resolution / reveal end). */
+  /** Phase deadline (ready expiry / aim expiry / flight resolution / reveal end). */
   deadlineAt: number;
   flightAt: number | null;
   flightMs: number;
+  /** Where the keeper takes guard during "ready" — the glove starts here
+   *  when the ball flies, so pre-kick positioning genuinely matters. */
+  keeperStart: PenaltyTarget;
   /** Match points: goals scored as striker + penalties saved as keeper. */
   points: [number, number];
   kicksTaken: [number, number];
@@ -110,10 +119,11 @@ const DEFAULT_CONFIG: PenaltyConfig = {
   suddenDeath: true,
 };
 
-/** Flight time in ms for a shot of the given power (0..1): 1500ms .. 750ms. */
+/** Flight time in ms for a shot of the given power (0..1): 1700ms .. 900ms.
+ *  Long enough for a keeper on a 200ms poll to read the ball and move. */
 export function penaltyFlightMs(power: number): number {
   const p = Math.max(0, Math.min(1, Number(power) || 0));
-  return Math.round(1500 - 750 * p);
+  return Math.round(1700 - 800 * p);
 }
 
 /**
@@ -183,26 +193,48 @@ const POST_MARGIN = 0.045;
 const BAR_MARGIN = 0.055;
 const KEEPER_CENTER: PenaltyTarget = { x: 0.5, y: 0.55 };
 
+function moveToward(from: PenaltyTarget, to: PenaltyTarget, maxDist: number): PenaltyTarget {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist === 0 || maxDist <= 0) return { ...from };
+  const k = Math.min(1, maxDist / dist);
+  return { x: from.x + dx * k, y: from.y + dy * k };
+}
+
 /**
  * Where the keeper's glove physically is when the ball reaches the line.
- * The dive launches when the server receives it and travels at a speed set by
- * the keeper's commitment, so a late dive simply has not got there yet —
+ * The keeper starts at centre and chases each submitted target in turn at a
+ * speed set by that update's commitment. A single late dive therefore barely
+ * moves; continuous tracking through the flight genuinely arrives — but
  * nobody can teleport across goal after seeing the shot.
  */
 function keeperGloveAtArrival(state: PenaltyState, save: PenaltySaveIntent): PenaltyTarget {
   const flightStart = state.flightAt ?? save.at ?? 0;
   const arrival = flightStart + state.flightMs;
-  const launchedAt = save.timedOut ? arrival : (save.at ?? flightStart);
-  const travelS = Math.max(0, (arrival - launchedAt) / 1000);
-  const speed = 1.15 + save.effort * 1.05; // goal widths per second
-  const dx = save.target.x - KEEPER_CENTER.x;
-  const dy = save.target.y - KEEPER_CENTER.y;
-  const dist = Math.hypot(dx, dy);
-  if (dist === 0) return { ...KEEPER_CENTER };
-  const k = Math.min(1, (speed * travelS) / dist);
+  // No dive at all: the keeper simply stays where they took guard.
+  if (save.timedOut) return { ...state.keeperStart };
+  const path =
+    save.path && save.path.length > 0
+      ? save.path
+      : [{ target: save.target, effort: save.effort, at: save.at ?? flightStart }];
+  const speed = (effort: number) => 1.6 + effort * 1.5; // goal widths per second
+  let pos: PenaltyTarget = { ...state.keeperStart };
+  let tPrev = Math.min(path[0].at, arrival);
+  let chase: PenaltyTarget = { ...state.keeperStart };
+  for (const update of path) {
+    const segEnd = Math.min(Math.max(update.at, tPrev), arrival);
+    pos = moveToward(pos, chase, speed(update.effort) * ((segEnd - tPrev) / 1000));
+    tPrev = segEnd;
+    chase = update.target;
+    if (tPrev >= arrival) break;
+  }
+  if (tPrev < arrival) {
+    pos = moveToward(pos, chase, speed(path[path.length - 1].effort) * ((arrival - tPrev) / 1000));
+  }
   return {
-    x: Math.round((KEEPER_CENTER.x + dx * k) * 1000) / 1000,
-    y: Math.round((KEEPER_CENTER.y + dy * k) * 1000) / 1000,
+    x: Math.round(pos.x * 1000) / 1000,
+    y: Math.round(pos.y * 1000) / 1000,
   };
 }
 
@@ -236,9 +268,10 @@ function decideKick(
 
   // On target: compare the ball's arrival point with the keeper's glove.
   // Vertical distance is weighted because the goal is much wider than tall.
+  const savedEffort = save.effort;
   const glove = keeperGloveAtArrival(state, save);
   const contactDist = Math.hypot(tx - glove.x, (ty - glove.y) * 1.35);
-  const contactRadius = Math.max(0.13, 0.2 + save.effort * 0.06 - shot.power * 0.05);
+  const contactRadius = Math.max(0.13, 0.2 + savedEffort * 0.06 - shot.power * 0.05);
   if (contactDist <= contactRadius) {
     const quality = 1 - contactDist / contactRadius;
     if (shot.power >= 0.82 && quality < 0.38) {
@@ -310,7 +343,7 @@ function resolveKick(state: PenaltyState, nowMs: number): void {
   };
   const shot = state.pending.shot ?? timedOutShot;
   const save: PenaltySaveIntent = state.pending.save ?? {
-    target: { ...KEEPER_CENTER },
+    target: { ...state.keeperStart },
     effort: 0.15,
     timedOut: true,
   };
@@ -346,6 +379,15 @@ function resolveKick(state: PenaltyState, nowMs: number): void {
   state.deadlineAt = nowMs + PENALTY_REVEAL_MS;
 }
 
+function startReady(state: PenaltyState, nowMs: number): void {
+  state.phase = "ready";
+  state.flightAt = null;
+  state.flightMs = 0;
+  state.pending = { shot: null, save: null };
+  state.keeperStart = { x: 0.5, y: 0.55 };
+  state.deadlineAt = nowMs + PENALTY_READY_MS;
+}
+
 function startAim(state: PenaltyState, nowMs: number): void {
   state.phase = "aim";
   state.flightAt = null;
@@ -372,10 +414,11 @@ export const penalty: GameModule<PenaltyConfig, PenaltyState> = {
       },
       seed: seed >>> 0,
       firstShooter: (seed % 2) as Seat,
-      phase: "aim",
-      deadlineAt: Date.now() + turnMs,
+      phase: "ready",
+      deadlineAt: Date.now() + PENALTY_READY_MS,
       flightAt: null,
       flightMs: 0,
+      keeperStart: { x: 0.5, y: 0.55 },
       points: [0, 0],
       kicksTaken: [0, 0],
       kicksLog: [],
@@ -405,6 +448,16 @@ export const penalty: GameModule<PenaltyConfig, PenaltyState> = {
     const kicker = currentKicker(state);
     const keeper = otherSeat(kicker);
 
+    if (data.type === "ready") {
+      // Taking guard: the keeper shuffles along the line during the
+      // countdown and the dive starts from wherever they settle.
+      if (state.phase !== "ready") throw new Error("Guard positioning is only open during the countdown.");
+      if (seat !== keeper) throw new Error("You are shooting — line your kick up during the countdown.");
+      const target = validTarget(data.target, "guard position");
+      state.keeperStart = { x: Math.round(Math.max(0.12, Math.min(0.88, target.x)) * 1000) / 1000, y: 0.55 };
+      return;
+    }
+
     if (data.type === "shoot") {
       if (seat !== kicker) throw new Error("You are keeping this kick — your dive comes when the ball flies.");
       if (state.phase === "flight") throw new Error("Your shot is already on its way.");
@@ -426,12 +479,27 @@ export const penalty: GameModule<PenaltyConfig, PenaltyState> = {
       if (seat !== keeper) throw new Error("You are taking this kick — swipe from the ball to aim your shot.");
       if (state.phase === "aim") throw new Error("Hold your line — dive as the ball flies, not before.");
       if (state.phase !== "flight") throw new Error("That kick is already over.");
-      if (state.pending.save) throw new Error("Your dive is already committed.");
-      state.pending.save = {
+      const incoming = {
         target: validTarget(data.target, "dive"),
         effort: intensity(data.effort, "dive"),
         at: nowMs,
       };
+      if (state.pending.save) {
+        // Continuous tracking: later updates are appended; resolution chases
+        // the path at capped speed, so mid-flight adjustments are real but
+        // can never beat physics.
+        const path = state.pending.save.path ?? [
+          {
+            target: state.pending.save.target,
+            effort: state.pending.save.effort,
+            at: state.pending.save.at ?? nowMs,
+          },
+        ];
+        if (path.length < 40) path.push(incoming);
+        state.pending.save = { ...incoming, path };
+      } else {
+        state.pending.save = { ...incoming, path: [incoming] };
+      }
       return;
     }
 
@@ -440,12 +508,14 @@ export const penalty: GameModule<PenaltyConfig, PenaltyState> = {
 
   tick(state: PenaltyState, nowMs: number): void {
     if (state.result) return;
-    if (state.phase === "aim" && nowMs >= state.deadlineAt) {
+    if (state.phase === "ready" && nowMs >= state.deadlineAt) {
+      startAim(state, nowMs);
+    } else if (state.phase === "aim" && nowMs >= state.deadlineAt) {
       resolveKick(state, nowMs);
     } else if (state.phase === "flight" && nowMs >= state.deadlineAt) {
       resolveKick(state, nowMs);
     } else if (state.phase === "reveal" && nowMs >= state.deadlineAt) {
-      startAim(state, nowMs);
+      startReady(state, nowMs);
     }
   },
 
@@ -507,6 +577,7 @@ export function penaltyView(state: PenaltyState, seat: Seat | null, nowMs = Date
     kicksPerPlayer: state.config.kicksPerPlayer,
     suddenDeathEnabled: state.config.suddenDeath,
     firstShooter: state.firstShooter,
+    keeperStart: { ...state.keeperStart },
     kickIndex: inReveal ? kickIndex - 1 : kickIndex,
     kickNumber: (inReveal ? kickIndex - 1 : kickIndex) + 1,
     suddenDeath: kickIndex >= state.config.kicksPerPlayer * 2,
@@ -514,7 +585,7 @@ export function penaltyView(state: PenaltyState, seat: Seat | null, nowMs = Date
     keeper,
     myRole: role,
     canShoot: role === "shooter" && state.phase === "aim",
-    canSave: role === "keeper" && state.phase === "flight" && state.pending.save === null,
+    canSave: role === "keeper" && state.phase === "flight",
     mySubmitted:
       role === "shooter" ? state.pending.shot !== null : role === "keeper" ? state.pending.save !== null : null,
     flight: inFlight

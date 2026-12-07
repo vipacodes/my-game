@@ -6,16 +6,18 @@
 
 const KEY = "tp_sound";
 let ctx: AudioContext | null = null;
+let sharedNoise: AudioBuffer | null = null;
 let resumeTask: Promise<void> | null = null;
 
 function audioContext(): AudioContext | null {
   if (typeof window === "undefined") return null;
-  if (!ctx) {
+  if (!ctx || ctx.state === "closed") {
     try {
       const legacyWindow = window as Window & { webkitAudioContext?: typeof AudioContext };
       const Ctor = window.AudioContext ?? legacyWindow.webkitAudioContext;
       if (!Ctor) return null;
       ctx = new Ctor();
+      sharedNoise = null;
     } catch {
       return null;
     }
@@ -103,23 +105,51 @@ function tone(freq: number, durMs: number, opts: ToneOpts = {}) {
   });
 }
 
-function noise(durMs: number, gain = 0.08, delay = 0) {
+/**
+ * Filtered noise from ONE cached 1s white-noise buffer per AudioContext — rapid
+ * match-3 cascades allocate no fresh AudioBuffers on the main thread.
+ */
+function filteredNoise(
+  durMs: number,
+  gain = 0.08,
+  delay = 0,
+  filterType: BiquadFilterType = "lowpass",
+  freq = 9000,
+  endFreq?: number
+) {
   withAudioContext((c) => {
+    if (!sharedNoise) {
+      const len = Math.floor(c.sampleRate);
+      sharedNoise = c.createBuffer(1, len, c.sampleRate);
+      const data = sharedNoise.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const dur = Math.max(0.015, durMs / 1000);
     const t0 = c.currentTime + delay / 1000;
-    const len = Math.max(1, Math.floor(c.sampleRate * (durMs / 1000)));
-    const buf = c.createBuffer(1, len, c.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
     const src = c.createBufferSource();
-    src.buffer = buf;
+    src.buffer = sharedNoise;
+    const filter = c.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(freq, t0);
+    if (endFreq) filter.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t0 + dur);
     const g = c.createGain();
-    g.gain.setValueAtTime(gain, t0);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + durMs / 1000);
-    src.connect(g);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain, t0 + Math.min(0.012, dur * 0.25));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(filter);
+    filter.connect(g);
     g.connect(c.destination);
-    src.start(t0);
+    const maxOffset = Math.max(0, sharedNoise.duration - dur - 0.01);
+    src.start(t0, Math.random() * maxOffset, dur + 0.01);
   });
 }
+
+function noise(durMs: number, gain = 0.08, delay = 0) {
+  filteredNoise(durMs, gain, delay);
+}
+
+/** Pentatonic crinkle ladder: every cascade step climbs in pitch like MatchThreeGame. */
+const POP_SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
 
 /** A short, non-tonal wooden tick built from a filtered transient and decaying resonances. */
 function woodTap() {
@@ -196,8 +226,48 @@ export const sfx = {
     tone(880, 80, { type: "square", gain: 0.06, delay: 130 });
   },
   invalid: () => tone(150, 150, { type: "sawtooth", gain: 0.06, slide: 105 }),
-  swap: () => tone(430, 55, { gain: 0.06, slide: 540 }),
-  pop: (combo = 0) => tone(480 + combo * 90, 95, { gain: 0.11, slide: 880 + combo * 90 }),
+  swap: () => {
+    filteredNoise(65, 0.032, 0, "bandpass", 1500, 2600);
+    tone(430, 55, { gain: 0.05, slide: 555 });
+  },
+  pop: (combo = 0) => {
+    const idx = Math.min(POP_SCALE.length - 1, Math.max(0, Math.floor(combo)));
+    const f = POP_SCALE[idx];
+    tone(f, 105, { type: "triangle", gain: 0.1, slide: f * 1.35 });
+    tone(f * 2, 75, { type: "sine", gain: 0.045, delay: 8, slide: f * 2.2 });
+    filteredNoise(44, 0.05, 0, "bandpass", 2300 + idx * 220, 1400);
+  },
+  /** Match-3 feel kit (synthesized; zero external audio assets). */
+  swapBack: () => {
+    tone(260, 85, { type: "triangle", gain: 0.065, slide: 175 });
+    tone(175, 75, { type: "sine", gain: 0.05, delay: 80, slide: 135 });
+  },
+  land: () => tone(145, 40, { type: "sine", gain: 0.03, slide: 98 }),
+  rocket: () => {
+    filteredNoise(165, 0.075, 0, "bandpass", 2200, 480);
+    tone(760, 145, { type: "sawtooth", gain: 0.035, slide: 210 });
+  },
+  bomb: () => {
+    tone(150, 215, { type: "sine", gain: 0.16, slide: 42 });
+    tone(86, 165, { type: "triangle", gain: 0.075, delay: 10, slide: 44 });
+    filteredNoise(190, 0.13, 0, "lowpass", 950, 140);
+  },
+  prism: () => {
+    [880, 1174.66, 1567.98, 2093].forEach((f, i) => tone(f, 115, { delay: i * 30, type: "triangle", gain: 0.055 }));
+    filteredNoise(160, 0.045, 0, "highpass", 3600);
+  },
+  propeller: () => {
+    [0, 45, 90].forEach((d, i) => tone(390 + i * 75, 42, { delay: d, type: "square", gain: 0.032, slide: 540 + i * 75 }));
+    filteredNoise(135, 0.04, 0, "bandpass", 1500, 2400);
+  },
+  special: () => {
+    tone(783.99, 95, { type: "triangle", gain: 0.07 });
+    tone(1174.66, 140, { type: "triangle", gain: 0.07, delay: 52 });
+  },
+  shuffle: () => {
+    tone(330, 170, { type: "triangle", gain: 0.06, slide: 760 });
+    filteredNoise(160, 0.04, 0, "bandpass", 1100, 2600);
+  },
   correct: () => [660, 880, 1105].forEach((f, i) => tone(f, 95, { delay: i * 75, gain: 0.08 })),
   wrong: () => tone(320, 130, { type: "sawtooth", gain: 0.06, slide: 175 }),
   opponentScore: () => {

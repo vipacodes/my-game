@@ -598,7 +598,14 @@ export async function roomView(roomId: number, userId: number | null) {
     : (room.game === "quiz" || room.game === "penalty" || room.game === "pool") && mod.view && gameState
     ? (mod.view as any)(gameState, null, now) // spectators only receive a sanitized public view
     : room.game === "match3" && mod.view && gameState
-    ? (mod.view as (state: unknown, seat: number, now: number) => unknown)(gameState, 0, now) // spectators watch seat 0 with clock/fx fields, not raw dual-board state
+    ? // Spectators watch seat 0 for the clock + FX, but must never receive that
+      // seat's refill RNG cursor / tile-id cursor: with them a spectator could
+      // replay the hidden opponent board move-for-move.
+      {
+        ...(mod.view as (state: unknown, seat: number, now: number) => Record<string, unknown>)(gameState, 0, now),
+        randState: null,
+        nextId: null,
+      }
     : gameState;
 
   return {

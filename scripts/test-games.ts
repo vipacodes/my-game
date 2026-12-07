@@ -24,6 +24,11 @@ import {
   densestClusterCenter,
   rngStep,
   isLegalSwap,
+  predictMatch3Swap,
+  boardFingerprint,
+  SWAP_ANIMATION_MS,
+  FALL_PER_CELL_MS,
+  FX_STAGE_TTL_MS,
   type Cell,
   type Special,
   type Match3State,
@@ -458,7 +463,10 @@ console.log("\n=== MATCH-3 ===");
 
   const v = match3View(s, 0, Date.now());
   check("view exposes score-attack mode without a target", v.mode === "score" && v.target === null);
-  check("view exposes 12×8 dimensions + timing constants", v.rows === 12 && v.cols === 8 && v.swapMs === 180 && v.hintDelayMs === 2000);
+  check(
+    "view exposes 12×8 dimensions + timing constants",
+    v.rows === 12 && v.cols === 8 && v.swapMs === SWAP_ANIMATION_MS && v.fallPerCellMs === FALL_PER_CELL_MS && v.hintDelayMs === 2000
+  );
   check("opponent's exact board is hidden", v.opponentBoard === null);
   check("seat 1 view does not receive seat 0's fx", match3View(s, 1, Date.now()).fx === null);
 }
@@ -936,7 +944,7 @@ console.log("\n=== PENALTY DUEL ===");
   check("five kicks each by default with a 15-second aim clock", penalty.init(2, cfg).config.kicksPerPlayer === 5 && penalty.init(2, cfg).config.turnMs === 15_000);
   check("host kick counts snap to 3, 5 or 10", penalty.init(2, { ...cfg, kicksPerPlayer: 4 }).config.kicksPerPlayer === 5 && penalty.init(2, { ...cfg, kicksPerPlayer: 9 }).config.kicksPerPlayer === 10);
   check("seed assigns a balanced first shooter", s.firstShooter === 0 && penalty.init(3, cfg).firstShooter === 1);
-  check("flight time shrinks as power rises", penaltyFlightMs(0) === 1500 && penaltyFlightMs(1) === 750);
+  check("flight time shrinks as power rises", penaltyFlightMs(0) === 1700 && penaltyFlightMs(1) === 900);
   const ballStart = penaltyBallAt({ x: 0.1, y: 0.1 }, 0.8, 0);
   const ballEnd = penaltyBallAt({ x: 0.1, y: 0.1 }, 0.8, 1);
   check("shared ball flight runs spot -> target", ballStart.x === 0.5 && ballStart.z === 0 && Math.abs(ballEnd.x - 0.1) < 1e-9 && ballEnd.z === 1 && Math.abs(ballEnd.y - 0.1) < 1e-9);
@@ -950,6 +958,16 @@ console.log("\n=== PENALTY DUEL ===");
     earlySaveRejected = true;
   }
   check("the keeper cannot dive before the shot is taken", earlySaveRejected);
+  check("the shootout opens with a keeper countdown phase", s.phase === "ready");
+  let shooterGuardRejected = false;
+  try {
+    penalty.action(s, 0, actor(0), { type: "ready", target: { x: 0.2, y: 0.55 }, kickIndex: 0 }, clock);
+  } catch {
+    shooterGuardRejected = true;
+  }
+  check("the shooter cannot take guard", shooterGuardRejected);
+  penalty.action(s, 1, actor(1), { type: "ready", target: { x: 0.15, y: 0.55 }, kickIndex: 0 }, clock);
+  check("the keeper sets guard position during the countdown", s.keeperStart.x === 0.15);
   let keeperShotRejected = false;
   try {
     penalty.action(s, 1, actor(1), { type: "shoot", target: { x: 0.5, y: 0.5 }, power: 0.5, kickIndex: 0 }, clock);
@@ -966,6 +984,11 @@ console.log("\n=== PENALTY DUEL ===");
     effort = 0.85,
     saveDelay = 30,
   ) => {
+    if (state.phase === "ready") {
+      const readyEnd = state.deadlineAt;
+      penalty.tick?.(state, readyEnd + 1);
+      clock = readyEnd + 500;
+    }
     const idx = state.kicksTaken[0] + state.kicksTaken[1];
     const kicker = (idx % 2 === 0 ? state.firstShooter : 1 - state.firstShooter) as Seat;
     const keeper = (1 - kicker) as Seat;
@@ -982,6 +1005,9 @@ console.log("\n=== PENALTY DUEL ===");
   };
 
   // Flight phase: the locked shot becomes public ball flight for everyone.
+  const readyEndS = s.deadlineAt;
+  penalty.tick?.(s, readyEndS + 1);
+  clock = readyEndS + 500;
   penalty.action(s, 0, actor(0), { type: "shoot", target: { x: 0.08, y: 0.12 }, power: 0.75, kickIndex: 0 }, clock);
   check("shooting starts the flight phase", s.phase === "flight" && s.flightAt === clock && s.flightMs === penaltyFlightMs(0.75));
   const keeperFlightView = penaltyView(s, 1, clock + 40);
@@ -997,14 +1023,15 @@ console.log("\n=== PENALTY DUEL ===");
   }
   check("a second shot cannot be submitted during flight", secondShotRejected);
 
-  penalty.action(s, 1, actor(1), { type: "save", target: { x: 0.08, y: 0.12 }, effort: 0.9, kickIndex: 0 }, clock + 30);
-  let secondSaveRejected = false;
+  penalty.action(s, 1, actor(1), { type: "save", target: { x: 0.92, y: 0.88 }, effort: 0.9, kickIndex: 0 }, clock + 30);
+  let adjustmentAccepted = true;
   try {
-    penalty.action(s, 1, actor(1), { type: "save", target: { x: 0.9, y: 0.9 }, effort: 0.9, kickIndex: 0 }, clock + 40);
+    // Keeper reads the flight and corrects the dive mid-air.
+    penalty.action(s, 1, actor(1), { type: "save", target: { x: 0.08, y: 0.12 }, effort: 0.9, kickIndex: 0 }, clock + 40);
   } catch {
-    secondSaveRejected = true;
+    adjustmentAccepted = false;
   }
-  check("only one dive per kick may be committed", secondSaveRejected);
+  check("the keeper may adjust the dive during flight", adjustmentAccepted);
   penalty.tick?.(s, clock + s.flightMs + 401);
   check("a keeper who reads the flight and reaches the ball saves it (+1 keeper point)", s.kicksLog[0]?.outcome === "saved" && s.points[1] === 1 && s.points[0] === 0);
   const revealEnd0 = s.deadlineAt;
@@ -1029,6 +1056,20 @@ console.log("\n=== PENALTY DUEL ===");
   // Fingertips on a rocket: touch is not a save when the ball spins in anyway.
   const deflected = playKick(s, { x: 0.12, y: 0.2 }, 0.92, { x: 0.25, y: 0.2 }, 0.5, 20);
   check("a weak fingertip touch on a powerful shot still ends in a goal", deflected?.outcome === "goal" && /deflected in/i.test(deflected?.reason ?? ""));
+
+  // Continuous tracking: updates streamed during flight move the glove for real.
+  {
+    const track = penalty.init(2, { ...cfg, kicksPerPlayer: 10 });
+    const trackReadyEnd = track.deadlineAt;
+    penalty.tick?.(track, trackReadyEnd + 1);
+    const t0 = trackReadyEnd + 500;
+    penalty.action(track, 0, actor(0), { type: "shoot", target: { x: 0.08, y: 0.12 }, power: 0.5, kickIndex: 0 }, t0);
+    penalty.action(track, 1, actor(1), { type: "save", target: { x: 0.5, y: 0.55 }, effort: 0.6, kickIndex: 0 }, t0 + 80);
+    penalty.action(track, 1, actor(1), { type: "save", target: { x: 0.2, y: 0.3 }, effort: 0.8, kickIndex: 0 }, t0 + 250);
+    penalty.action(track, 1, actor(1), { type: "save", target: { x: 0.08, y: 0.12 }, effort: 0.9, kickIndex: 0 }, t0 + 450);
+    penalty.tick?.(track, t0 + penaltyFlightMs(0.5) + 401);
+    check("tracking the ball through flight gets the keeper there in time", track.kicksLog[0]?.outcome === "saved" && track.points[1] === 1);
+  }
 
   // Woodwork and misses score nothing for either player.
   const postKick = playKick(s, { x: -0.02, y: 0.45 }, 0.6, { x: 0.5, y: 0.55 }, 0.8);
@@ -1071,7 +1112,8 @@ console.log("\n=== PENALTY DUEL ===");
 
   // Aim-clock expiry and stale intents.
   const timed = penalty.init(2, { kicksPerPlayer: 5, turnMs: 5_000, suddenDeath: true });
-  penalty.tick?.(timed, timed.deadlineAt + 1);
+  penalty.tick?.(timed, timed.deadlineAt + 1); // countdown -> aim
+  penalty.tick?.(timed, timed.deadlineAt + 1); // aim expiry
   check("an expired shooter is charged a miss by the server clock", timed.kicksLog[0]?.shot.timedOut === true && timed.kicksLog[0]?.outcome === "miss" && timed.phase === "reveal");
   const nextShooter = (1 - timed.firstShooter) as Seat;
   let staleRejected = false;
@@ -1081,6 +1123,18 @@ console.log("\n=== PENALTY DUEL ===");
     staleRejected = true;
   }
   check("a swipe from an expired kick cannot play into the next kick", staleRejected && timed.pending.shot === null && timed.kicksLog.length === 1);
+
+  // Guard positioning: taking guard on the shot side saves without a dive.
+  {
+    const guard = penalty.init(2, { ...cfg, kicksPerPlayer: 10 });
+    const readyDeadline = guard.deadlineAt;
+    penalty.action(guard, 1, actor(1), { type: "ready", target: { x: 0.12, y: 0.55 }, kickIndex: 0 }, readyDeadline - 1000);
+    penalty.tick?.(guard, readyDeadline + 1);
+    const shootAt = guard.deadlineAt - 1000;
+    penalty.action(guard, 0, actor(0), { type: "shoot", target: { x: 0.12, y: 0.5 }, power: 0.4, kickIndex: 0 }, shootAt);
+    penalty.tick?.(guard, shootAt + penaltyFlightMs(0.4) + 401);
+    check("a keeper who takes guard on the shot side saves without diving", guard.kicksLog[0]?.outcome === "saved" && guard.points[1] === 1);
+  }
 
   const resign = penalty.init(2, cfg);
   penalty.action(resign, 0, actor(0), { type: "resign" }, Date.now() + 100);
@@ -1600,6 +1654,183 @@ console.log("\n=== MATCH-3 DIRECT COMBOS ===");
     const st0 = fx.stages[0];
     const both = areaGone(st0, 1, 1, 3, 3) && areaGone(st0, 8, 4, 10, 6);
     check("Propeller + Propeller = DOUBLE STRIKE on two non-overlapping clusters", fx.combo === "DOUBLE STRIKE" && both && nulls(st0) === 20, `nulls=${nulls(st0)}, combo=${fx.combo}`);
+  }
+}
+
+// -------------------------- MATCH-3 INSTANT PREDICTION & BLAST FX METADATA
+console.log("\n=== MATCH-3 INSTANT PREDICTION & BLAST FX ===");
+{
+  // 1. Bit-exact parity over many consecutive live swaps (cascades, spawns, refills).
+  let movesChecked = 0;
+  let multiWave = 0;
+  for (const seed of [11, 42, 777, 2026, 9090]) {
+    const s = match3.init(seed, { ...match3.defaults, seconds: 300 });
+    const t0 = Date.now();
+    s.startedAt = t0;
+    s.deadline = t0 + 300_000;
+    for (let step = 0; step < 8; step++) {
+      const now = t0 + step * 900 + 120;
+      const mv = findValidSwaps(s.boards[0])[step % 3 === 0 ? 0 : (step * 7) % findValidSwaps(s.boards[0]).length];
+      if (!mv) break;
+      // Detached JSON snapshot — exactly what the browser receives over HTTP
+      // (in-process match3View shares `s.boards[0]`, which `action` then mutates).
+      const viewBefore = JSON.stringify(match3View(s, 0, now));
+      const detached = JSON.parse(viewBefore) as ReturnType<typeof match3View>;
+      const pred = predictMatch3Swap(detached, mv.from, mv.to, now);
+      match3.action(s, 0, actor(0), { from: mv.from, to: mv.to }, now);
+      movesChecked++;
+      if ((s.fx?.maxChain ?? 0) >= 2) multiWave++;
+      const same =
+        JSON.stringify(detached) === viewBefore && // prediction never mutates its input
+        boardFingerprint(pred.board) === boardFingerprint(s.boards[0]) &&
+        pred.scores[0] === s.scores[0] &&
+        pred.randState === s.randStates[0] &&
+        pred.nextId === s.nextIds![0] &&
+        pred.fx?.seq === s.fx?.seq &&
+        JSON.stringify(pred.fx?.stages) === JSON.stringify(s.fx?.stages) &&
+        JSON.stringify(pred.fx?.steps) === JSON.stringify(s.fx?.steps);
+      if (!same) {
+        check(`prediction parity seed=${seed} step=${step}`, false, "predicted state diverged from server action");
+        break;
+      }
+      // Every clear stage nulls exactly the gems listed in `popped`.
+      for (let k = 0; k < s.fx!.steps.length; k++) {
+        const nullCount = s.fx!.stages[k * 2].flat().filter((x) => x === null).length;
+        if (s.fx!.steps[k].popped?.length !== nullCount) {
+          check("step popped list matches nulled cells", false, `step ${k}: popped=${s.fx!.steps[k].popped?.length} nulls=${nullCount}`);
+          break;
+        }
+      }
+    }
+  }
+  check(`client prediction is bit-exact with server action (${movesChecked} swaps, ${multiWave} cascades)`, movesChecked >= 35);
+
+  // 2. Concurrent opponent move between snapshot and commit: board/score/refill still match.
+  {
+    const now = Date.now();
+    const s = match3.init(31337, { ...match3.defaults, seconds: 300 });
+    s.deadline = now + 300_000;
+    const view = match3View(s, 0, now);
+    const mine = findValidSwaps(s.boards[0])[0];
+    const pred = predictMatch3Swap(view, mine.from, mine.to, now + 10);
+    const theirs = findValidSwaps(s.boards[1])[1] ?? findValidSwaps(s.boards[1])[0];
+    match3.action(s, 1, actor(1), { from: theirs.from, to: theirs.to }, now + 5);
+    match3.action(s, 0, actor(0), { from: mine.from, to: mine.to }, now + 10);
+    check(
+      "opponent move between predict & commit keeps my board/score/RNG identical",
+      boardFingerprint(pred.board) === boardFingerprint(s.boards[0]) &&
+        pred.scores[0] === s.scores[0] &&
+        pred.randState === s.randStates[0] &&
+        pred.nextId === s.nextIds![0] &&
+        s.fx!.seq === pred.fx!.seq + 1
+    );
+  }
+
+  // 3. Direct combos + blast descriptors & prediction parity on special boards.
+  const checker = (): Match3State => {
+    const st = match3.init(5150, { ...match3.defaults, seconds: 90 });
+    st.deadline = Date.now() + 90_000;
+    for (let r = 0; r < 12; r++)
+      for (let c = 0; c < 8; c++) st.boards[0][r][c] = { c: 4 + ((r + c) % 2), s: null, id: r * 8 + c + 1 };
+    return st;
+  };
+  const nulls = (b: (Cell | null)[][]) => b.flat().filter((x) => x === null).length;
+  const parityCombo = (
+    st: Match3State,
+    from: [number, number],
+    to: [number, number]
+  ): Match3Fx => {
+    const now = Date.now();
+    const pred = predictMatch3Swap(JSON.parse(JSON.stringify(match3View(st, 0, now))), from, to, now);
+    match3.action(st, 0, actor(0), { from, to }, now);
+    check(
+      `${st.fx?.combo}: direct combo prediction matches server`,
+      boardFingerprint(pred.board) === boardFingerprint(st.boards[0]) &&
+        pred.scores[0] === st.scores[0] &&
+        JSON.stringify(pred.fx) === JSON.stringify(st.fx)
+    );
+    return st.fx!;
+  };
+
+  {
+    const st = checker();
+    st.boards[0][5][3] = { c: 1, s: "row", id: 900 };
+    st.boards[0][5][4] = { c: 2, s: "bomb", id: 901 };
+    const fx = parityCombo(st, [5, 3], [5, 4]);
+    const b = fx.steps[0].blasts[0];
+    check(
+      "MEGA CROSS emits 3 swept rows + 3 swept cols",
+      fx.combo === "MEGA CROSS" && b.rows?.join() === "4,5,6" && b.cols?.join() === "3,4,5" && fx.swap?.to.join() === "5,4"
+    );
+    check("MEGA CROSS popped list covers all 51 cleared gems", fx.steps[0].popped?.length === 51 && nulls(fx.stages[0]) === 51);
+  }
+  {
+    const st = checker();
+    st.boards[0][5][3] = { c: 1, s: "bomb", id: 900 };
+    st.boards[0][5][4] = { c: 2, s: "bomb", id: 901 };
+    const fx = parityCombo(st, [5, 3], [5, 4]);
+    check("MEGA TNT emits true 5×5 radius=2 shockwave", fx.steps[0].blasts[0]?.radius === 2);
+  }
+  {
+    const st = checker();
+    st.boards[0][4][3] = { c: 1, s: "ball", id: 900 };
+    st.boards[0][4][4] = { c: 0, s: null, id: 901 };
+    st.boards[0][1][1] = { c: 0, s: null, id: 902 };
+    st.boards[0][7][5] = { c: 0, s: null, id: 903 };
+    const fx = parityCombo(st, [4, 3], [4, 4]);
+    const b = fx.steps[0].blasts[0];
+    check("COLOUR WIPE carries target colour + lightning arc targets", b.colour === 0 && (b.targets?.length ?? 0) >= 3);
+  }
+  {
+    const st = checker();
+    for (const [r, c] of [[5, 4], [5, 5], [6, 5], [6, 6], [7, 4], [7, 6]] as const) st.boards[0][r][c] = { c: 2, s: null, id: r * 8 + c + 1 };
+    st.boards[0][3][2] = { c: 1, s: "prop", id: 900 };
+    st.boards[0][3][3] = { c: 0, s: "bomb", id: 901 };
+    const fx = parityCombo(st, [3, 2], [3, 3]);
+    const propBlast = fx.steps[0].blasts.find((x) => x.kind === "prop");
+    const nuke = fx.steps[0].blasts.find((x) => x.kind === "bomb");
+    check(
+      "Propeller flight starts at swap & impacts the target cluster (not its old cell)",
+      propBlast?.from?.join() === "3,3" && propBlast.at.join() === "6,5" && nuke?.radius === 2 && nuke.at.join() === "6,5",
+      JSON.stringify(fx.steps[0].blasts)
+    );
+  }
+
+  // 4. Stale replay trimming: token & score remain, heavy stage snapshots drop after TTL.
+  {
+    const now = Date.now();
+    const st = match3.init(8080, { ...match3.defaults, seconds: 300 });
+    st.deadline = now + 300_000;
+    const mv = findValidSwaps(st.boards[0])[0];
+    match3.action(st, 0, actor(0), { from: mv.from, to: mv.to }, now);
+    const fresh = match3View(st, 0, now + 500);
+    const stale = match3View(st, 0, now + FX_STAGE_TTL_MS + 10);
+    check(
+      "view ships stages while fresh & trims them after TTL",
+      (fresh.fx?.stages.length ?? 0) >= 2 &&
+        stale.fx?.stages.length === 0 &&
+        stale.fx?.seq === fresh.fx?.seq &&
+        stale.fx?.totalGain === fresh.fx?.totalGain &&
+        JSON.stringify(stale).length < JSON.stringify(fresh).length / 2
+    );
+  }
+
+  // 5. Illegal prediction throws without touching the view.
+  {
+    const st = match3.init(4242, { ...match3.defaults, seconds: 90 });
+    const view = match3View(st, 0, Date.now());
+    const before = JSON.stringify(view);
+    let bad: [number, number][] | null = null;
+    for (let r = 0; r < 12 && !bad; r++)
+      for (let c = 0; c < 7 && !bad; c++)
+        if (!isLegalSwap(view.board, [r, c], [r, c + 1])) bad = [[r, c], [r, c + 1]];
+    let threw = false;
+    try {
+      if (bad) predictMatch3Swap(view, bad[0] as [number, number], bad[1] as [number, number], Date.now());
+    } catch {
+      threw = true;
+    }
+    check("illegal prediction throws & leaves view untouched", threw && JSON.stringify(view) === before);
   }
 }
 

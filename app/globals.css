@@ -316,8 +316,8 @@ body {
 }
 
 /* --- Gem Rush (MatchThreeGame-guided) board motion --- */
-/* Mobile: full available width. Desktop: cap width from viewport height so all
-   12 rows + the score HUD fit above the fold without crushing laptop screens. */
+/* Mobile: full available width inside the compact live shell. Desktop: size
+   from viewport height so all 12 rows + the compact HUD stay above the fold. */
 .gr-board-shell {
   width: 100%;
   max-width: min(100%, 430px);
@@ -325,105 +325,182 @@ body {
 }
 @media (min-width: 1024px) {
   .gr-board-shell {
-    /* Site nav + play card + match header + score/timer HUD sit ~400px above
-       the board; reserve ~440px so all 12 rows stay above the laptop fold. */
-    max-width: clamp(250px, calc((100dvh - 440px) * 0.6667), 440px);
+    max-width: clamp(360px, calc((100dvh - 300px) * 0.6667), 452px);
   }
 }
 
-/* Invalid swap: slide to the neighbour by 50%, then undo back to origin
-   (ShapesManager.FindMatchesAndCollapse -> DOMove out + DOMove back). */
+/* Valid swap: ONE continuous slide from drag offset (or 0) into the target
+   cell. The board only commits swapped data when this tween completes. */
+@keyframes gr-swap-to {
+  from { transform: translate3d(var(--from-x, 0%), var(--from-y, 0%), 0); }
+  to { transform: translate3d(var(--to-x, 0%), var(--to-y, 0%), 0); }
+}
+
+/* Direct-manipulation drag: pointermove writes two CSS vars on the touched cell
+   (and on the grid, for the pulled neighbour), so the gem follows the finger
+   with zero React renders while the dragged tile is scaled up. */
+.gr-drag-piece {
+  z-index: 40;
+  transform: translate3d(var(--drag-x, 0px), var(--drag-y, 0px), 0);
+  will-change: transform;
+}
+.gr-drag-piece > span {
+  transform: scale(1.08);
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55)) brightness(1.1);
+}
+.gr-drag-piece > span > span {
+  transition: transform 60ms linear;
+}
+.gr-drag-neighbour {
+  transform: translate3d(calc(var(--drag-x, 0px) * -0.32), calc(var(--drag-y, 0px) * -0.32), 0);
+  will-change: transform;
+}
+.gr-drag-neighbour > span {
+  filter: brightness(0.92);
+}
+@keyframes gr-drag-release {
+  from { transform: translate3d(var(--rel-x, 0px), var(--rel-y, 0px), 0) scale(1.04); }
+  70% { transform: translate3d(0, 0, 0) scale(0.97); }
+  to { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* Invalid swap: slide toward the neighbour then spring back (reference undo). */
 @keyframes gr-swap-back {
-  0%, 100% {
-    transform: translate(0, 0);
-  }
-  50% {
-    transform: translate(var(--sx, 0%), var(--sy, 0%));
-  }
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  42% { transform: translate3d(var(--sx, 0%), var(--sy, 0%), 0) scale(0.96); }
+  68% { transform: translate3d(var(--sx, 0%), var(--sy, 0%), 0) scale(0.97); }
 }
 @utility animate-swap-back {
-  animation: gr-swap-back var(--swap-back-dur, 360ms) ease-in-out;
+  animation: gr-swap-back var(--swap-back-dur, 240ms) ease-in-out;
 }
 
-/* Gravity + ceiling refill: tile falls from its previous row (or above the
-   ceiling for fresh spawns), timed by distance like 0.05s * maxDistance. */
+/* Matched gem pops in its own colour while gravity starts after POP_LEAD_MS —
+   like the reference removing candy immediately while its 0.3s explosion runs. */
+@keyframes gr-gem-pop {
+  0% { transform: scale(1); opacity: 1; }
+  26% { transform: scale(1.24); opacity: 1; }
+  62% { transform: scale(0.72); opacity: 0.9; }
+  100% { transform: scale(0.1); opacity: 0; }
+}
+@keyframes gr-pop-ring {
+  0% { transform: scale(0.45); opacity: 0.95; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+
+/* Gravity translation (outer) + impact squash (inner) compose without fighting
+   over one transform property. */
 @keyframes gr-fall {
-  0% {
-    transform: translate(var(--fx, 0%), var(--fy, -100%));
-  }
-  85% {
-    transform: translate(0, 0);
-  }
-  93% {
-    transform: translate(0, 4%) scaleY(0.94);
-  }
-  100% {
-    transform: translate(0, 0) scaleY(1);
-  }
+  0% { transform: translate3d(var(--fx, 0%), var(--fy, -100%), 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+@keyframes gr-land-squash {
+  0%, 80% { transform: scale(1, 1); }
+  89% { transform: scale(1.08, 0.89); }
+  100% { transform: scale(1, 1); }
 }
 @utility animate-fall {
-  animation: gr-fall var(--fall-dur, 200ms) cubic-bezier(0.3, 0.05, 0.35, 1) both;
+  animation: gr-fall var(--fall-dur, 200ms) cubic-bezier(0.42, 0.02, 0.72, 0.38) var(--fall-delay, 0ms) both;
 }
 
-/* Idle hint pulse (Utilities.AnimatePotentialMatches: 1 -> 0.3 -> 1 opacity). */
+/* Idle hint pulse (Utilities.AnimatePotentialMatches: 1 -> 0.35 -> 1 opacity;
+   opacity-only so all hinted gems stay on the compositor). */
 @keyframes gr-hint {
-  0%, 100% {
-    opacity: 1;
-    filter: brightness(1);
-  }
-  50% {
-    opacity: 0.38;
-    filter: brightness(1.35);
-  }
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.42; transform: scale(0.92); }
 }
 @utility animate-hint {
-  animation: gr-hint 850ms ease-in-out infinite;
+  animation: gr-hint 800ms ease-in-out infinite;
 }
 
 @keyframes gr-callout {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -38%) scale(0.72);
-  }
-  16% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1.08);
-  }
-  76% {
-    opacity: 1;
-    transform: translate(-50%, -55%) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -70%) scale(0.96);
-  }
+  0% { opacity: 0; transform: translate(-50%, -36%) scale(0.7); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+  72% { opacity: 1; transform: translate(-50%, -55%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -72%) scale(0.96); }
 }
 @utility animate-callout {
-  animation: gr-callout var(--callout-dur, 900ms) cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+  animation: gr-callout var(--callout-dur, 820ms) cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
 }
 
 @keyframes gr-beam-h {
-  0% { opacity: 0.95; transform: scaleX(0.15); }
+  0% { opacity: 1; transform: scaleX(0.08); }
+  42% { opacity: 1; transform: scaleX(1); }
   100% { opacity: 0; transform: scaleX(1); }
 }
 @keyframes gr-beam-v {
-  0% { opacity: 0.95; transform: scaleY(0.15); }
+  0% { opacity: 1; transform: scaleY(0.08); }
+  42% { opacity: 1; transform: scaleY(1); }
   100% { opacity: 0; transform: scaleY(1); }
 }
 @utility animate-beam-h {
-  animation: gr-beam-h 300ms ease-out forwards;
+  animation: gr-beam-h 270ms cubic-bezier(0.16, 0.8, 0.3, 1) forwards;
 }
 @utility animate-beam-v {
-  animation: gr-beam-v 300ms ease-out forwards;
+  animation: gr-beam-v 270ms cubic-bezier(0.16, 0.8, 0.3, 1) forwards;
+}
+
+@keyframes gr-shock {
+  0% { transform: scale(0.3); opacity: 0.95; }
+  45% { transform: scale(1); opacity: 0.75; }
+  100% { transform: scale(1.18); opacity: 0; }
+}
+@keyframes gr-zap {
+  0% { stroke-dashoffset: 1; opacity: 0; }
+  18% { stroke-dashoffset: 0; opacity: 1; }
+  70% { stroke-dashoffset: 0; opacity: 0.9; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes gr-fly-prop {
+  0% { transform: translate3d(0, 0, 0) scale(1.05); opacity: 1; }
+  50% { transform: translate3d(calc(var(--fly-x, 0%) * 0.5), calc(var(--fly-y, 0%) * 0.5 - 22%), 0) scale(1.22); opacity: 1; }
+  100% { transform: translate3d(var(--fly-x, 0%), var(--fly-y, 0%), 0) scale(1.05); opacity: 0.95; }
+}
+@keyframes gr-spawn-ring {
+  0% { transform: scale(0.35) rotate(-30deg); opacity: 1; }
+  65% { transform: scale(1.35) rotate(8deg); opacity: 0.85; }
+  100% { transform: scale(1.6) rotate(12deg); opacity: 0; }
+}
+@keyframes gr-score-pop {
+  0% { transform: translate(-50%, 0) scale(0.75); opacity: 0; }
+  18% { transform: translate(-50%, -6px) scale(1.08); opacity: 1; }
+  100% { transform: translate(-50%, -30px) scale(1); opacity: 0; }
+}
+@keyframes gr-kick {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  22% { transform: translate3d(calc(var(--kick, 3px) * -1), calc(var(--kick, 3px) * 0.6), 0); }
+  48% { transform: translate3d(var(--kick, 3px), calc(var(--kick, 3px) * -0.5), 0); }
+  74% { transform: translate3d(calc(var(--kick, 3px) * -0.45), 0, 0); }
+}
+@keyframes gr-prism-rotate {
+  to { transform: rotate(360deg); }
+}
+.gr-prism-spin {
+  transform-box: view-box;
+  transform-origin: 24px 24px;
+  animation: gr-prism-rotate 7s linear infinite;
+}
+.gr-prop-spin {
+  transform-box: view-box;
+  transform-origin: 24px 24px;
+  animation: gr-prism-rotate 1.7s linear infinite;
+}
+@keyframes gr-fuse-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.gr-fuse-spark {
+  transform-box: view-box;
+  transform-origin: 31px 7.2px;
+  animation: gr-fuse-blink 420ms ease-in-out infinite alternate;
 }
 
 @keyframes gr-reshuffle {
-  0% { transform: scale(0.6) rotate(-90deg); opacity: 0.4; }
-  70% { transform: scale(1.08) rotate(6deg); opacity: 1; }
+  0% { transform: scale(0.72) rotate(-70deg); opacity: 0.35; }
+  65% { transform: scale(1.07) rotate(6deg); opacity: 1; }
   100% { transform: scale(1) rotate(0deg); opacity: 1; }
 }
 @utility animate-reshuffle {
-  animation: gr-reshuffle 360ms cubic-bezier(0.2, 0.8, 0.3, 1.2);
+  animation: gr-reshuffle 300ms cubic-bezier(0.2, 0.8, 0.3, 1.2);
 }
 
 @keyframes tp-float {

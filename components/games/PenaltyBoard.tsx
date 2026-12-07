@@ -86,8 +86,9 @@ function KeeperFigure({
   const gx = clamp((diveTarget.x - 0.5) * 2, -1.25, 1.25);
   const gy = clamp((diveTarget.y - 0.55) * 2, -1.25, 1.25);
   const gloveC = { x: gx * 60 * b, y: -118 + -gy * 46 * b };
-  const gloveL = { x: lerp(-42, gloveC.x - 13, b), y: lerp(-104, gloveC.y, b) };
-  const gloveR = { x: lerp(42, gloveC.x + 13, b), y: lerp(-104, gloveC.y, b) };
+  // Ready stance: arms spread wide like a keeper taking guard.
+  const gloveL = { x: lerp(-58, gloveC.x - 13, b), y: lerp(-112, gloveC.y, b) };
+  const gloveR = { x: lerp(58, gloveC.x + 13, b), y: lerp(-112, gloveC.y, b) };
   const rotate = clamp(gx * 34, -42, 42) * b;
   const tx = clamp(gx * 88, -105, 105) * b * scale;
   const ty = clamp(-gy * 34, -46, 30) * b * scale;
@@ -115,7 +116,7 @@ function KeeperFigure({
         <rect x="-27" y="-126" width="54" height="7" fill="#c9f04b" opacity="0.85" />
         {/* head */}
         <circle cx="0" cy="-172" r="13" fill="#d9a066" />
-        <path d="M-13 -174 A13 13 0 0 1 13 -174 L13 -178 A13 13 0 0 0 -13 -178 Z" fill="#20242b" />
+        <path d="M-13 -172 A13 13 0 0 1 13 -172 Z" fill="#20242b" />
         {/* arms + gloves */}
         <path d={`M-23 -146 L${gloveL.x} ${gloveL.y}`} stroke={kit} strokeWidth="10" strokeLinecap="round" />
         <path d={`M23 -146 L${gloveR.x} ${gloveR.y}`} stroke={kit} strokeWidth="10" strokeLinecap="round" />
@@ -166,7 +167,7 @@ function StrikerFigure({
       <path d="M25 -156 L42 -112" stroke={backView ? "#d9a066" : "#10382b"} strokeWidth="10" strokeLinecap="round" />
       {/* head */}
       <circle cx="0" cy="-180" r="13" fill="#d9a066" />
-      <path d="M-13 -182 A13 13 0 0 1 13 -182 L13 -186 A13 13 0 0 0 -13 -186 Z" fill="#6b4a2b" />
+      <path d="M-13 -180 A13 13 0 0 1 13 -180 Z" fill="#6b4a2b" />
     </g>
   );
 }
@@ -307,11 +308,14 @@ export function PenaltyBoard({
   const gs = view?.gameState;
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [drag, setDrag] = useState<{
-    kind: "shoot" | "save";
+    kind: "shoot" | "save" | "ready";
     id: number;
+    kick: number;
     start: Pt;
     cur: Pt;
   } | null>(null);
+  const lastSaveSubmitRef = useRef(0);
+  const [trail, setTrail] = useState<{ x: number; y: number; r: number }[]>([]);
   const [kbAim, setKbAim] = useState<PlanePt>({ x: 0.5, y: 0.45 });
   const [kbPower, setKbPower] = useState(0.65);
   const [kbActive, setKbActive] = useState(false);
@@ -333,16 +337,31 @@ export function PenaltyBoard({
     phase === "aim" ? gs?.phaseMsLeft : null,
     `${kickIndex}:${phase}`
   );
+  const readyRemaining = useCountdown(
+    phase === "ready" ? gs?.phaseMsLeft : null,
+    `${kickIndex}:${phase}`
+  );
 
   /* Flight animation clock, rebased onto the server's clock via gs.now. */
   const offsetRef = useRef(0);
   useEffect(() => {
     if (!flight || !flightKey) return;
     offsetRef.current = (gs?.now ?? Date.now()) - Date.now();
+    setTrail([]);
+    const spotC = keeperCam ? SPOT_K : SPOT_S;
+    const spotR0 = keeperCam ? 7 : 27;
+    const goalR0 = keeperCam ? 31 : 12.5;
     let raf = 0;
     const step = () => {
       const elapsed = Date.now() + offsetRef.current - flight.flightAt;
-      setFlightT(clamp(elapsed / Math.max(1, flight.flightMs), 0, 1));
+      const t = clamp(elapsed / Math.max(1, flight.flightMs), 0, 1);
+      setFlightT(t);
+      const bp = penaltyBallAt(flight.target, flight.power, t);
+      const endNow = keeperCam ? planeToKeeper(bp) : planeToStriker(bp);
+      const depth = Math.pow(Math.max(0, bp.z), 0.92);
+      setTrail((prev) =>
+        [...prev.slice(-11), { x: lerp(spotC.x, endNow.x, depth), y: lerp(spotC.y, endNow.y, depth), r: lerp(spotR0, goalR0, bp.z) }]
+      );
       if (elapsed < flight.flightMs + 60) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
@@ -395,7 +414,8 @@ export function PenaltyBoard({
   const kicksLog: any[] = gs.kicksLog ?? [];
   const canShoot = !!gs.canShoot && !busy;
   const canSave = !!gs.canSave && !busy;
-  const interactive = canShoot || canSave;
+  const readyRole = phase === "ready" && !!myRole;
+  const interactive = canShoot || canSave || readyRole;
 
   /* ---------------------------------------------------------- ball position */
   const spot = keeperCam ? SPOT_K : SPOT_S;
@@ -457,11 +477,15 @@ export function PenaltyBoard({
     swing = 1;
   }
 
+  /* Keeper guard position: live drag preview wins, else server state. */
+  const startX =
+    drag?.kind === "ready" ? keeperToPlane(drag.cur).x : ((gs.keeperStart?.x as number | undefined) ?? 0.5);
+
   /* -------------------------------------------------------- keeper posing */
   let keeperBlend = 0;
   let keeperTarget: PlanePt = { x: 0.5, y: 0.55 };
   if (phase === "flight" && drag?.kind === "save") {
-    keeperBlend = 0.55;
+    keeperBlend = 0.85;
     keeperTarget = keeperToPlane(drag.cur);
   } else if (phase === "flight" && keeperCam && myDive) {
     keeperBlend = 1;
@@ -490,9 +514,27 @@ export function PenaltyBoard({
       ? keeperToPlane(drag.cur)
       : strikerToPlane(drag.cur)
     : null;
+  // Power comes from how far you pull/flick from where your finger landed:
+  // a short pull places the shot, a long flick rockets it — the aim point
+  // itself stays wherever you release.
   const dragPower = drag
-    ? clamp(Math.hypot(drag.cur.x - SPOT_S.x, drag.cur.y - SPOT_S.y) / 430, 0.05, 1)
+    ? clamp(Math.hypot(drag.cur.x - drag.start.x, drag.cur.y - drag.start.y) / 320, 0.15, 1)
     : 0;
+
+  function submitSave(plane: PlanePt, kick: number) {
+    const effort = clamp(Math.hypot(plane.x - 0.5, (plane.y - 0.55) * 1.35) / 0.78, 0.3, 1);
+    lastSaveSubmitRef.current = Date.now();
+    void onAct({ type: "save", target: { x: r3(plane.x), y: r3(plane.y) }, effort: Math.round(effort * 100) / 100, kickIndex: kick });
+  }
+
+  function submitReady(plane: PlanePt, kick: number) {
+    lastSaveSubmitRef.current = Date.now();
+    void onAct({
+      type: "ready",
+      target: { x: r3(clamp(plane.x, 0.12, 0.88)), y: 0.55 },
+      kickIndex: kick,
+    });
+  }
 
   function onPointerDown(e: React.PointerEvent) {
     if (!interactive || drag) return;
@@ -502,26 +544,62 @@ export function PenaltyBoard({
     } catch {
       /* synthetic or already-released pointer — drag still tracks via move/up */
     }
-    setDrag({ kind: canShoot ? "shoot" : "save", id: e.pointerId, start: clientToScene(e), cur: clientToScene(e) });
+    const start = clientToScene(e);
+    const kind = canShoot || (phase === "ready" && myRole === "shooter") ? "shoot" : phase === "ready" ? "ready" : "save";
+    setDrag({ kind, id: e.pointerId, kick: kickIndex, start, cur: start });
+    if (kind === "save") {
+      // Tracking starts on touch-down, not on release: the server chases
+      // every update at capped speed, so early commitment is real movement.
+      const plane = keeperToPlane(start);
+      setMyDive({ target: plane, at: Date.now() + offsetRef.current });
+      submitSave(plane, kickIndex);
+    } else if (kind === "ready" && myRole === "keeper") {
+      submitReady(keeperToPlane(start), kickIndex);
+    }
   }
   function onPointerMove(e: React.PointerEvent) {
     if (!drag || e.pointerId !== drag.id) return;
-    setDrag({ ...drag, cur: clientToScene(e) });
+    const cur = clientToScene(e);
+    setDrag({ ...drag, cur });
+    if (drag.kind === "save" && Date.now() - lastSaveSubmitRef.current > 90) {
+      submitSave(keeperToPlane(cur), drag.kick);
+    } else if (drag.kind === "ready") {
+      const plane = keeperCam ? keeperToPlane(cur) : strikerToPlane(cur);
+      if (myRole === "keeper") {
+        if (Date.now() - lastSaveSubmitRef.current > 90) submitReady(plane, drag.kick);
+      } else {
+        // Striker pre-aims during the countdown; the shot only fires in aim.
+        setKbAim({ x: clamp(plane.x, -0.35, 1.35), y: clamp(plane.y, -0.3, 1.3) });
+        setKbActive(true);
+      }
+    }
   }
   function onPointerUp(e: React.PointerEvent) {
     if (!drag || e.pointerId !== drag.id) return;
     const finalPt = clientToScene(e);
     const plane = keeperCam ? keeperToPlane(finalPt) : strikerToPlane(finalPt);
     const kind = drag.kind;
+    const kick = drag.kick;
     setDrag(null);
     if (kind === "shoot") {
-      const power = clamp(Math.hypot(finalPt.x - SPOT_S.x, finalPt.y - SPOT_S.y) / 430, 0.05, 1);
-      if (power < 0.15) return; // tapped without drawing back — ignore as a kick
-      void onAct({ type: "shoot", target: { x: r3(plane.x), y: r3(plane.y) }, power: Math.round(power * 100) / 100, kickIndex });
+      const power = clamp(Math.hypot(finalPt.x - drag.start.x, finalPt.y - drag.start.y) / 320, 0.15, 1);
+      if (phase !== "ready" && power < 0.18) return; // tapped without pulling — ignore as a kick
+      if (phase === "ready") {
+        // Countdown release only stores the aim for the coming kick.
+        setKbAim({ x: clamp(plane.x, -0.35, 1.35), y: clamp(plane.y, -0.3, 1.3) });
+        setKbActive(true);
+        return;
+      }
+      void onAct({ type: "shoot", target: { x: r3(plane.x), y: r3(plane.y) }, power: Math.round(power * 100) / 100, kickIndex: kick });
+    } else if (kind === "ready") {
+      if (myRole === "keeper") submitReady(plane, kick);
+      else {
+        setKbAim({ x: clamp(plane.x, -0.35, 1.35), y: clamp(plane.y, -0.3, 1.3) });
+        setKbActive(true);
+      }
     } else {
-      const effort = clamp(Math.hypot(plane.x - 0.5, (plane.y - 0.55) * 1.35) / 0.78, 0.3, 1);
       setMyDive({ target: plane, at: Date.now() + offsetRef.current });
-      void onAct({ type: "save", target: { x: r3(plane.x), y: r3(plane.y) }, effort: Math.round(effort * 100) / 100, kickIndex });
+      submitSave(plane, kick);
     }
   }
 
@@ -554,8 +632,12 @@ export function PenaltyBoard({
   /* ------------------------------------------------------------ text bits */
   const oppName = (myRole === "shooter" ? keeperP : kickerP)?.name ?? "your opponent";
   let instruction = "";
-  if (phase === "aim") {
-    if (myRole === "shooter") instruction = "Your kick — drag from the ball toward your corner, release to shoot.";
+  if (phase === "ready") {
+    if (myRole === "keeper") instruction = "Taking guard — shuffle along your line, then dive as the ball flies.";
+    else if (myRole === "shooter") instruction = "Get set — line up your shot now, strike when the clock starts.";
+    else instruction = `${kickerP?.name ?? "The striker"} is getting set…`;
+  } else if (phase === "aim") {
+    if (myRole === "shooter") instruction = "Your kick — drag toward your corner: short pull places it, long flick rockets it. Release to shoot.";
     else if (myRole === "keeper") instruction = `${oppName} is lining up… get set, then dive as the ball flies.`;
     else instruction = `${kickerP?.name ?? "The striker"} is lining up…`;
   } else if (phase === "flight") {
@@ -567,6 +649,7 @@ export function PenaltyBoard({
   }
   const aimPct = phase === "aim" && gs.turnMs ? clamp((aimRemaining / gs.turnMs) * 100, 0, 100) : 0;
   const totalKicks = (gs.kicksPerPlayer ?? 5) * 2;
+  const countN = clamp(Math.ceil(readyRemaining / 700), 1, 3);
   const outcomeWord =
     phase === "reveal" && lastKick
       ? lastKick.outcome === "goal"
@@ -580,7 +663,9 @@ export function PenaltyBoard({
               : "MISS"
       : null;
 
-  const showAimReticle = (canShoot && (drag?.kind === "shoot" || kbActive)) || (canSave && drag?.kind === "save");
+  const showAimReticle =
+    (myRole === "shooter" && (drag?.kind === "shoot" || kbActive) && (canShoot || phase === "ready")) ||
+    (canSave && drag?.kind === "save");
   const aimPlane: PlanePt | null = drag ? dragPlane : kbActive ? kbAim : null;
   const aimScreen = aimPlane ? toPlaneScreen(aimPlane) : null;
   const aimInside =
@@ -589,6 +674,7 @@ export function PenaltyBoard({
 
   return (
     <div className="mx-auto w-full max-w-[820px] space-y-3">
+      <style>{`@keyframes pen-count { 0% { transform: scale(1.7) rotate(-4deg); opacity: 0; } 30% { opacity: 1; } 100% { transform: scale(0.94) rotate(-3deg); opacity: 0.95; } }`}</style>
       {/* scorebug */}
       <div className="club-card overflow-hidden">
         <div className="flex items-center justify-between gap-2 border-b border-[#d6cfbe] bg-[#f2efe6] px-3 py-3 sm:px-5">
@@ -612,38 +698,33 @@ export function PenaltyBoard({
           {[0, 1].map((seat) => {
             const isKicker = gs.kicker === seat;
             const isKeeper = gs.keeper === seat;
-            const marks = kicksLog.filter((k) => k.kicker === seat || k.keeper === seat);
+            const atk = kicksLog.filter((k: any) => k.kicker === seat);
+            const slots = Math.max(gs.kicksPerPlayer ?? 5, atk.length);
             return (
               <div key={seat} className={seat === 1 ? "col-span-3 grid grid-cols-subgrid items-center gap-3" : "contents"}>
                 <span className={`text-[9px] font-bold tracking-[0.14em] ${seat === 0 ? "text-[#10382b]" : "text-[#1a5240]"}`}>
                   {phase === "finished" ? "FT" : isKicker ? (myRole === "shooter" && seat === mySeatOf(view) ? "YOU SHOOT" : "SHOOTING") : isKeeper ? (myRole === "keeper" && seat === mySeatOf(view) ? "YOU KEEP" : "IN GOAL") : "—"}
                 </span>
-                <div className="flex min-w-0 items-center justify-center gap-1.5">
-                  {marks.map((k: any) => {
-                    const earned = (k.outcome === "goal" && k.kicker === seat) || (k.outcome === "saved" && k.keeper === seat);
-                    const cls = earned
-                      ? k.outcome === "goal"
-                        ? "border-[#10382b] bg-[#c9f04b] text-[#10382b]"
-                        : "border-[#10382b] bg-[#10382b] text-[#c9f04b]"
-                      : "border-[#b8b09c] bg-transparent text-[#8b887b]";
+                <div className="flex min-w-0 items-center justify-center gap-1.5" aria-label={`Scoring kicks for ${playerAt(seat)?.name ?? "player"}`}>
+                  {Array.from({ length: slots }).map((_, i) => {
+                    const k = atk[i];
+                    if (!k) {
+                      return <span key={i} className="grid h-5 w-5 place-items-center rounded-full border border-[#b8b09c] bg-transparent" aria-hidden />;
+                    }
+                    const scored = k.outcome === "goal";
                     return (
                       <span
                         key={k.number}
                         title={`Kick ${k.number}: ${k.reason}`}
                         aria-label={`Kick ${k.number}: ${k.reason}`}
-                        className={`grid h-5 w-5 place-items-center rounded-full border text-[8px] font-bold ${cls}`}
+                        className={`grid h-5 w-5 place-items-center rounded-full border text-[9px] font-bold ${scored ? "border-[#10382b] bg-[#7ac74f] text-[#10382b]" : "border-[#8c3520] bg-[#c9553a] text-white"}`}
                       >
-                        {k.outcome === "goal" ? "G" : k.outcome === "saved" ? "S" : "·"}
+                        {scored ? "✓" : "✕"}
                       </span>
                     );
                   })}
-                  {phase !== "finished" && marks.length < totalKicks ? (
-                    <span className="ml-1 rounded-full border border-[#c2944a]/40 bg-[#f0dfb8] px-2 py-0.5 font-data text-[9px] font-bold text-[#7a5c1f]" aria-hidden>
-                      ball live
-                    </span>
-                  ) : null}
                 </div>
-                <span className="text-right font-data text-[10px] tabular-nums text-[#6b6a60]">{marks.length}/{totalKicks}</span>
+                <span className="text-right font-data text-[10px] tabular-nums text-[#6b6a60]">{atk.length}/{gs.kicksPerPlayer ?? 5}</span>
               </div>
             );
           })}
@@ -683,6 +764,7 @@ export function PenaltyBoard({
               </radialGradient>
             </defs>
 
+            <g transform={phase === "reveal" ? "translate(500 310) scale(1.14) translate(-500 -310)" : undefined}>
             <CrowdBand />
             <ellipse cx="120" cy="26" rx="170" ry="60" fill="url(#pen-glow)" />
             <ellipse cx="880" cy="26" rx="170" ry="60" fill="url(#pen-glow)" />
@@ -697,25 +779,25 @@ export function PenaltyBoard({
                 <PitchStrikerCam />
                 <GoalStrikerCam />
                 <KeeperFigure
-                  cx={500}
+                  cx={500 + (startX - 0.5) * 560}
                   groundY={GOAL_S.y1}
                   scale={1.15}
                   diveBlend={keeperBlend}
                   diveTarget={keeperTarget}
-                  kit="#10382b"
+                  kit="#d97c2e"
                 />
-                <StrikerFigure cx={445} groundY={622} scale={1.5} swing={phase === "flight" || phase === "reveal" ? swing : 0} backView />
+                <StrikerFigure cx={418} groundY={622} scale={1.5} swing={phase === "flight" || phase === "reveal" ? swing : 0} backView />
               </>
             )}
 
             {keeperCam ? (
               <KeeperFigure
-                cx={500}
+                cx={500 + (startX - 0.5) * 620}
                 groundY={642}
                 scale={2.05}
                 diveBlend={keeperBlend}
                 diveTarget={keeperTarget}
-                kit="#14171c"
+                kit="#d95f38"
               />
             ) : null}
 
@@ -736,26 +818,61 @@ export function PenaltyBoard({
               </g>
             ) : null}
 
+            {phase === "flight" &&
+              trail.map((p, i) => (
+                <circle key={i} cx={p.x} cy={p.y} r={p.r * 0.82} fill="#ffffff" opacity={((i + 1) / Math.max(1, trail.length)) * 0.4} pointerEvents="none" />
+              ))}
             <Ball x={ball.x} y={ball.y} r={ball.r} spin={ball.spin} />
-
-            {outcomeWord ? (
-              <g pointerEvents="none">
-                <rect x="500" y={keeperCam ? 120 : 96} width="330" height="64" rx="14" transform="translate(-165 0)" fill="#14171c" opacity="0.88" />
-                <text
-                  x="500"
-                  y={(keeperCam ? 120 : 96) + 42}
-                  textAnchor="middle"
-                  fontSize="34"
-                  fontWeight="700"
-                  fill={lastKick.outcome === "goal" ? "#c9f04b" : "#f2efe6"}
-                  fontFamily="'Barlow Condensed', sans-serif"
-                  letterSpacing="3"
-                >
-                  {outcomeWord}
-                </text>
-              </g>
+            </g>
+            {phase === "reveal" ? (
+              <rect x="0" y="0" width={VB_W} height={VB_H} fill="url(#pen-net)" opacity="0.38" pointerEvents="none" />
             ) : null}
           </svg>
+          {phase === "flight" && flight ? (
+            <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-[#14171c]/80 px-3 py-1.5 backdrop-blur-[2px]">
+              <span aria-hidden className="text-sm leading-none text-[#c9f04b]">⚡</span>
+              <span className="font-data text-sm font-bold tabular-nums leading-none text-white">
+                {Math.round(55 + flight.power * 75)} km/h
+              </span>
+            </div>
+          ) : null}
+          {phase === "ready" ? (
+            <div className="pointer-events-none absolute inset-0 grid place-items-center" aria-hidden>
+              <span
+                key={countN}
+                className="font-data font-bold italic text-white"
+                style={{
+                  fontSize: "clamp(72px, 16vw, 150px)",
+                  lineHeight: 1,
+                  WebkitTextStroke: "3px #14171c",
+                  textShadow: "0 10px 0 rgba(0,0,0,0.25)",
+                  animation: "pen-count .62s ease-out both",
+                }}
+              >
+                {countN}
+              </span>
+            </div>
+          ) : null}
+          {outcomeWord && lastKick ? (
+            <div className="pointer-events-none absolute inset-x-0 top-[13%] grid place-items-center" aria-hidden>
+              <span
+                key={lastKick.number}
+                className="font-data font-bold italic"
+                style={{
+                  fontSize: "clamp(46px, 10vw, 92px)",
+                  lineHeight: 1,
+                  letterSpacing: "3px",
+                  color: "#ffffff",
+                  WebkitTextStroke: `2.5px ${lastKick.outcome === "goal" ? "#c9553a" : "#10382b"}`,
+                  textShadow: "0 7px 0 rgba(0,0,0,0.28)",
+                  transform: "rotate(-3deg)",
+                  animation: "pen-count .5s cubic-bezier(.2,1.4,.4,1) both",
+                }}
+              >
+                {outcomeWord}
+              </span>
+            </div>
+          ) : null}
         </div>
 
         {/* instruction + clocks */}
@@ -808,7 +925,7 @@ export function PenaltyBoard({
       </div>
 
       <p className="px-1 text-center text-[11px] leading-relaxed text-[#8b887b]">
-        Drag from the ball to aim and set power, release to shoot · Keepers: drag to dive as the ball flies ·
+        Drag toward your corner: short pull = placed shot, long flick = power, release to shoot · Keepers: track the ball and dive with your finger as it flies ·
         Keyboard: arrow keys aim, Shift+↑/↓ power, Enter strikes or dives
       </p>
     </div>
