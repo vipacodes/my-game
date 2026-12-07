@@ -5,6 +5,7 @@ import { adminFinalize, adminSettle, adminMarkPaid, adminSettleRoomAction } from
 import { listOpenRooms, roomPlayers } from "@/lib/gameRuntime";
 import { GameIcon } from "@/components/GameIcon";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { QuizBankManager } from "@/components/admin/QuizBankManager";
 
 export const dynamic = "force-dynamic";
 
@@ -190,6 +191,8 @@ export default async function AdminPage({
           </ul>
         </section>
       )}
+
+      <QuizBankManager />
     </div>
   );
 }

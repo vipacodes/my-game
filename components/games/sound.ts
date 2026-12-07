@@ -200,6 +200,18 @@ export const sfx = {
   pop: (combo = 0) => tone(480 + combo * 90, 95, { gain: 0.11, slide: 880 + combo * 90 }),
   correct: () => [660, 880, 1105].forEach((f, i) => tone(f, 95, { delay: i * 75, gain: 0.08 })),
   wrong: () => tone(320, 130, { type: "sawtooth", gain: 0.06, slide: 175 }),
+  opponentScore: () => {
+    tone(420, 80, { type: "triangle", gain: 0.06, slide: 310 });
+    tone(290, 95, { type: "triangle", gain: 0.05, delay: 75 });
+  },
+  bothFailed: () => {
+    tone(260, 110, { type: "sawtooth", gain: 0.045, slide: 190 });
+    tone(190, 140, { type: "sawtooth", gain: 0.045, delay: 95, slide: 145 });
+  },
+  countdownTick: () => tone(520, 75, { type: "triangle", gain: 0.06 }),
+  matchGo: () => [587, 880, 1175].forEach((f, i) => tone(f, 110, { delay: i * 55, gain: 0.08, type: "triangle" })),
+  clockTick: () => tone(860, 35, { type: "sine", gain: 0.035 }),
+  suddenDeath: () => [440, 554, 659, 880].forEach((f, i) => tone(f, 120, { delay: i * 65, gain: 0.075, type: "sawtooth" })),
   shot: () => {
     noise(55, 0.11);
     tone(230, 60, { type: "triangle", gain: 0.09, slide: 140 });

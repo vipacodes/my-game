@@ -2,6 +2,7 @@ import { get, run } from "./db";
 import { getRoom, roomPlayers, submitAction } from "./gameRuntime";
 import { getGame } from "./games";
 import { legalMoves, inCheck } from "./games/chess";
+import { normalizeAnswer } from "./games/quiz";
 import { rng } from "./games/types";
 import { simulate, groupOf, BALL_R } from "./games/pool";
 
@@ -222,7 +223,9 @@ export async function botStep(roomId: number, force = false): Promise<void> {
     : 0;
   const gate = `${roomId}:${room.game}:${state.round ?? state.turn ?? 0}:${state.kicksLog?.length ?? 0}:${quizProgress}`;
   const now = Date.now();
-  if (!force && now - (lastStep.get(gate) ?? 0) < (PACING[room.game] ?? 2000)) return;
+  // Quiz uses persisted per-question thinking timestamps (`roundStartAt`) so
+  // delays survive serverless cold starts and never fire instantaneously on Q1.
+  if (room.game !== "quiz" && !force && now - (lastStep.get(gate) ?? 0) < (PACING[room.game] ?? 2000)) return;
 
   // Most polls fall inside the pace gate. Avoid loading the room roster unless
   // this request may actually produce a bot action.
@@ -278,22 +281,48 @@ export async function botStep(roomId: number, force = false): Promise<void> {
     case "quiz": {
       const current = state.question;
       const q = current?.q;
-      const cfg = { questionMs: 20_000, ...(state.config ?? {}) };
+      const phase = state.phase ?? (q ? "playing" : "countdown");
       if (
         state.result ||
+        (phase !== "playing" && phase !== "overtime") ||
         !q ||
         current.outcome != null ||
         current.answers?.[bot.seat] != null ||
-        now - (state.roundStartAt ?? 0) >= cfg.questionMs
+        (Array.isArray(current.wrongBy) && current.wrongBy.includes(bot.seat))
       ) return;
-      const accuracy = diff === "easy" ? 0.25 : diff === "hard" ? 0.85 : 0.5;
-      const wrongOptions = (q.options ?? []).filter((option: string) => option !== q.answer);
+      if (phase === "playing" && state.sessionEndsAt && now >= state.sessionEndsAt && state.scores?.[0] !== state.scores?.[1]) {
+        return;
+      }
+
+      if (!force) {
+        // Deterministic per-question reaction delay anchored to server `roundStartAt`
+        // so players always get fair reading time on every serverless instance.
+        const delaySeed =
+          (Math.imul(roomId, 2654435761) ^ Math.imul(Number(state.round ?? 1), 40503) ^ Math.imul(Number(q.id ?? 1), 97531)) >>> 0;
+        const r = rng(delaySeed || 1)();
+        const [minMs, maxMs] =
+          diff === "easy" ? [4200, 7800] : diff === "hard" ? [1600, 3400] : [2700, 5400];
+        const roundStart = Number(state.roundStartAt ?? 0);
+        let readyAt = roundStart + minMs + r * (maxMs - minMs);
+
+        // If the human already spent their wrong attempt, don't stall them long.
+        const humanSeat = Number(bot.seat) === 0 ? 1 : 0;
+        const humanWrongAt = Array.isArray(current.wrongAt) ? current.wrongAt[humanSeat] : null;
+        if (typeof humanWrongAt === "number" && humanWrongAt > 0) {
+          readyAt = Math.min(readyAt, humanWrongAt + 1400);
+        }
+        if (now < readyAt) return;
+      }
+
+      const accuracy = diff === "easy" ? 0.35 : diff === "hard" ? 0.8 : 0.58;
+      const targetNorm = normalizeAnswer(String(q.answer));
+      const wrongOptions = (q.options ?? []).filter((option: string) => normalizeAnswer(option) !== targetNorm);
       const right = Math.random() < accuracy;
       const answer = right
         ? String(q.answer)
         : wrongOptions.length
-        ? wrongOptions[Math.floor(Math.random() * wrongOptions.length)]
-        : "zzz-incorrect";
+          ? wrongOptions[Math.floor(Math.random() * wrongOptions.length)]
+          : String((q.options ?? [])[0] ?? "zzz-incorrect");
       payload = { round: state.round, questionId: q.id, text: answer };
       break;
     }

@@ -121,27 +121,8 @@ for (const slug of ["chess", "match3", "quiz", "pool"]) {
   check(`${slug}: game state is served to the client`, !!live?.gameState);
 
   // Force a conclusion, per game.
-  if (slug === "chess" || slug === "pool") {
+  if (slug === "chess" || slug === "pool" || slug === "quiz") {
     await rt.submitAction(roomId, live!.you!.userId, { type: "resign" });
-  } else if (slug === "quiz") {
-    // Drive each shared question through timeout and the reveal pause without
-    // waiting on wall-clock time; roomView performs the authoritative tick.
-    for (let i = 0; i < 80; i++) {
-      const room = (await rt.getRoom(roomId))!;
-      if (room.state !== "playing") break;
-      const st = JSON.parse(room.game_state_json!);
-      if (!st.question?.q) {
-        await rt.roomView(roomId, HOST); // initialize the first shared prompt
-        continue;
-      }
-      if (st.question.outcome == null) {
-        st.roundStartAt = Date.now() - Number(st.config.questionMs ?? 20_000) - 1;
-      } else {
-        st.question.resolvedAt = Date.now() - QUIZ_FEEDBACK_MS - 1;
-      }
-      await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(st), roomId]);
-      await rt.roomView(roomId, HOST);
-    }
   } else {
     const s = (await rt.getRoom(roomId))!;
     await run("UPDATE game_rooms SET state='playing' WHERE id=$1", [roomId]);
@@ -165,7 +146,7 @@ console.log("\n=== Quiz runtime: serialized answers and timer transitions ===");
     hostId: HOST,
     title: "Concurrent quiz answers",
     entryFee: 0,
-    config: { maxRounds: 1 },
+    config: { syncMs: 0 },
   });
   await rt.joinRoom(roomId, P1);
   await rt.startRoom(roomId, HOST);
@@ -187,43 +168,86 @@ console.log("\n=== Quiz runtime: serialized answers and timer transitions ===");
     after.question.outcome === "correct" && after.scores[0] + after.scores[1] === 1
   );
 
+  // Verify served question was recorded into quiz_seen_questions for both humans.
+  const seenCountRow = await get<{ cnt: number }>(
+    "SELECT COUNT(*)::int AS cnt FROM quiz_seen_questions WHERE question_id=$1 AND user_id IN ($2,$3)",
+    [q.id, HOST, P1]
+  );
+  check("displayed quiz question recorded in quiz_seen_questions", Number(seenCountRow?.cnt ?? 0) === 2, String(seenCountRow?.cnt));
+
+  // Verify a brand-new session deals a fresh unseen Q1 before repeating.
+  const secondRoom = await rt.createRoom({
+    game: "quiz",
+    hostId: HOST,
+    title: "Fresh quiz session",
+    entryFee: 0,
+    config: { syncMs: 0 },
+  });
+  await rt.joinRoom(secondRoom, P1);
+  await rt.startRoom(secondRoom, HOST);
+  await rt.roomView(secondRoom, HOST);
+  const secondState = JSON.parse((await rt.getRoom(secondRoom))!.game_state_json!);
+  check("next session starts with an unseen unique question", secondState.question.q.id !== q.id);
+
+  // Session clock expiration race (when seat 0 leads) vs Sudden Death (when tied).
   const timeoutRoom = await rt.createRoom({
     game: "quiz",
     hostId: HOST,
-    title: "Quiz timer race",
+    title: "Quiz session timer race",
     entryFee: 0,
-    config: { maxRounds: 1, questionMs: 2_000 },
+    config: { syncMs: 0, sessionMs: 10_000 },
   });
   await rt.joinRoom(timeoutRoom, P1);
   await rt.startRoom(timeoutRoom, HOST);
   await rt.roomView(timeoutRoom, HOST);
   const timed = JSON.parse((await rt.getRoom(timeoutRoom))!.game_state_json!);
   const timedQuestion = timed.question.q;
-  timed.roundStartAt = Date.now() - Number(timed.config.questionMs) - 1_000;
+  // Give seat 0 the lead and expire the 3:00 clock.
+  timed.scores = [1, 0];
+  timed.sessionEndsAt = Date.now() - 1_000;
   await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(timed), timeoutRoom]);
   const race = await Promise.allSettled([
-    rt.submitAction(timeoutRoom, HOST, {
+    rt.submitAction(timeoutRoom, P1, {
       round: timed.round,
       questionId: timedQuestion.id,
       text: timedQuestion.answer,
     }),
-    rt.roomView(timeoutRoom, P1),
+    rt.roomView(timeoutRoom, HOST),
   ]);
-  const timedAfter = JSON.parse((await rt.getRoom(timeoutRoom))!.game_state_json!);
-  check("an answer racing an expired timer is rejected", race[0].status === "rejected");
-  check(
-    "timer transition and late answer leave the question scoreless",
-    timedAfter.question.outcome === "timeout" && timedAfter.scores[0] === 0 && timedAfter.scores[1] === 0
-  );
-  timedAfter.question.resolvedAt = Date.now() - QUIZ_FEEDBACK_MS - 1;
-  await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(timedAfter), timeoutRoom]);
-  await rt.roomView(timeoutRoom, HOST);
   const timedDone = (await rt.getRoom(timeoutRoom))!;
   const timedResult = JSON.parse(timedDone.game_state_json!);
-  check(
-    "last-round timeout advances to a draw result",
-    timedDone.state === "finished" && timedResult.result?.winner === null
-  );
+  check("an answer racing an expired session clock is rejected", race[0].status === "rejected");
+  check("expired session clock crowns the leading player", timedDone.state === "finished" && timedResult.result?.winner === 0);
+
+  // Tied at 0:00 -> enters Sudden Death overtime -> next correct wins.
+  const sdRoom = await rt.createRoom({
+    game: "quiz",
+    hostId: HOST,
+    title: "Quiz sudden death",
+    entryFee: 0,
+    config: { syncMs: 0, sessionMs: 10_000 },
+  });
+  await rt.joinRoom(sdRoom, P1);
+  await rt.startRoom(sdRoom, HOST);
+  await rt.roomView(sdRoom, HOST);
+  const sdSt = JSON.parse((await rt.getRoom(sdRoom))!.game_state_json!);
+  sdSt.sessionEndsAt = Date.now() - 1_000;
+  await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(sdSt), sdRoom]);
+  await rt.roomView(sdRoom, HOST);
+  const sdLive = JSON.parse((await rt.getRoom(sdRoom))!.game_state_json!);
+  check("tied session clock enters Sudden Death overtime", sdLive.phase === "overtime");
+  await rt.submitAction(sdRoom, P1, {
+    round: sdLive.round,
+    questionId: sdLive.question.q.id,
+    text: sdLive.question.q.answer,
+  });
+  const sdPause = JSON.parse((await rt.getRoom(sdRoom))!.game_state_json!);
+  sdPause.question.resolvedAt = Date.now() - QUIZ_FEEDBACK_MS - 1;
+  await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(sdPause), sdRoom]);
+  await rt.roomView(sdRoom, HOST);
+  const sdDone = (await rt.getRoom(sdRoom))!;
+  const sdFinal = JSON.parse(sdDone.game_state_json!);
+  check("Sudden Death settles winner cleanly after green reveal", sdDone.state === "finished" && sdFinal.result?.winner === 1);
 }
 
 // ---------------------------------------------------------------- ROOM ACTION + POLL SERIALIZATION
@@ -316,7 +340,13 @@ console.log("\n=== Rematch vote serialization ===");
 console.log("\n=== Paid match: entry, pot, winner-takes-all, settlement ===");
 {
   const before = { p1: (await wallet(P1)).entry_credits, host: (await wallet(HOST)).entry_credits };
-  const roomId = await rt.createRoom({ game: "quiz", hostId: HOST, title: "Paid quiz duel", entryFee: 100 });
+  const roomId = await rt.createRoom({
+    game: "quiz",
+    hostId: HOST,
+    title: "Paid quiz duel",
+    entryFee: 100,
+    config: { syncMs: 0 },
+  });
   await rt.joinRoom(roomId, HOST);
   await rt.joinRoom(roomId, P1);
 
@@ -327,32 +357,25 @@ console.log("\n=== Paid match: entry, pot, winner-takes-all, settlement ===");
   check("entry fees are debited from Entry Credits only", (await wallet(HOST)).pending_credits === 0);
 
   await rt.startRoom(roomId, HOST);
+  await rt.roomView(roomId, HOST);
 
-  // Play every shared round: seat 0 answers correctly, while seat 1 stays
-  // silent. Fast-forward the reveal pause between questions.
-  for (let i = 0; i < 80; i++) {
-    const room = (await rt.getRoom(roomId))!;
-    if (room.state !== "playing") break;
-    let st = JSON.parse(room.game_state_json!);
-    if (!st.question?.q) {
-      await rt.roomView(roomId, HOST); // initialize/serve the shared question
-      continue;
-    }
-    if (st.question.outcome == null) {
-      // This test reads the server-only answer key; the client view never does.
-      await rt.submitAction(roomId, HOST, {
-        round: st.round,
-        questionId: st.question.q.id,
-        text: st.question.q.answer,
-      });
-      st = JSON.parse((await rt.getRoom(roomId))!.game_state_json!);
-    }
-    if (st.question?.outcome != null) {
-      st.question.resolvedAt = Date.now() - QUIZ_FEEDBACK_MS - 1;
-      await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(st), roomId]);
-    }
+  // Seat 0 answers 3 shared questions correctly, then the 3:00 clock expires.
+  for (let i = 0; i < 3; i++) {
+    let st = JSON.parse((await rt.getRoom(roomId))!.game_state_json!);
+    await rt.submitAction(roomId, HOST, {
+      round: st.round,
+      questionId: st.question.q.id,
+      text: st.question.q.answer,
+    });
+    st = JSON.parse((await rt.getRoom(roomId))!.game_state_json!);
+    st.question.resolvedAt = Date.now() - QUIZ_FEEDBACK_MS - 1;
+    await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(st), roomId]);
     await rt.roomView(roomId, HOST);
   }
+  const endSt = JSON.parse((await rt.getRoom(roomId))!.game_state_json!);
+  endSt.sessionEndsAt = Date.now() - 1_000;
+  await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(endSt), roomId]);
+  await rt.roomView(roomId, HOST);
 
   const done = await rt.roomView(roomId, HOST);
   check("paid match finished", done?.state === "finished", done?.state);
@@ -390,7 +413,13 @@ console.log("\n=== Paid match: entry, pot, winner-takes-all, settlement ===");
 console.log("\n=== Client view leak guard ===");
 {
   for (const slug of ["chess", "match3", "quiz", "pool"]) {
-    const roomId = await rt.createRoom({ game: slug, hostId: HOST, title: `Leak ${slug}`, entryFee: 0 });
+    const roomId = await rt.createRoom({
+      game: slug,
+      hostId: HOST,
+      title: `Leak ${slug}`,
+      entryFee: 0,
+      config: slug === "quiz" ? { syncMs: 0 } : undefined,
+    });
     await rt.joinRoom(roomId, P1);
     await rt.startRoom(roomId, HOST);
     const view = await rt.roomView(roomId, HOST);

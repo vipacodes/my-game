@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 const BLURB: Record<string, string> = {
   chess: "Full 1v1 board against the house bot. Undo and move hints included.",
   match3: "Seeded head-to-head boards — practice cascades and special pieces.",
-  quiz: "Both players get the same question. One attempt each; first correct answer scores.",
+  quiz: "3:00 blitz with identical unique questions. First correct answer scores +1; Sudden Death on tie.",
   pool: "Standard 8-ball with deterministic physics and cue spin.",
 };
 

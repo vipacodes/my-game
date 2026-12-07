@@ -14,7 +14,7 @@ import { PracticeDifficultyControl } from "./games/PracticeButton";
 
 /** Keep opponent updates responsive without flooding the shared room API. */
 const POLL_MS: Record<string, number> = {
-  quiz: 900,
+  quiz: 650,
   match3: 1000,
   chess: 900,
   pool: 1200,
@@ -72,7 +72,7 @@ function viewSig(v: View): string {
         b: Math.floor(Number(gs.clocks.b ?? 0) / 1000),
       };
     }
-    for (const key of ["msLeft", "roundMsLeft"] as const) {
+    for (const key of ["msLeft", "roundMsLeft", "sessionMsLeft", "countdownMsLeft", "feedbackMsLeft"] as const) {
       if (typeof gs[key] === "number") stableGameState[key] = Math.floor(gs[key] / 1000);
     }
     // Some views include a fresh `now` value on every read; it is not game
@@ -186,6 +186,7 @@ export function GameClient({
   const [loadingLabel, setLoadingLabel] = useState<string | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [seenChatCount, setSeenChatCount] = useState<number>(() => (Array.isArray(initial?.chat) ? initial.chat.length : 0));
   const [resignConfirmOpen, setResignConfirmOpen] = useState(false);
   const [joinConfirmOpen, setJoinConfirmOpen] = useState(false);
   const failedPollsRef = useRef(0);
@@ -259,17 +260,25 @@ export function GameClient({
   }, [roomId]);
 
   // Poll while the match is live; keep finished rooms brisk so rematch votes
-  // land quickly; slow down in the lobby.
+  // land quickly; keep quiz lobbies faster so both players sync on the 3s start.
   useEffect(() => {
     const st = view?.state;
-    const ms = st === "playing" ? POLL_MS[view.game] ?? 1500 : st === "finished" ? 1500 : 3500;
+    const ms =
+      st === "playing"
+        ? POLL_MS[view.game] ?? 1500
+        : st === "finished"
+          ? 1500
+          : view?.game === "quiz"
+            ? 1400
+            : 3500;
     const t = setInterval(refresh, ms);
     return () => clearInterval(t);
   }, [refresh, view?.state, view?.game]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ block: "nearest" });
-  }, [view?.chat?.length]);
+    if (chatOpen) setSeenChatCount(view?.chat?.length ?? 0);
+  }, [view?.chat?.length, chatOpen]);
 
   // Back/forward navigation must never leave a frozen snapshot of the board
   // on screen (bfcache restores the DOM as it was when the page was left):
@@ -412,20 +421,31 @@ export function GameClient({
   const opponent = view.players?.find((p: any) => mySeat !== null && p.seat !== mySeat);
   const canJoin = state === "lobby" && signedIn && mySeat === null && view.players?.length < view.maxPlayers;
   const immersiveChess = view.game === "chess" && state === "playing";
+  const immersiveQuiz = view.game === "quiz" && state === "playing";
+  const immersive = immersiveChess || immersiveQuiz;
+  const unreadChat = chatOpen ? 0 : Math.max(0, (view.chat?.length ?? 0) - seenChatCount);
   const chessState = view.gameState;
   const practiceTurn = chessState?.turn === (mySeat === chessState?.whiteSeat ? "w" : "b");
 
   return (
     <div
       className={
-        immersiveChess
-          ? "fixed inset-0 z-50 flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden overscroll-none bg-[#061116] px-2 text-slate-100 sm:px-4"
-          : "space-y-5"
+        immersiveQuiz
+          ? "fixed inset-0 z-50 flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden overscroll-none bg-[#060b14] text-slate-100"
+          : immersiveChess
+            ? "fixed inset-0 z-50 flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden overscroll-none bg-[#061116] px-2 text-slate-100 sm:px-4"
+            : "space-y-5"
       }
-      style={immersiveChess ? { paddingTop: "max(4px, env(safe-area-inset-top))", paddingBottom: "max(4px, env(safe-area-inset-bottom))" } : undefined}
+      style={
+        immersiveChess
+          ? { paddingTop: "max(4px, env(safe-area-inset-top))", paddingBottom: "max(4px, env(safe-area-inset-bottom))" }
+          : immersiveQuiz
+            ? { paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }
+            : undefined
+      }
     >
       {loadingLabel && <LoadingOverlay label={loadingLabel} />}
-      {immersiveChess ? (
+      {immersiveQuiz ? null : immersiveChess ? (
         <header className="flex shrink-0 items-center gap-2 border-b border-white/10 px-1 py-1.5">
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-xs font-black uppercase tracking-[0.12em] text-white">
@@ -617,37 +637,37 @@ export function GameClient({
         </>
       )}
       {reconnecting && (
-        <div className="mx-1 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs text-amber-100" role="status">
+        <div className="mx-2 mt-1 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs text-amber-100" role="status">
           Connection interrupted — reconnecting to the match. Your last board state is preserved.
         </div>
       )}
-      {immersiveChess && error && (
-        <div className="mx-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs text-rose-200" role="status">
+      {immersive && error && (
+        <div className="mx-2 mt-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs text-rose-200" role="status">
           {error}
         </div>
       )}
 
       <div
         className={
-          immersiveChess
+          immersive
             ? "flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
             : "grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]"
         }
       >
         {/* Board */}
-        <div className={immersiveChess ? "flex h-full min-h-0 w-full items-center justify-center" : "min-w-0"}>
+        <div className={immersive ? "flex h-full min-h-0 w-full items-center justify-center" : "min-w-0"}>
           {state === "lobby" ? (
             <WaitingRoom view={view} />
           ) : (
             <div
               className={
-                immersiveChess
+                immersive
                   ? "relative flex h-full min-h-0 w-full items-center justify-center overflow-hidden"
                   : "relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-6"
               }
             >
               {/* Ambient drifting glows behind non-immersive boards. */}
-              {!immersiveChess && <div aria-hidden className="pointer-events-none absolute inset-0 opacity-50">
+              {!immersive && <div aria-hidden className="pointer-events-none absolute inset-0 opacity-50">
                 <div
                   className="absolute -left-16 -top-20 h-56 w-56 rounded-full bg-emerald-500/15 blur-3xl"
                   style={{ animation: "tp-ambient 11s ease-in-out infinite alternate" }}
@@ -657,7 +677,7 @@ export function GameClient({
                   style={{ animation: "tp-ambient 13s ease-in-out infinite alternate-reverse" }}
                 />
               </div>}
-              <div className={immersiveChess ? "relative flex h-full min-h-0 w-full items-center justify-center" : "relative"}>
+              <div className={immersive ? "relative flex h-full min-h-0 w-full items-center justify-center" : "relative"}>
               {view.game === "chess" && (
                 <ChessBoard
                   view={view}
@@ -672,7 +692,35 @@ export function GameClient({
               {view.game === "match3" && (
                 <Match3Board view={view} me={me} busy={sending} onAct={(p: any) => act(p, (v) => match3Optimistic(v, p))} />
               )}
-              {view.game === "quiz" && <QuizBoard view={view} me={me} onAct={act} busy={sending} />}
+              {view.game === "quiz" && (
+                <QuizBoard
+                  view={view}
+                  me={me}
+                  onAct={act}
+                  busy={sending}
+                  immersive={immersiveQuiz}
+                  soundOn={soundOn}
+                  onToggleSound={() => {
+                    const next = !soundOn;
+                    setSoundOn(next);
+                    setSoundEnabled(next);
+                    if (next) sfx.tap();
+                  }}
+                  onOpenChat={() => {
+                    setSeenChatCount(view?.chat?.length ?? 0);
+                    setChatOpen(true);
+                  }}
+                  onRequestExit={() => setResignConfirmOpen(true)}
+                  onSetDifficulty={
+                    view.isPractice
+                      ? (difficulty) => {
+                          void post({ op: "set-difficulty", difficulty });
+                        }
+                      : undefined
+                  }
+                  unreadChat={unreadChat}
+                />
+              )}
               {view.game === "pool" && (
                 <PoolTable view={view} me={me} onAct={act} busy={sending} />
               )}
@@ -693,7 +741,7 @@ export function GameClient({
           )}
         </div>
 
-        {!immersiveChess && (
+        {!immersive && (
           <aside className="space-y-4">
             {view.game !== "chess" && (
               <section className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/40">
@@ -773,7 +821,7 @@ export function GameClient({
           </aside>
         )}
       </div>
-      {immersiveChess && chatOpen && (
+      {immersive && chatOpen && (
         <div
           className="fixed inset-0 z-[80] grid place-items-center bg-black/75 p-4 backdrop-blur-sm"
           role="dialog"
@@ -858,7 +906,7 @@ export function GameClient({
           </section>
         </div>
       )}
-      {view.game === "chess" && resignConfirmOpen && state === "playing" && (
+      {(view.game === "chess" || view.game === "quiz") && resignConfirmOpen && state === "playing" && (
         <div
           className="fixed inset-0 z-[90] grid place-items-center bg-black/80 p-4 backdrop-blur-sm"
           role="presentation"

@@ -3,7 +3,16 @@
  * These verify the server-authoritative logic BEFORE any UI is built on it.
  */
 import { chess, chessView, legalMoves, undo as chessUndo } from "../lib/games/chess";
-import { quiz, quizView, isCorrect, QUIZ_FEEDBACK_MS, type Question } from "../lib/games/quiz";
+import {
+  quiz,
+  quizView,
+  isCorrect,
+  QUIZ_FEEDBACK_MS,
+  QUIZ_SESSION_MS,
+  QUIZ_SYNC_MS,
+  type Question,
+} from "../lib/games/quiz";
+import { SEED_QUIZ_QUESTIONS, QUIZ_CATEGORIES } from "../lib/games/quizBank";
 import { match3, match3View, findRuns } from "../lib/games/match3";
 import { createAttempt, tryMove, hammer, addMoves, hasValidMove, starsFor, levelView } from "../lib/games/match3levels";
 import { pool, poolView, TABLE_W, BALL_R, simulate } from "../lib/games/pool";
@@ -81,9 +90,14 @@ console.log("\n=== CHESS ===");
 // ---------------------------------------------------------------- QUIZ
 console.log("\n=== QUIZ ===");
 {
-  const four = (id: number, prompt: string, answer: string): Question => ({
-    id, category: "Test", kind: "mcq", prompt, answer,
+  const four = (id: number, prompt: string, answer: string, extra?: Partial<Question>): Question => ({
+    id,
+    category: "Test",
+    kind: "mcq",
+    prompt,
+    answer,
     options: [answer, `wrong-${id}a`, `wrong-${id}b`, `wrong-${id}c`],
+    ...extra,
   });
   const bank: Question[] = [
     { id: 1, category: "Geography", kind: "text", prompt: "Capital of Nigeria?", answer: "Abuja" }, // filtered out
@@ -95,58 +109,104 @@ console.log("\n=== QUIZ ===");
     four(7, "Bits in a byte?", "8"),
     four(8, "88-key instrument?", "Piano"),
     four(9, "Slam dunk sport?", "Basketball"),
+    four(10, "Fastest land animal?", "Cheetah"),
+    four(11, "Smallest prime?", "2"),
   ];
-  const cfg = { maxRounds: 3, questionMs: 20_000, categories: [], bank };
+  const cfg = { sessionMs: QUIZ_SESSION_MS, syncMs: QUIZ_SYNC_MS, categories: [], bank };
   const s = quiz.init(7, cfg as any);
-  check("bank filtered to four-option questions", s.bank.length === 8, String(s.bank.length));
-  check("one queued question per round", s.queue.length === 3, String(s.queue.length));
-  check("defaults to 20 shared questions", quiz.init(7, { bank } as any).maxRounds === 20);
-  check("question queue repeats shuffled passes when pool is small", quiz.init(7, { maxRounds: 6, categories: [], bank } as any).queue.length === 6);
+  check("bank filtered to four-option unique questions", s.bank.length === 10, String(s.bank.length));
+  check("config.bank stripped from stored state", !("bank" in (s.config as any)));
+  check("defaults to 3:00 (180s) session clock", quiz.init(7, { bank } as any).config.sessionMs === 180_000);
+  check("queue contains strictly unique indices (zero repeats)", new Set(s.queue).size === s.queue.length && s.queue.length === 10);
 
+  // Verify deterministic option shuffling spreads answers away from slot A.
+  const slotCounts = [0, 0, 0, 0];
+  for (let seed = 1; seed <= 40; seed++) {
+    const tmp = quiz.init(seed, { bank } as any);
+    for (const qq of tmp.bank) {
+      const idx = qq.options!.indexOf(qq.answer);
+      if (idx >= 0) slotCounts[idx]++;
+    }
+  }
+  check(
+    "option shuffling distributes correct answers across A/B/C/D",
+    slotCounts.every((c) => c >= 60),
+    JSON.stringify(slotCounts)
+  );
+
+  // Pre-match 3-2-1 sync countdown holds Q1 until sync expires.
   const t0 = 1_000_000;
   quiz.tick?.(s, t0);
-  const q = s.question.q!;
-  const view0: any = quizView(s, 0, t0 + 1000);
-  const view1: any = quizView(s, 1, t0 + 1000);
-  const spectatorView: any = quizView(s, null, t0 + 1000);
-  check("both seats see the same shared prompt", view0.question.id === view1.question.id && view0.question.prompt === view1.question.prompt);
-  check("both seats see the same four options", JSON.stringify(view0.question.options) === JSON.stringify(view1.question.options));
-  check("answer key is hidden while question is live", view0.question.correct === null && view1.question.correct === null);
-  check("spectators get the shared question without private answers", spectatorView.question.correct === null && spectatorView.question.myAnswer === null);
-  check("round clock starts on first tick", s.roundStartAt === t0);
+  check("starts in 3-second pre-match sync countdown", s.phase === "countdown" && s.question.q === null);
+  const cdView: any = quizView(s, 0, t0 + 1000);
+  check("countdown hides question and keeps timer at 3:00", cdView.phase === "countdown" && cdView.question === null && cdView.sessionMsLeft === 180_000 && cdView.countdownMsLeft === 2_000);
+  let cdBlocked = false;
+  try {
+    quiz.action(s, 0, actor(0), { round: 1, text: "Jupiter" }, t0 + 1000);
+  } catch {
+    cdBlocked = true;
+  }
+  check("cannot submit an answer during countdown", cdBlocked);
 
-  const wrongOpt = (question: Question, except?: string) => question.options!.find((option) => option !== question.answer && option !== except)!;
+  // Countdown ends -> Q1 served identically to both players.
+  const tPlay = t0 + QUIZ_SYNC_MS;
+  quiz.tick?.(s, tPlay);
+  check("transitions to playing after sync countdown", s.phase === "playing" && !!s.question.q);
+  const q = s.question.q!;
+  check("servedIds tracks only actually displayed questions", s.servedIds.length === 1 && s.servedIds[0] === q.id);
+
+  const view0: any = quizView(s, 0, tPlay + 1000);
+  const view1: any = quizView(s, 1, tPlay + 1000);
+  const spectatorView: any = quizView(s, null, tPlay + 1000);
+  check("both seats see the same shared prompt", view0.question.id === view1.question.id && view0.question.prompt === view1.question.prompt);
+  check("both seats see the same shuffled four options", JSON.stringify(view0.question.options) === JSON.stringify(view1.question.options));
+  check("answer key is hidden while question is live", view0.question.correct === null && view1.question.correct === null);
+  check("no raw 'answer' key leaked in client view JSON", !JSON.stringify(view0).includes('"answer":'));
+  check("spectators get read-only view with yourSeat=null", spectatorView.yourSeat === null && spectatorView.question.correct === null && spectatorView.question.myAnswer === null);
+
+  // NO per-question timer: waiting 90 seconds on Q1 keeps Q1 live inside the 3:00 session!
+  quiz.tick?.(s, tPlay + 90_000);
+  check("no per-question timeout — Q1 stays open after 90s", s.round === 1 && s.question.outcome === null && s.question.q?.id === q.id);
+
+  // Invalid / empty / non-option answer rejected without wasting attempt.
+  let emptyBlocked = false;
+  let invalidBlocked = false;
+  try { quiz.action(s, 0, actor(0), { round: 1, questionId: q.id, text: "" }, tPlay + 90_100); } catch { emptyBlocked = true; }
+  try { quiz.action(s, 0, actor(0), { round: 1, questionId: q.id, text: "not-an-option" }, tPlay + 90_200); } catch { invalidBlocked = true; }
+  check("empty and non-option answers are rejected without burning attempt", emptyBlocked && invalidBlocked && s.question.wrongBy.length === 0);
+
+  const wrongOpt = (question: Question, except?: string) =>
+    question.options!.find((option) => option !== question.answer && option !== except)!;
   const wrong0 = wrongOpt(q);
-  quiz.action(s, 0, actor(0), { round: 1, questionId: q.id, text: wrong0 }, t0 + 1000);
+  quiz.action(s, 0, actor(0), { round: 1, questionId: q.id, text: wrong0 }, tPlay + 91_000);
   check("wrong answer records one failed attempt without scoring", s.question.wrongBy.includes(0) && s.scores[0] === 0);
-  const wrongView: any = quizView(s, 0, t0 + 1100);
-  const otherView: any = quizView(s, 1, t0 + 1100);
+  const wrongView: any = quizView(s, 0, tPlay + 91_100);
+  const otherView: any = quizView(s, 1, tPlay + 91_100);
   check("wrong answer is marked for the player who chose it", wrongView.question.myWrong && wrongView.question.myAnswer === wrong0);
   check("opponent cannot see an unrevealed answer", otherView.question.myAnswer === null && otherView.question.answers === null);
 
   let repeatRejected = false;
   try {
-    quiz.action(s, 0, actor(0), { round: 1, questionId: q.id, text: q.answer }, t0 + 1500);
+    quiz.action(s, 0, actor(0), { round: 1, questionId: q.id, text: q.answer }, tPlay + 91_500);
   } catch {
     repeatRejected = true;
   }
   check("a player cannot answer the same question twice", repeatRejected);
 
-  quiz.action(s, 1, actor(1), { round: 1, questionId: q.id, text: q.answer }, t0 + 3000);
+  // Opponent answers correctly -> +1, streak 1, green reveal sent to BOTH players & spectators.
+  quiz.action(s, 1, actor(1), { round: 1, questionId: q.id, text: q.answer }, tPlay + 93_000);
   check("first correct answer wins the point", s.scores[0] === 0 && s.scores[1] === 1 && s.question.resolvedBy === 1);
-  check("correct answer resolves the shared question", s.question.outcome === "correct" && s.roundPts[1] === 1);
+  check("correct answer resolves with outcome=correct and streak=1", s.question.outcome === "correct" && s.streaks[1] === 1);
   check("result stays visible for the reveal pause", s.round === 1);
-  const revealed0: any = quizView(s, 0, t0 + 3100);
-  const revealed1: any = quizView(s, 1, t0 + 3100);
-  check("both players see the correct answer after resolution", revealed0.question.correct === q.answer && revealed1.question.correct === q.answer);
-  check("both players see the same resolved question", revealed0.question.id === revealed1.question.id && revealed0.question.resolvedBy === revealed1.question.resolvedBy);
-  quiz.tick?.(s, t0 + 3000 + QUIZ_FEEDBACK_MS);
-  check("next question starts after the feedback pause", s.round === 2 && !!s.question.q);
-  check("round log stores the one shared prompt", s.roundLog.length === 1 && s.roundLog[0].questions.length === 1);
+  const revealed0: any = quizView(s, 0, tPlay + 93_100);
+  const revealed1: any = quizView(s, 1, tPlay + 93_100);
+  check("both players get green answer reveal when one scores", revealed0.question.correct === q.answer && revealed1.question.correct === q.answer);
+  quiz.tick?.(s, tPlay + 93_000 + QUIZ_FEEDBACK_MS);
+  check("next unique question starts after feedback pause", s.round === 2 && !!s.question.q && s.question.q.id !== q.id);
+  check("round log stores the shared prompt", s.roundLog.length === 1 && s.roundLog[0].outcome === "correct");
 
-  // If both players use their one attempt incorrectly, the question closes
-  // with both failures visible and no point awarded to either seat.
-  const bothWrong = quiz.init(8, cfg as any);
+  // Both players wrong -> 0 pts, outcome = "both-failed", NO green reveal (correct === null!), auto-advance.
+  const bothWrong = quiz.init(8, { ...cfg, syncMs: 0 } as any);
   quiz.tick?.(bothWrong, t0);
   const q2 = bothWrong.question.q!;
   const wrongA = wrongOpt(q2);
@@ -157,32 +217,54 @@ console.log("\n=== QUIZ ===");
   check("both failed answers award no points", bothWrong.scores[0] === 0 && bothWrong.scores[1] === 0);
   const bothFail0: any = quizView(bothWrong, 0, t0 + 1000);
   const bothFail1: any = quizView(bothWrong, 1, t0 + 1000);
-  check("both players can see both failures after resolution", bothFail0.question.wrongBy.length === 2 && bothFail1.question.wrongBy.length === 2);
-  check("each wrong choice is revealed for red feedback", bothFail0.question.answers[0] === wrongA && bothFail1.question.answers[1] === wrongB);
+  check("both-failed does NOT reveal the correct answer (correct is null)", bothFail0.question.correct === null && bothFail1.question.correct === null);
+  check("both-failed shows both red choices", bothFail0.question.wrongBy.length === 2 && bothFail0.question.answers[0] === wrongA && bothFail1.question.answers[1] === wrongB);
+  quiz.tick?.(bothWrong, t0 + 900 + QUIZ_FEEDBACK_MS);
+  check("both-failed auto-advances to next unique question", bothWrong.round === 2 && bothWrong.question.q!.id !== q2.id);
 
-  // A question with one wrong answer and one unanswered player times out with
-  // no score; the submitted wrong answer remains attributed to its player.
-  const timeout = quiz.init(9, cfg as any);
-  quiz.tick?.(timeout, t0);
-  const q3 = timeout.question.q!;
-  quiz.action(timeout, 0, actor(0), { round: 1, questionId: q3.id, text: wrongOpt(q3) }, t0 + 500);
-  quiz.tick?.(timeout, t0 + 20_000);
-  check("unanswered opponent times out without a point", timeout.question.outcome === "timeout" && timeout.scores[0] === 0 && timeout.scores[1] === 0);
+  // 3:00 expiration with leader -> finishes immediately with leader as winner.
+  quiz.tick?.(s, tPlay + QUIZ_SESSION_MS + 10);
+  check("3:00 expiration ends match when one player leads", s.phase === "finished" && s.result?.winner === 1, JSON.stringify(s.result));
 
-  // A full match awards at most one point per shared question.
-  const full = quiz.init(7, { categories: [], bank } as any);
-  let now = t0;
-  for (let i = 0; i < 25 && !full.result; i++) {
-    quiz.tick?.(full, now);
-    const current = full.question.q;
-    if (current && full.question.outcome === null) {
-      quiz.action(full, 0, actor(0), { round: full.round, questionId: current.id, text: current.answer }, now + 500);
-    }
-    now += 500 + QUIZ_FEEDBACK_MS;
-    quiz.tick?.(full, now);
-  }
-  check("seat 0 wins the 20-question match", full.result?.winner === 0 && full.scores[0] === 20, JSON.stringify(full.result) + " " + JSON.stringify(full.scores));
-  check("match logs 20 shared questions", full.roundLog.length === 20 && full.roundLog.every((r) => r.questions.length === 1));
+  // 3:00 expiration while TIED -> enters Sudden Death overtime; next correct answer wins after green reveal!
+  const sd = quiz.init(11, { sessionMs: 60_000, syncMs: 0, categories: [], bank } as any);
+  quiz.tick?.(sd, t0);
+  quiz.tick?.(sd, t0 + 60_000);
+  check("tied at 0:00 enters Sudden Death overtime", sd.phase === "overtime" && sd.result === null);
+  const sdQ1 = sd.question.q!;
+  // Both fail in Sudden Death -> advances to next unique overtime question!
+  quiz.action(sd, 0, actor(0), { round: sd.round, questionId: sdQ1.id, text: wrongOpt(sdQ1) }, t0 + 61_000);
+  quiz.action(sd, 1, actor(1), { round: sd.round, questionId: sdQ1.id, text: wrongOpt(sdQ1) }, t0 + 61_500);
+  check("both-failed in Sudden Death stays alive with no green reveal", sd.result === null && quizView(sd, 0, t0 + 61_600).question?.correct === null);
+  quiz.tick?.(sd, t0 + 61_500 + QUIZ_FEEDBACK_MS);
+  check("Sudden Death deals a fresh unique question after both-failed", sd.phase === "overtime" && sd.round === 2 && sd.question.q!.id !== sdQ1.id);
+  const sdQ2 = sd.question.q!;
+  quiz.action(sd, 0, actor(0), { round: sd.round, questionId: sdQ2.id, text: sdQ2.answer }, t0 + 64_000);
+  check("Sudden Death winning shot pauses to show green reveal first", sd.result === null && !!sd.pendingFinish && quizView(sd, 1, t0 + 64_100).question?.correct === sdQ2.answer);
+  quiz.tick?.(sd, t0 + 64_000 + QUIZ_FEEDBACK_MS);
+  check("Sudden Death finishes after reveal pause", sd.phase === "finished" && sd.result?.winner === 0 && /Sudden Death/.test(sd.result.reason), JSON.stringify(sd.result));
+
+  // Resign works cleanly at any live phase.
+  const resGame = quiz.init(12, cfg as any);
+  quiz.tick?.(resGame, t0);
+  quiz.action(resGame, 0, actor(0), { type: "resign" }, t0 + 500);
+  check("resign awards immediate victory to opponent", resGame.phase === "finished" && resGame.result?.winner === 1 && /resignation/i.test(resGame.result.reason));
+
+  // Cross-session freshness tiers: tier 0 always precedes tier 1, which precedes tier 2.
+  const tieredBank: Question[] = [
+    four(101, "Seen by both recent", "A", { freshTier: 2, lastSeenAt: 900 }),
+    four(102, "Seen by both older", "B", { freshTier: 2, lastSeenAt: 100 }),
+    four(103, "Seen by one #1", "C", { freshTier: 1, lastSeenAt: 500 }),
+    four(104, "Seen by one #2", "D", { freshTier: 1, lastSeenAt: 400 }),
+    four(105, "Brand new #1", "E", { freshTier: 0 }),
+    four(106, "Brand new #2", "F", { freshTier: 0 }),
+    four(107, "Brand new #3", "G", { freshTier: 0 }),
+    four(108, "Brand new #4", "H", { freshTier: 0 }),
+  ];
+  const ts = quiz.init(33, { bank: tieredBank, syncMs: 0 } as any);
+  const firstFourIds = ts.bank.slice(0, 4).map((x) => x.id).sort((a, b) => a - b);
+  const nextTwoIds = ts.bank.slice(4, 6).map((x) => x.id).sort((a, b) => a - b);
+  check("tier-0 unseen questions always precede tier-1 and tier-2", JSON.stringify(firstFourIds) === "[105,106,107,108]" && JSON.stringify(nextTwoIds) === "[103,104]");
 
   // Migrate saved rooms from the old two-question-per-round schema.
   const legacy: any = {
@@ -203,12 +285,14 @@ console.log("\n=== QUIZ ===");
     result: null,
   };
   quiz.tick?.(legacy, t0);
-  check("legacy room migrates to one shared question", legacy.question.q?.id === s.bank[0].id && !legacy.slots);
-  check("legacy queue compresses to one question per round", legacy.queue.length === 2);
-  check("migration gives the active question a fresh timer", legacy.roundStartAt === t0);
+  check("legacy room migrates to one shared question in 3:00 mode", legacy.question.q?.id === s.bank[0].id && !legacy.slots && legacy.phase === "playing");
+  check("migration initializes a full session window", legacy.sessionEndsAt === t0 + QUIZ_SESSION_MS);
 
   const legacyWrong: any = {
     ...legacy,
+    phase: undefined,
+    countdownStartedAt: 0,
+    sessionStartAt: 0,
     question: undefined,
     slots: [
       { q: s.bank[0], owner: 0, resolvedBy: null, wrongBy: [0], skipped: false },
@@ -230,6 +314,9 @@ console.log("\n=== QUIZ ===");
 
   const legacyCorrect: any = {
     ...legacy,
+    phase: undefined,
+    countdownStartedAt: 0,
+    sessionStartAt: 0,
     question: undefined,
     scores: [0, 1],
     roundPts: [0, 1],
@@ -245,6 +332,28 @@ console.log("\n=== QUIZ ===");
       legacyCorrect.question.answers[1] === legacyCorrect.question.q.answer &&
       legacyCorrect.question.wrongBy.includes(0)
   );
+
+  // Curated seed bank invariants (all 281 questions).
+  const bankPrompts = new Set<string>();
+  const validCatSet = new Set<string>(QUIZ_CATEGORIES);
+  const flagRe = /[\u{1F1E6}-\u{1F1FF}]{2}/u;
+  let bankValid = true;
+  for (const [cat, kind, prompt, ans, opts] of SEED_QUIZ_QUESTIONS) {
+    const key = prompt.trim().toLowerCase().replace(/\s+/g, " ");
+    if (
+      !validCatSet.has(cat) ||
+      opts.length !== 4 ||
+      new Set(opts.map((o) => o.trim().toLowerCase())).size !== 4 ||
+      !opts.includes(ans) ||
+      bankPrompts.has(key) ||
+      (kind === "emoji" && flagRe.test(prompt))
+    ) {
+      bankValid = false;
+      break;
+    }
+    bankPrompts.add(key);
+  }
+  check("curated quiz bank has 250+ unique verified 4-option rows (no flag leaks)", bankValid && SEED_QUIZ_QUESTIONS.length >= 250, String(SEED_QUIZ_QUESTIONS.length));
 
   // Answer normalisation
   const qText: Question = { id: 9, category: "x", kind: "text", prompt: "p", answer: "New York" };

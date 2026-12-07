@@ -199,8 +199,9 @@ export async function startRoom(roomId: number, userId: number): Promise<void> {
   }
 
   const config = JSON.parse(room.config_json || "{}");
-  // Quiz needs its question bank loaded from the database at match start.
-  if (room.game === "quiz") config.bank = await loadQuestionBank(config);
+  // Quiz needs its question bank loaded from the database at match start,
+  // prioritizing questions unseen by the seated human players across sessions.
+  if (room.game === "quiz") config.bank = await loadQuestionBank(config, undefined, players);
 
   const state = mod.init(Number(room.seed ?? newSeed()), config);
   await run(
@@ -250,6 +251,7 @@ export async function submitAction(roomId: number, userId: number, payload: any)
       mod.tick?.(state, now);
 
       const finished = mod.isFinished(state);
+      await recordQuizSeenQuestions(roomId, state, players, r);
       const encoded = JSON.stringify(state);
       if (finished) {
         const res = mod.result(state);
@@ -554,6 +556,9 @@ export async function roomView(roomId: number, userId: number | null) {
         // prompted this transaction. A concurrent move/answer therefore wins.
         const before = JSON.stringify(current);
         mod.tick?.(current, tickNow);
+        if (lockedRoom.game === "quiz") {
+          await recordQuizSeenQuestions(roomId, current, players, r);
+        }
         const encoded = JSON.stringify(current);
         const finished = mod.isFinished(current);
         let winnerUserId = lockedRoom.winner_user_id;
@@ -710,7 +715,19 @@ export async function rematchRoom(roomId: number, userId: number): Promise<void>
     const bothVoted = players.length >= 2 && stamps.every((stamp) => stamp > 0);
     if (bothVoted && Math.max(...stamps) - Math.min(...stamps) <= 10_000) {
       const config = JSON.parse(room.config_json || "{}");
-      if (room.game === "quiz") config.bank = await loadQuestionBank(config, r);
+      if (room.game === "quiz") {
+        // Ensure every question served in the just-finished match is recorded
+        // before drawing the rematch deck so players get brand-new questions.
+        if (room.game_state_json) {
+          try {
+            const prevState = JSON.parse(room.game_state_json);
+            await recordQuizSeenQuestions(roomId, prevState, players, r);
+          } catch {
+            /* ignore malformed legacy snapshot */
+          }
+        }
+        config.bank = await loadQuestionBank(config, r, players);
+      }
       const seed = newSeed();
       const state = mod.init(seed, config);
       await r.run(
@@ -769,17 +786,100 @@ export async function listOpenRooms(filter?: { game?: string; state?: RoomState 
   return (await all(`SELECT * FROM game_rooms ${where} ORDER BY id DESC LIMIT 100`, params)) as RoomRow[];
 }
 
-async function loadQuestionBank(config: any, runner?: DbRunner) {
+async function recordQuizSeenQuestions(
+  roomId: number,
+  state: any,
+  players: RoomPlayer[],
+  runner: DbRunner
+): Promise<void> {
+  const served: number[] = Array.isArray(state?.servedIds) ? state.servedIds : [];
+  const already = Number(state?.persistedSeenCount ?? 0);
+  if (served.length <= already) return;
+  const freshIds = served
+    .slice(already)
+    .map((id) => Number(id))
+    .filter((id) => Number.isInteger(id) && id > 0);
+  const humanIds = players
+    .filter((p) => p.username !== "practice_bot")
+    .map((p) => Number(p.user_id))
+    .filter((id) => Number.isInteger(id) && id > 0);
+
+  if (freshIds.length > 0 && humanIds.length > 0) {
+    // JOIN against quiz_questions so synthetic IDs in custom banks never abort the tx.
+    await runner.run(
+      `INSERT INTO quiz_seen_questions (user_id, question_id, room_id, seen_at)
+       SELECT u_id, q.id, $3, now()
+       FROM unnest($1::bigint[]) AS u_id
+       JOIN quiz_questions q ON q.id = ANY($2::bigint[])
+       ON CONFLICT (user_id, question_id)
+       DO UPDATE SET seen_at = now(), room_id = EXCLUDED.room_id`,
+      [humanIds, freshIds, roomId]
+    );
+  }
+  state.persistedSeenCount = served.length;
+}
+
+async function loadQuestionBank(config: any, runner?: DbRunner, players: RoomPlayer[] = []) {
   if (Array.isArray(config?.bank) && config.bank.length) return config.bank;
-  const sql = "SELECT id, category, kind, prompt, answer, options_json, difficulty FROM quiz_questions WHERE active=1";
+  const sql =
+    "SELECT id, category, kind, prompt, answer, options_json, difficulty FROM quiz_questions WHERE active=1 AND options_json IS NOT NULL";
   const rows = runner ? await runner.all<any>(sql) : await all<any>(sql);
-  return rows.map((r) => ({
-    id: Number(r.id),
-    category: r.category,
-    kind: r.kind,
-    prompt: r.prompt,
-    answer: r.answer,
-    options: r.options_json ? JSON.parse(r.options_json) : undefined,
-    difficulty: Number(r.difficulty),
-  }));
+
+  // Track seen history only for genuine human players so the house bot never
+  // exhausts a player's unseen question pool.
+  const humanIds = players
+    .filter((p) => p.username !== "practice_bot")
+    .map((p) => Number(p.user_id))
+    .filter((id) => Number.isInteger(id) && id > 0);
+
+  const seenMap = new Map<number, { seenBy: number; lastSeenAt: number }>();
+  if (humanIds.length > 0) {
+    const seenSql = `
+      SELECT question_id,
+             COUNT(DISTINCT user_id)::int AS seen_by,
+             MAX(EXTRACT(EPOCH FROM seen_at) * 1000) AS last_seen_ms
+      FROM quiz_seen_questions
+      WHERE user_id = ANY($1::bigint[])
+      GROUP BY question_id
+    `;
+    const seenRows = runner ? await runner.all<any>(seenSql, [humanIds]) : await all<any>(seenSql, [humanIds]);
+    for (const sr of seenRows) {
+      seenMap.set(Number(sr.question_id), {
+        seenBy: Number(sr.seen_by ?? 0),
+        lastSeenAt: Number(sr.last_seen_ms ?? 0),
+      });
+    }
+  }
+
+  const parsed: any[] = [];
+  for (const r of rows) {
+    let options: string[] | undefined;
+    try {
+      const p = r.options_json ? JSON.parse(r.options_json) : undefined;
+      if (Array.isArray(p) && p.length === 4) options = p;
+    } catch {
+      options = undefined;
+    }
+    if (!options) continue;
+    const id = Number(r.id);
+    const seen = seenMap.get(id);
+    const freshTier: 0 | 1 | 2 =
+      !seen || seen.seenBy === 0
+        ? 0
+        : humanIds.length > 1 && seen.seenBy < humanIds.length
+          ? 1
+          : 2;
+    parsed.push({
+      id,
+      category: r.category,
+      kind: r.kind,
+      prompt: r.prompt,
+      answer: r.answer,
+      options,
+      difficulty: Number(r.difficulty ?? 1),
+      freshTier,
+      lastSeenAt: seen?.lastSeenAt ?? 0,
+    });
+  }
+  return parsed;
 }

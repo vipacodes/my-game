@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { get } from "@/lib/db";
+import { all, get } from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { GAME_LIST } from "@/lib/games";
 import { listOpenRooms, roomPlayers } from "@/lib/gameRuntime";
@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 const GAME_BLURB: Record<string, string> = {
   chess: "Classical 1v1 chess with server-authoritative clocks.",
   match3: "Identical seeded boards — first to fill the target wins.",
-  quiz: "20 shared questions — one attempt each; first correct answer scores.",
+  quiz: "3:00 blitz — identical unique questions; first correct answer scores +1.",
   pool: "Standard 8-ball with deterministic physics.",
   penalty: "Coming soon.",
 };
@@ -57,6 +57,18 @@ export default async function GamesPage({
   for (const r of visibleRooms) {
     playersByRoom.set(Number(r.id), await roomPlayers(Number(r.id)));
   }
+
+  const quizCategories =
+    hostGame?.slug === "quiz"
+      ? ((await all<{ category: string; cnt: number }>(
+          `SELECT category, COUNT(*)::int AS cnt
+             FROM quiz_questions
+            WHERE active=1 AND options_json IS NOT NULL
+            GROUP BY category
+            ORDER BY category ASC`
+        )) ?? [])
+      : [];
+  const totalQuizActive = quizCategories.reduce((sum, c) => sum + Number(c.cnt ?? 0), 0);
 
   return (
     <div className="mx-auto max-w-6xl space-y-10">
@@ -265,9 +277,22 @@ export default async function GamesPage({
                 </label>
               )}
               {hostGame.slug === "quiz" && (
-                <p className="self-end text-xs text-slate-500">
-                  Fixed format: 20 shared questions, one attempt each, 20s per question.
-                </p>
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-slate-700">Question category</span>
+                  <select name="quiz_category" defaultValue="" className={FIELD}>
+                    <option value="">All categories mixed ({totalQuizActive} unique)</option>
+                    {quizCategories
+                      .filter((c) => Number(c.cnt) >= 8)
+                      .map((c) => (
+                        <option key={c.category} value={c.category}>
+                          {c.category} ({c.cnt} questions)
+                        </option>
+                      ))}
+                  </select>
+                  <span className="mt-1 block text-xs text-slate-500">
+                    Fixed 3:00 session blitz · unique unseen questions · Sudden Death on tie.
+                  </span>
+                </label>
               )}
               {hostGame.slug === "pool" && (
                 <p className="self-end pb-2 text-xs leading-relaxed text-slate-500">

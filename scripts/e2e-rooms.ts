@@ -126,18 +126,24 @@ async function exerciseGame(slug: string, adminId: number, otherId: number) {
       check("match3: swap persisted", after !== before);
     }
   } else if (slug === "quiz") {
-    const st = await rawState(roomId);
-    const slot = st?.slots?.[0];
-    const answer = slot?.q?.answer;
+    let st = await rawState(roomId);
+    if (st?.phase === "countdown") {
+      st.sessionStartAt = Date.now() - 10;
+      await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(st), roomId]);
+      await roomView(roomId, adminId);
+      st = await rawState(roomId);
+    }
+    const q = st?.question?.q;
+    const answer = q?.answer;
     check(
-      "quiz: bank loaded from DB, round has two slots",
-      !!answer && !!st?.slots?.[1]?.q,
-      `prompt: ${slot?.q?.prompt ?? "?"}`
+      "quiz: bank loaded from DB, shared 4-option question live",
+      !!answer && Array.isArray(q?.options) && q.options.length === 4,
+      `prompt: ${q?.prompt ?? "?"}`
     );
-    if (answer) {
-      await submitAction(roomId, adminId, { slot: 0, text: String(answer) });
+    if (answer && q) {
+      await submitAction(roomId, adminId, { round: st.round, questionId: q.id, text: String(answer) });
       const st2 = await rawState(roomId);
-      check("quiz: correct answer scored for seat 0", st2?.slots?.[0]?.resolvedBy === 0, JSON.stringify(st2?.scores));
+      check("quiz: correct answer scored for seat 0", st2?.question?.resolvedBy === 0 && st2?.scores?.[0] === 1, JSON.stringify(st2?.scores));
     }
   } else if (slug === "pool") {
     const st = await rawState(roomId);

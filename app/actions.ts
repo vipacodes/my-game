@@ -165,15 +165,18 @@ export async function createRoomAction(formData: FormData) {
           ]
         : [{ place: 1, pct: 100 }];
 
-  // Only the selected game's duration setting is sent; the rest come from module defaults.
-  const config: Record<string, number> = {};
+  // Only the selected game's duration/topic setting is sent; the rest come from module defaults.
+  const config: Record<string, any> = {};
   const num = (key: string, fallback: number) => {
     const v = Math.floor(Number(formData.get(key) || fallback));
     return Number.isFinite(v) && v > 0 ? v : fallback;
   };
   if (game === "chess") config.minutesPerSide = Math.min(60, num("minutes_per_side", 10));
   if (game === "match3") config.seconds = Math.min(300, Math.max(30, num("seconds", 90)));
-  // quiz: fixed 20 shared four-option questions (engine defaults)
+  if (game === "quiz") {
+    const cat = String(formData.get("quiz_category") ?? "").trim().slice(0, 60);
+    config.categories = cat ? [cat] : [];
+  }
   // pool: no clock setting exists
 
   let roomId: number;
