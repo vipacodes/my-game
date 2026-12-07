@@ -258,6 +258,61 @@ console.log("\n=== Penalty practice bot ===");
   check("practice room view never exposes the bot's pending dive intent", !JSON.stringify(view).includes('"effort"'));
 }
 
+// ------------------------------------------------------------- POOL PRACTICE
+console.log("\n=== Pool practice bot, spectator view & 15s shot clock ===");
+{
+  const botId = await ensurePracticeBot();
+  const roomId = await rt.createRoom({
+    game: "pool",
+    hostId: HOST,
+    title: "Pool practice bot probe",
+    entryFee: 0,
+    practice: true,
+    config: { difficulty: "hard" },
+  });
+  await rt.joinRoom(roomId, botId);
+  await rt.startRoom(roomId, HOST);
+
+  // Spectator view uses poolView (sanitized, exposes remaining & turnMsLeft)
+  const specView = await rt.roomView(roomId, P2);
+  check(
+    "pool spectator view includes turnMsLeft, shotClockMs, pottedOrder & remaining",
+    specView?.yourSeat === null &&
+      typeof specView?.gameState?.turnMsLeft === "number" &&
+      specView?.gameState?.shotClockMs === 15_000 &&
+      Array.isArray(specView?.gameState?.pottedOrder) &&
+      typeof specView?.gameState?.remaining?.solid === "number"
+  );
+
+  // Force bot's turn with ball in hand and verify clean place + legal shot
+  const raw = JSON.parse((await rt.getRoom(roomId))!.game_state_json!);
+  raw.turn = 1;
+  raw.ballInHand = [false, true];
+  raw.turnStartsAt = Date.now() - 5000;
+  raw.turnExpiresAt = Date.now() + 10_000;
+  await rt.getRoom(roomId);
+  await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(raw), roomId]);
+  await botStep(roomId, true); // places cue ball cleanly
+  const afterPlace = JSON.parse((await rt.getRoom(roomId))!.game_state_json!);
+  check("pool bot places cue ball when granted ball in hand", afterPlace.ballInHand[1] === false);
+  await botStep(roomId, true); // fires legal shot
+  const afterShot = JSON.parse((await rt.getRoom(roomId))!.game_state_json!);
+  check("pool bot fires a legal shot hitting a non-8 ball on open table", afterShot.shots === 1 && afterShot.lastShot?.firstHit !== null && afterShot.lastShot?.firstHit !== 8, JSON.stringify(afterShot.lastShot?.firstHit));
+
+  // Expire 15s shot clock and confirm foul-only ball-in-hand switch (no forfeit)
+  const prevTurn = afterShot.turn;
+  afterShot.turnStartsAt = Date.now() - 20_000;
+  afterShot.turnExpiresAt = Date.now() - 5_000;
+  await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(afterShot), roomId]);
+  const tickedView = await rt.roomView(roomId, HOST);
+  check(
+    "pool 15s shot clock timeout awards opponent ball-in-hand without forfeiting",
+    tickedView?.state === "playing" &&
+      tickedView?.gameState?.turn !== prevTurn &&
+      tickedView?.gameState?.ballInHand?.[tickedView.gameState.turn] === true
+  );
+}
+
 // ---------------------------------------------------------------- QUIZ RUNTIME CONCURRENCY + TIMERS
 console.log("\n=== Quiz runtime: serialized answers and timer transitions ===");
 {

@@ -1,188 +1,1548 @@
-@media (orientation: portrait), (max-width: 930px) {
-  .poolGame {
-    max-width: 100%;
-  }
+.poolOuter {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--pool-bg-outer, #07110d);
+  color: #f4f1e6;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  font-family: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
+}
+
+.poolOuterFinished {
+  height: auto;
+  min-height: 420px;
+  border-radius: 14px;
+}
+
+.poolArena {
+  --wheel-w: 58px;
+  --tube-w: 44px;
+  --meter-w: 68px;
+  --hud-h: 64px;
+  --pool-ink: #f5f2e8;
+  --pool-muted: #9eb0a8;
+  --pool-border: rgba(214, 207, 190, 0.16);
+  --pool-brass: #d4aa60;
+  --pool-lime: #c9f04b;
+  --pool-surface: rgba(11, 18, 16, 0.88);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  gap: 6px;
+  background: radial-gradient(
+    ellipse 80% 72% at 50% 54%,
+    var(--pool-bg-inner, #122920) 0%,
+    var(--pool-bg-outer, #07110d) 100%
+  );
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.poolArenaCompact {
+  --wheel-w: 48px;
+  --tube-w: 32px;
+  --meter-w: 56px;
+  --hud-h: 46px;
+  gap: 4px;
+  padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+}
+
+/* Auto-fit 90deg CW rotated landscape arena on narrow portrait phones.
+ * Placed after .poolArenaCompact so rotated safe areas always win. */
+.poolArenaRotated {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 100dvh;
+  height: 100dvw;
+  transform: translate(-50%, -50%) rotate(90deg);
+  transform-origin: center center;
+  z-index: 52;
+  /* 90deg CW mapping: top->right, right->bottom, bottom->left, left->top (notch) */
+  padding: max(4px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+    max(4px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-top));
+  gap: 4px;
+  --wheel-w: 48px;
+  --tube-w: 32px;
+  --meter-w: 56px;
+  --hud-h: 46px;
+}
+
+.poolArenaFinished {
+  height: auto;
+  min-height: 440px;
+  padding: 12px;
+  gap: 10px;
 }
 
 .loading {
   padding: 3rem 1rem;
-  color: #a1a1aa;
+  color: #a1a8a4;
   text-align: center;
-  font-size: .875rem;
+  font-size: 0.9rem;
 }
 
-.statusRow {
+/* ---------------- Top Broadcast HUD Bar ---------------- */
+
+.topHud {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  height: var(--hud-h);
+  flex: 0 0 var(--hud-h);
+  padding: 0 2px;
+  min-width: 0;
+}
+
+.hudActionsLeft,
+.hudActionsRight {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 54px;
-  padding: 9px 13px;
-  border: 1px solid rgba(215, 183, 120, .2);
-  border-radius: 11px;
-  background: linear-gradient(115deg, rgba(12, 16, 13, .92), rgba(22, 25, 20, .86));
-  box-shadow: inset 0 1px rgba(255, 255, 255, .04);
+  gap: 6px;
+  flex-shrink: 0;
 }
 
-.statusRow > div:first-child { display: grid; gap: 2px; min-width: 0; }
-.statusRow strong { overflow: hidden; color: #f6f0e4; font-size: .92rem; text-overflow: ellipsis; white-space: nowrap; }
-.eyebrow { color: #e3c37e; font-size: .58rem; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; }
-.statusRight { display: flex; align-items: center; gap: 8px; color: #d1c7b4; font-size: .68rem; white-space: nowrap; }
-.statusDot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #806d4f; }
-.statusDotActive { background: #d2ad68; box-shadow: 0 0 9px rgba(210, 173, 104, .85); }
-.shotCount { border-left: 1px solid rgba(255, 255, 255, .13); padding-left: 8px; color: #a99d88; font-variant-numeric: tabular-nums; }
-
-.playersRow { display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr); align-items: center; gap: 8px; }
-.playerCard {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 5px 8px;
-  min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid rgba(220, 196, 151, .15);
-  border-radius: 10px;
-  background: rgba(10, 15, 12, .78);
-  box-shadow: inset 0 1px rgba(255, 255, 255, .025);
-  transition: border-color .18s ease, box-shadow .18s ease;
-}
-.playerCardActive { border-color: rgba(231, 200, 132, .76); box-shadow: 0 0 18px rgba(195, 151, 81, .15), inset 0 1px rgba(255, 255, 255, .06); }
-.playerIdentity { display: flex; align-items: center; gap: 7px; min-width: 0; }
-.playerIdentity > strong { overflow: hidden; color: #f2eee6; font-size: .76rem; text-overflow: ellipsis; white-space: nowrap; }
-.turnIndicator { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: #665a47; }
-.playerCardActive .turnIndicator { background: #e0bd72; box-shadow: 0 0 8px rgba(224, 189, 114, .8); }
-.groupBadge { align-self: center; border: 1px solid rgba(220, 196, 151, .12); border-radius: 20px; padding: 3px 7px; background: rgba(255, 255, 255, .04); color: #e3c37e; font-size: .55rem; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-.remainingBalls { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 3px; min-height: 19px; color: var(--pool-muted); font-size: .59rem; }
-.ballToken { position: relative; display: grid; width: 18px; height: 18px; flex: 0 0 18px; place-items: center; overflow: hidden; border: 1px solid rgba(255, 255, 255, .55); border-radius: 50%; background: radial-gradient(circle at 32% 26%, #fff 0 5%, var(--ball-color) 30%, #131a18 130%); box-shadow: 0 2px 5px rgba(0, 0, 0, .45), inset 0 0 3px rgba(255, 255, 255, .55); }
-.ballTokenStripe { background: linear-gradient(180deg, #f9f8ef 0 25%, var(--ball-color) 26% 74%, #f9f8ef 75%); }
-.ballToken > span { display: grid; width: 11px; height: 11px; place-items: center; border-radius: 50%; background: #fffdf2; color: #141714; font-size: 6px; font-weight: 950; line-height: 1; }
-.remainingCount { margin-left: auto; color: #a99d88; font-variant-numeric: tabular-nums; }
-.groupHint { color: #bcb19e; }
-.vs { color: #9c8b69; font-size: .58rem; font-weight: 900; letter-spacing: .13em; text-align: center; }
-
-.tableFrame {
+.hudIconBtn {
   position: relative;
-  overflow: hidden;
-  padding: 7px;
-  border: 1px solid rgba(237, 190, 124, .4);
-  border-radius: 13px;
-  background: linear-gradient(145deg, #51321e, #211710 48%, #49301e);
-  box-shadow: 0 18px 42px rgba(0, 0, 0, .34), inset 0 1px rgba(255, 230, 185, .2), 0 0 32px rgba(31, 117, 76, .12);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--pool-border);
+  background: rgba(14, 24, 20, 0.9);
+  color: var(--pool-ink);
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, transform 90ms ease;
 }
+.hudIconBtn:hover {
+  background: rgba(26, 46, 38, 0.95);
+  border-color: rgba(201, 240, 75, 0.45);
+}
+.hudIconBtn:active {
+  transform: scale(0.95);
+}
+.hudIconBtn:focus-visible {
+  outline: 2px solid var(--pool-lime);
+  outline-offset: 2px;
+}
+.hudIconBtnPrimary {
+  background: #144434;
+  border-color: rgba(201, 240, 75, 0.42);
+  color: #f6f8ec;
+}
+.hudIconBtn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.unreadBadge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--pool-lime);
+  color: #121614;
+  font-size: 0.62rem;
+  font-weight: 900;
+  line-height: 17px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.playerBlock {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  justify-content: flex-end;
+  opacity: 0.72;
+  transition: opacity 160ms ease;
+}
+.playerBlockRight {
+  justify-content: flex-start;
+  flex-direction: row-reverse;
+}
+.playerBlockActive {
+  opacity: 1;
+}
+
+.playerMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  align-items: flex-end;
+}
+.playerBlockRight .playerMeta {
+  align-items: flex-start;
+}
+
+.playerNameRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.playerBlockRight .playerNameRow {
+  flex-direction: row-reverse;
+}
+
+.playerName {
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--pool-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 170px;
+}
+
+.groupPill {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 170, 96, 0.32);
+  background: rgba(212, 170, 96, 0.12);
+  color: #f0dfb8;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.groupPillEight {
+  border-color: rgba(201, 240, 75, 0.65);
+  background: rgba(201, 240, 75, 0.18);
+  color: var(--pool-lime);
+}
+
+/* 7 remaining-ball circular sockets under each player's name */
+.rackSockets {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.socket {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 60%, #161e1c 0%, #070b0a 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8);
+  flex-shrink: 0;
+}
+
+.socketEightReady {
+  border-color: rgba(201, 240, 75, 0.85);
+  box-shadow: 0 0 10px rgba(201, 240, 75, 0.45);
+}
+
+/* Glossy miniature ball token shared by HUD sockets & transparent return tube */
+.miniBall {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(
+    circle at 32% 28%,
+    rgba(255, 255, 255, 0.85) 0%,
+    var(--b-col) 26%,
+    var(--b-col) 70%,
+    #0f1215 115%
+  );
+  box-shadow: inset 0 -2px 3px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.miniBallStripe {
+  background:
+    radial-gradient(
+      circle at 32% 28%,
+      rgba(255, 255, 255, 0.65) 0%,
+      rgba(255, 255, 255, 0) 38%,
+      rgba(0, 0, 0, 0.42) 100%
+    ),
+    linear-gradient(
+      180deg,
+      #faf8f0 0% 23%,
+      var(--b-col) 24% 76%,
+      #faf8f0 77% 100%
+    );
+}
+
+.miniBallNum {
+  display: grid;
+  place-items: center;
+  width: 54%;
+  height: 54%;
+  border-radius: 50%;
+  background: #fffdf5;
+  color: #12151a;
+  font-family: var(--font-barlow-condensed), Arial, sans-serif;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+/* Avatar Frame with Animated 15s Shot-Clock SVG Perimeter Ring */
+.avatarClockWrap {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  display: grid;
+  place-items: center;
+}
+
+.avatarClockSvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.avatarInner {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0d1513;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: grid;
+  place-items: center;
+}
+
+.clockPill {
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 5px;
+  min-width: 28px;
+  border-radius: 999px;
+  background: #0e1714;
+  border: 1px solid rgba(201, 240, 75, 0.65);
+  color: #e8ff9c;
+  font-family: var(--font-barlow-condensed), monospace;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
+}
+.clockPillWarn {
+  border-color: #f5b83b;
+  color: #fde3a4;
+}
+.clockPillUrgent {
+  border-color: #ff4d61;
+  background: #330c12;
+  color: #ffd0d5;
+  animation: clockPulse 500ms ease-in-out infinite alternate;
+}
+
+@keyframes clockPulse {
+  from {
+    transform: translateX(-50%) scale(1);
+  }
+  to {
+    transform: translateX(-50%) scale(1.09);
+  }
+}
+
+/* Center Pot / Match Badge */
+.centerBadge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 74px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 170, 96, 0.34);
+  background: linear-gradient(180deg, rgba(24, 34, 29, 0.95), rgba(11, 17, 14, 0.95));
+  box-shadow: inset 0 1px rgba(255, 240, 200, 0.12), 0 3px 10px rgba(0, 0, 0, 0.35);
+  text-align: center;
+  line-height: 1.05;
+}
+.centerBadgeLabel {
+  font-size: 0.54rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #d6c8a8;
+}
+.centerBadgeValue {
+  margin-top: 2px;
+  font-family: var(--font-barlow-condensed), sans-serif;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #f4d384;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.centerBadgeSub {
+  margin-top: 1px;
+  font-size: 0.56rem;
+  color: var(--pool-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- Main Stage: Aim Wheel | Transparent Tube | Table | Power Meter ---------------- */
+
+.stage {
+  display: grid;
+  grid-template-columns: var(--wheel-w) var(--tube-w) minmax(0, 1fr) var(--meter-w);
+  align-items: stretch;
+  gap: 6px;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* 1. Left Column: Fine-Aiming Wheel */
+.wheelCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 0;
+  padding: 4px 0;
+}
+
+.wheelNudgeBtn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid var(--pool-border);
+  background: rgba(15, 25, 21, 0.85);
+  color: #d4dcd8;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 100ms ease, color 100ms ease;
+}
+.wheelNudgeBtn:hover:not(:disabled) {
+  background: rgba(30, 52, 43, 0.95);
+  color: var(--pool-lime);
+}
+.wheelNudgeBtn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+.wheelNudgeBtn:focus-visible {
+  outline: 2px solid var(--pool-lime);
+  outline-offset: 1px;
+}
+
+.aimWheelTrack {
+  position: relative;
+  width: 38px;
+  flex: 1 1 auto;
+  max-height: 360px;
+  min-height: 110px;
+  border-radius: 19px;
+  border: 1.5px solid rgba(214, 207, 190, 0.28);
+  background: linear-gradient(90deg, #0b1110 0%, #242f2c 32%, #394642 50%, #202a27 68%, #090e0d 100%);
+  box-shadow:
+    inset 0 18px 20px rgba(0, 0, 0, 0.72),
+    inset 0 -18px 20px rgba(0, 0, 0, 0.72),
+    0 6px 16px rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+  cursor: ns-resize;
+  touch-action: none;
+  transition: border-color 140ms ease, opacity 140ms ease;
+}
+.aimWheelTrackActive {
+  border-color: var(--pool-lime);
+  box-shadow:
+    inset 0 16px 18px rgba(0, 0, 0, 0.65),
+    inset 0 -16px 18px rgba(0, 0, 0, 0.65),
+    0 0 14px rgba(201, 240, 75, 0.25);
+}
+.aimWheelTrackDisabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+.aimWheelTrack:focus-visible {
+  outline: 2px solid var(--pool-lime);
+  outline-offset: 2px;
+}
+
+.aimWheelGrooves {
+  position: absolute;
+  inset: -40px 3px;
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24) 0px,
+    rgba(255, 255, 255, 0.24) 2px,
+    rgba(0, 0, 0, 0.62) 2px,
+    rgba(0, 0, 0, 0.62) 5px,
+    transparent 5px,
+    transparent 12px
+  );
+  border-radius: 14px;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.aimWheelCenterLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
+  background: var(--pool-lime);
+  opacity: 0.85;
+  box-shadow: 0 0 6px rgba(201, 240, 75, 0.7);
+  pointer-events: none;
+}
+
+.aimWheelVignette {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(5, 9, 8, 0.78) 0%,
+    rgba(5, 9, 8, 0) 22%,
+    rgba(5, 9, 8, 0) 78%,
+    rgba(5, 9, 8, 0.78) 100%
+  );
+  pointer-events: none;
+}
+
+.colCaption {
+  font-family: var(--font-barlow-condensed), sans-serif;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #b7c4bd;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+}
+
+/* 2. Inner-Left Column: Vertical Transparent Potted-Ball Return Tube */
+.tubeCol {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 0;
+  padding: 4px 0;
+}
+
+.tubeAssembly {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1 1 auto;
+  width: 100%;
+  max-height: 440px;
+  min-height: 150px;
+}
+
+/* Curved clear glass elbow chute hugging right side into the left rail of the table */
+.tubeElbow {
+  position: relative;
+  width: calc(100% + 10px);
+  height: 22px;
+  margin-left: 10px;
+  flex-shrink: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.tubeBody {
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: flex-start;
+  width: 28px;
+  flex: 1 1 auto;
+  min-height: 110px;
+  padding: 4px 2px 5px;
+  gap: 1px;
+  border-radius: 6px 6px 14px 14px;
+  border: 1.5px solid rgba(226, 240, 244, 0.36);
+  border-top: 1px solid rgba(226, 240, 244, 0.18);
+  background: linear-gradient(
+    90deg,
+    rgba(235, 248, 255, 0.18) 0%,
+    rgba(20, 34, 32, 0.24) 24%,
+    rgba(8, 16, 15, 0.32) 60%,
+    rgba(220, 242, 248, 0.14) 86%,
+    rgba(245, 252, 255, 0.26) 100%
+  );
+  box-shadow:
+    inset 2px 0 4px rgba(255, 255, 255, 0.18),
+    inset -2px 0 4px rgba(0, 0, 0, 0.4),
+    inset 0 -8px 10px rgba(0, 0, 0, 0.55),
+    0 6px 16px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  backdrop-filter: blur(1.5px);
+}
+
+/* Subtle metallic guide-cage horizontal rungs inside the transparent tube */
+.tubeRungs {
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    180deg,
+    transparent 0px,
+    transparent 21px,
+    rgba(220, 236, 242, 0.16) 21px,
+    rgba(220, 236, 242, 0.16) 22.5px,
+    rgba(0, 0, 0, 0.22) 22.5px,
+    rgba(0, 0, 0, 0.22) 24px
+  );
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Vertical specular acrylic glass sheen over balls */
+.tubeGlassSheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.28) 4%,
+    rgba(255, 255, 255, 0.06) 18%,
+    transparent 34%,
+    transparent 76%,
+    rgba(255, 255, 255, 0.14) 90%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 4;
+}
+
+.tubeBallSlot {
+  position: relative;
+  z-index: 2;
+  width: 21px;
+  height: 21px;
+  flex: 0 1 21px;
+  aspect-ratio: 1 / 1;
+  min-height: 11px;
+  min-width: 11px;
+}
+
+.tubeBallDrop {
+  animation: tubeBallDropAnim 460ms cubic-bezier(0.22, 0.88, 0.34, 1.06) both;
+}
+
+@keyframes tubeBallDropAnim {
+  0% {
+    transform: translateY(-210px) rotate(-140deg);
+    opacity: 0.4;
+  }
+  72% {
+    transform: translateY(2px) rotate(12deg);
+    opacity: 1;
+  }
+  86% {
+    transform: translateY(-4px) rotate(-4deg);
+  }
+  100% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+/* 3. Center Column: Pool Table Canvas Stage */
+.tableStage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
 .canvas {
   display: block;
   width: 100%;
-  height: auto;
-  min-height: 240px;
-  max-height: 570px;
-  aspect-ratio: 980 / 560;
-  border: 1px solid rgba(13, 8, 5, .8);
-  border-radius: 8px;
-  background: #07120d;
+  height: 100%;
+  min-height: 160px;
   touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
+  border-radius: 10px;
 }
-.canvasInteractive { cursor: crosshair; }
 
-.controlHint {
-  min-height: 19px;
-  margin: 0 3px;
-  color: #d0c4ae;
-  font-size: .72rem;
-  line-height: 1.4;
+.canvasAim {
+  cursor: crosshair;
+}
+.canvasPlace {
+  cursor: grab;
+}
+.canvasPlacing {
+  cursor: grabbing;
+}
+
+/* Floating momentary broadcast callout toast centered on cloth */
+.bannerOverlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.bannerCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 26px;
+  border-radius: 12px;
+  background: rgba(8, 14, 12, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  text-align: center;
+  animation: bannerPop 1950ms cubic-bezier(0.16, 0.9, 0.24, 1) forwards;
+}
+
+.bannerCardFoul {
+  border-color: rgba(255, 77, 97, 0.68);
+  background: rgba(34, 10, 14, 0.8);
+}
+
+.bannerCardAssign {
+  border-color: rgba(201, 240, 75, 0.72);
+}
+
+.bannerTitle {
+  font-family: var(--font-barlow-condensed), Impact, sans-serif;
+  font-size: clamp(1.45rem, 3.6vw, 2.35rem);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #ffffff;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.85);
+  line-height: 1;
+}
+
+.bannerSub {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #e6eadf;
+}
+
+@keyframes bannerPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translateY(8px);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.02) translateY(0);
+  }
+  20% {
+    transform: scale(1) translateY(0);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.96) translateY(-6px);
+  }
+}
+
+/* Subtle single-line contextual status pill hugging bottom of table stage */
+.statusChip {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(92%, 520px);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(8, 14, 12, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #e6ece8;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.statusChipInteractive {
+  pointer-events: auto;
+}
+
+.statusChipWarn {
+  border-color: rgba(255, 77, 97, 0.7);
+  background: rgba(42, 10, 16, 0.9);
+  color: #ffd4da;
+}
+
+.statusChipHand {
+  border-color: rgba(201, 240, 75, 0.65);
+  background: rgba(12, 28, 20, 0.9);
+  color: #eef9c4;
+}
+
+.confirmSpotBtn {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(201, 240, 75, 0.8);
+  background: var(--pool-lime);
+  color: #121714;
+  font-size: 0.66rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.confirmSpotBtn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 1px;
+}
+
+/* 4. Right Column: 2D Spin Button + Pull-Back Power Meter */
+.meterCol {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 0;
+  padding: 2px 0 4px;
+}
+
+.spinTrigger {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  background: radial-gradient(circle at 34% 30%, #ffffff 0%, #f1efe4 55%, #b9b5a6 100%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55), inset 0 -3px 5px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: transform 100ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+.spinTrigger:hover:not(:disabled) {
+  transform: scale(1.06);
+  border-color: var(--pool-lime);
+}
+.spinTriggerActive {
+  border-color: var(--pool-lime);
+  box-shadow: 0 0 12px rgba(201, 240, 75, 0.45), 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+.spinTrigger:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.spinTrigger:focus-visible {
+  outline: 2px solid var(--pool-lime);
+  outline-offset: 2px;
+}
+
+.spinDot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ff6b78, #c81e2b);
+  border: 1.5px solid #ffffff;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+/* Interactive 2D Cue-Ball English Popover */
+.spinPopover {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 10px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(214, 207, 190, 0.3);
+  background: rgba(10, 18, 15, 0.96);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72);
+  width: 176px;
+}
+
+.spinPopoverHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e6ece8;
+}
+
+.spinCloseBtn {
+  border: 0;
+  background: transparent;
+  color: #9eb0a8;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+.spinCloseBtn:hover {
+  color: #ffffff;
+}
+
+.spinPad {
+  position: relative;
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #f3f1e7 52%, #b7b3a4 100%);
+  box-shadow: inset 0 -8px 16px rgba(0, 0, 0, 0.32), 0 8px 20px rgba(0, 0, 0, 0.55);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.spinCrossH,
+.spinCrossV {
+  position: absolute;
+  background: rgba(20, 28, 24, 0.18);
+  pointer-events: none;
+}
+.spinCrossH {
+  left: 12%;
+  right: 12%;
+  top: 50%;
+  height: 1px;
+}
+.spinCrossV {
+  top: 12%;
+  bottom: 12%;
+  left: 50%;
+  width: 1px;
+}
+
+.spinLimitRing {
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+  border: 1px dashed rgba(20, 28, 24, 0.25);
+  pointer-events: none;
+}
+
+.spinPadDot {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #ff6f7d, #c81e2b);
+  border: 2px solid #ffffff;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.spinReadout {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #d6dfd9;
   text-align: center;
 }
-.controls {
-  display: grid;
-  grid-template-columns: minmax(190px, 1.05fr) minmax(180px, .9fr) auto;
+
+.spinResetBtn {
+  width: 100%;
+  min-height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--pool-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f4f1e6;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.spinResetBtn:hover {
+  background: rgba(201, 240, 75, 0.16);
+  border-color: rgba(201, 240, 75, 0.5);
+}
+
+/* Pull-Back Power Meter Slot (drag DOWN to charge, RELEASE to shoot!) */
+.powerSlot {
+  position: relative;
+  width: 44px;
+  flex: 1 1 auto;
+  max-height: 360px;
+  min-height: 120px;
+  border-radius: 12px;
+  border: 2px solid rgba(214, 224, 220, 0.34);
+  background: linear-gradient(90deg, #060a09 0%, #101916 50%, #050807 100%);
+  box-shadow:
+    inset 0 4px 12px rgba(0, 0, 0, 0.85),
+    0 6px 18px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  transition: border-color 140ms ease, opacity 140ms ease, box-shadow 140ms ease;
+}
+
+.powerSlotPulling {
+  cursor: grabbing;
+  border-color: var(--pool-lime);
+  box-shadow:
+    inset 0 4px 12px rgba(0, 0, 0, 0.85),
+    0 0 18px rgba(201, 240, 75, 0.3);
+}
+
+.powerSlotCancel {
+  border-color: #ff6b78;
+}
+
+.powerSlotDisabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+.powerSlot:focus-visible {
+  outline: 2px solid var(--pool-lime);
+  outline-offset: 2px;
+}
+
+/* Color ramp fill revealed from top downward as cue is pulled back */
+.powerFill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(72, 187, 120, 0.65) 18%,
+    rgba(201, 240, 75, 0.82) 45%,
+    rgba(245, 176, 55, 0.9) 74%,
+    rgba(235, 64, 72, 0.95) 100%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.powerTicks {
+  position: absolute;
+  inset: 8px 3px;
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.22) 0px,
+    rgba(255, 255, 255, 0.22) 1px,
+    transparent 1px,
+    transparent 10%
+  );
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Live miniature vertical cue stick inside the power slot */
+.powerMiniCue {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  bottom: -100%;
+  width: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 16px;
-  padding: 13px 14px;
-  border: 1px solid rgba(223, 190, 125, .22);
-  border-radius: 11px;
-  background: linear-gradient(115deg, rgba(13, 18, 15, .94), rgba(7, 14, 11, .96));
-  box-shadow: inset 0 1px rgba(255, 255, 255, .035);
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.8));
+  will-change: transform;
 }
-.powerControl { display: grid; gap: 4px; min-width: 0; }
-.powerControl > label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; color: #d2c7b4; font-size: .68rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-.powerControl > label strong { color: #f6f0e4; font-size: .86rem; letter-spacing: 0; font-variant-numeric: tabular-nums; }
-.powerControl input[type="range"], .spinControl input[type="range"] { width: 100%; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; accent-color: #d2ad68; cursor: pointer; touch-action: pan-x; }
-.powerControl input[type="range"]:disabled, .spinControl input[type="range"]:disabled { opacity: .42; cursor: not-allowed; }
-.powerControl input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: linear-gradient(90deg, #65ad78, #d4ae68, #bd634c); }
-.powerControl input[type="range"]::-moz-range-track { height: 6px; border-radius: 6px; background: linear-gradient(90deg, #65ad78, #d4ae68, #bd634c); }
-.powerControl input[type="range"]::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -9px; border: 3px solid #f4e5c8; border-radius: 50%; background: #b88449; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
-.powerControl input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 3px solid #f4e5c8; border-radius: 50%; background: #b88449; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
-.powerTrack { height: 4px; overflow: hidden; border-radius: 4px; background: rgba(255, 255, 255, .13); }
-.powerTrack > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #65ad78, #d4ae68, #bd634c); transition: width .08s linear; }
-.powerScale { display: flex; justify-content: space-between; color: #9b907d; font-size: .52rem; letter-spacing: .14em; }
-.secondaryControls { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(95px, 1.1fr); align-items: center; gap: 10px; }
-.cueSelect, .spinControl { display: grid; gap: 4px; min-width: 0; margin: 0; color: #bdb29f; font-size: .59rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-.cueSelect select { width: 100%; min-width: 0; height: 32px; margin: 0; padding: 0 8px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 6px; background: rgba(12, 27, 22, .95); color: #eee7d9; font-size: .67rem; letter-spacing: 0; text-transform: none; }
-.spinControl > span { display: flex; align-items: center; justify-content: space-between; gap: 5px; white-space: nowrap; }
-.spinControl > span strong { color: #e3c37e; font-size: .54rem; }
-.spinControl input[type="range"] { height: 32px; }
-.shotActions { display: flex; align-items: center; gap: 8px; }
-.cancelButton, .shootButton {
-  min-height: 43px;
-  padding: 0 14px;
-  border-radius: 7px;
-  font-size: .73rem;
+
+.miniCueTip {
+  width: 9px;
+  height: 5px;
+  border-radius: 3px 3px 0 0;
+  background: var(--cue-tip, #2679a0);
+  flex-shrink: 0;
+}
+
+.miniCueFerrule {
+  width: 9px;
+  height: 8px;
+  background: #f4efe0;
+  flex-shrink: 0;
+}
+
+.miniCueShaft {
+  width: 10px;
+  height: 115px;
+  background: linear-gradient(90deg, var(--cue-shaft-edge, #62401e), var(--cue-shaft-mid, #f2d9a0), var(--cue-shaft-edge, #62401e));
+  flex-shrink: 0;
+}
+
+.miniCueRing {
+  width: 12px;
+  height: 5px;
+  background: var(--cue-accent, #d5a45e);
+  flex-shrink: 0;
+}
+
+.miniCueButt {
+  width: 13px;
+  flex: 1 1 auto;
+  background: linear-gradient(90deg, var(--cue-butt-edge, #2a130d), var(--cue-butt-mid, #985126), var(--cue-butt-edge, #2a130d));
+}
+
+.powerCancelHint {
+  position: absolute;
+  top: 6px;
+  left: 2px;
+  right: 2px;
+  z-index: 4;
+  padding: 2px 0;
+  border-radius: 4px;
+  background: rgba(168, 28, 42, 0.92);
+  color: #fff;
+  font-size: 0.47rem;
   font-weight: 900;
-  white-space: nowrap;
-  transition: filter .15s ease, transform .15s ease, opacity .15s ease, box-shadow .15s ease;
-}
-.cancelButton { border: 1px solid rgba(231, 209, 164, .23); background: rgba(5, 9, 7, .35); color: #dfd3bd; }
-.shootButton { min-width: 110px; border: 1px solid rgba(255, 238, 195, .64); background: linear-gradient(120deg, #f0d89e, #c58c52); color: #18130b; box-shadow: 0 7px 20px rgba(167, 115, 57, .18), inset 0 1px rgba(255, 255, 255, .48); }
-.cancelButton:hover:not(:disabled), .shootButton:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
-.cancelButton:disabled, .shootButton:disabled { opacity: .42; cursor: not-allowed; }
-.cancelButton:focus-visible, .shootButton:focus-visible, .cueSelect select:focus-visible { outline: 2px solid #ead39e; outline-offset: 2px; }
-
-.matchLog { overflow: hidden; border: 1px solid rgba(220, 187, 119, .2); border-radius: 9px; background: rgba(8, 13, 10, .78); }
-.logHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-bottom: 1px solid rgba(220, 187, 119, .12); color: #d2ad68; font-size: .57rem; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
-.logHeading span:last-child { color: #9b907d; font-size: .53rem; letter-spacing: .04em; }
-.matchLog ul { display: grid; gap: 4px; margin: 0; padding: 8px 11px 9px 25px; color: #c9beaa; font-size: .68rem; line-height: 1.35; }
-.matchLog li::marker { color: #b88449; }
-.lastShot { margin: -1px 0 0; color: #b4a993; font-size: .61rem; line-height: 1.4; text-align: center; }
-
-@media (max-width: 760px) {
-  .controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 11px 14px; }
-  .powerControl { grid-column: 1 / -1; }
-  .secondaryControls { grid-column: 1; }
-  .shotActions { grid-column: 2; justify-content: flex-end; }
-  .canvas { min-height: 215px; }
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+  pointer-events: none;
 }
 
-@media (max-width: 520px) {
-  .poolGame { gap: 8px; }
-  .statusRow { min-height: 48px; padding: 7px 9px; }
-  .statusRow strong { font-size: .8rem; }
-  .statusRight { gap: 5px; font-size: .59rem; }
-  .shotCount { padding-left: 5px; }
-  .playersRow { grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); gap: 4px; }
-  .playerCard { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 7px 6px; }
-  .playerIdentity { gap: 5px; }
-  .playerIdentity > strong { font-size: .66rem; }
-  .playerIdentity :global(img) { width: 25px; height: 25px; }
-  .groupBadge { justify-self: start; padding: 2px 6px; font-size: .5rem; }
-  .remainingBalls { min-height: 17px; gap: 2px; }
-  .ballToken { width: 16px; height: 16px; flex-basis: 16px; }
-  .ballToken > span { width: 10px; height: 10px; font-size: 5px; }
-  .remainingCount { font-size: .52rem; }
-  .vs { font-size: .5rem; }
-  .tableFrame { padding: 5px; border-radius: 10px; }
-  .canvas { min-height: 190px; border-radius: 6px; }
-  .controlHint { font-size: .65rem; }
-  .controls { gap: 8px 10px; padding: 10px 9px; }
-  .secondaryControls { grid-template-columns: minmax(82px, 1fr) minmax(85px, 1fr); gap: 7px; }
-  .cueSelect, .spinControl { font-size: .53rem; }
-  .cueSelect select { font-size: .61rem; }
-  .shotActions { gap: 6px; }
-  .cancelButton, .shootButton { min-height: 40px; padding: 0 9px; font-size: .64rem; }
-  .shootButton { min-width: 75px; }
-  .matchLog ul { font-size: .64rem; }
+.powerReadout {
+  font-family: var(--font-barlow-condensed), sans-serif;
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: #e6ece8;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.powerReadoutHot {
+  color: var(--pool-lime);
+}
+.powerReadoutCancel {
+  color: #ff808c;
+}
+
+/* ---------------- Table Menu Overlay (Felt, Cue, Sound, Bot Level, Log, Resign) ---------------- */
+
+.menuBackdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: rgba(4, 9, 7, 0.76);
+  backdrop-filter: blur(3px);
+}
+
+.menuCard {
+  width: min(460px, 96%);
+  max-height: 92%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(214, 207, 190, 0.28);
+  background: #0e1814;
+  color: #f4f1e6;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
+}
+
+.menuHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 8px;
+}
+
+.menuTitle {
+  font-family: var(--font-barlow-condensed), sans-serif;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.menuClose {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--pool-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e6ece8;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.menuClose:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.menuSection {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.menuLabel {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #a9bbb2;
+}
+
+.swatchGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.swatchBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--pool-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: #edf2ee;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.swatchBtnActive {
+  border-color: var(--pool-lime);
+  background: rgba(201, 240, 75, 0.14);
+  color: #ffffff;
+}
+.swatchDot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  flex-shrink: 0;
+}
+
+.cueGrid {
+  display: grid;
+  gap: 6px;
+}
+
+.cueBtn {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--pool-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: #edf2ee;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.cueBtnActive {
+  border-color: var(--pool-lime);
+  background: rgba(201, 240, 75, 0.14);
+}
+.cuePreviewBar {
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.menuRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.menuPillBtn {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--pool-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: #eef2ef;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.menuPillBtnActive {
+  border-color: var(--pool-lime);
+  background: rgba(201, 240, 75, 0.16);
+  color: var(--pool-lime);
+}
+.menuPillBtnDanger {
+  border-color: rgba(255, 77, 97, 0.45);
+  background: rgba(201, 55, 68, 0.14);
+  color: #ffbec6;
+}
+.menuPillBtnDanger:hover {
+  background: rgba(201, 55, 68, 0.26);
+}
+
+.logList {
+  margin: 0;
+  padding: 8px 10px 8px 24px;
+  max-height: 112px;
+  overflow-y: auto;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(5, 10, 8, 0.65);
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: #c7d1cb;
+}
+
+.keysHelp {
+  font-size: 0.69rem;
+  color: #9cb0a6;
+  line-height: 1.4;
+}
+
+/* ---------------- Compact Height Tuning (mobile landscape & rotated portrait) ---------------- */
+
+.poolArenaCompact .hudIconBtn,
+.poolArenaRotated .hudIconBtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+}
+.poolArenaCompact .hudIconBtn svg,
+.poolArenaRotated .hudIconBtn svg {
+  width: 17px;
+  height: 17px;
+}
+.poolArenaCompact .topHud,
+.poolArenaRotated .topHud {
+  gap: 6px;
+}
+.poolArenaCompact .avatarClockWrap,
+.poolArenaRotated .avatarClockWrap {
+  width: 42px;
+  height: 42px;
+  flex-basis: 42px;
+}
+.poolArenaCompact .avatarInner,
+.poolArenaRotated .avatarInner {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+}
+.poolArenaCompact .clockPill,
+.poolArenaRotated .clockPill {
+  font-size: 0.6rem;
+  line-height: 13px;
+  min-width: 24px;
+  bottom: -4px;
+}
+.poolArenaCompact .playerBlock,
+.poolArenaRotated .playerBlock {
+  gap: 6px;
+}
+.poolArenaCompact .playerMeta,
+.poolArenaRotated .playerMeta {
+  gap: 2px;
+}
+.poolArenaCompact .playerName,
+.poolArenaRotated .playerName {
+  font-size: 0.74rem;
+  max-width: 115px;
+}
+.poolArenaCompact .groupPill,
+.poolArenaRotated .groupPill {
+  font-size: 0.52rem;
+  padding: 0 4px;
+}
+.poolArenaCompact .rackSockets,
+.poolArenaRotated .rackSockets {
+  gap: 2px;
+}
+.poolArenaCompact .socket,
+.poolArenaRotated .socket {
+  width: 16px;
+  height: 16px;
+}
+.poolArenaCompact .miniBallNum,
+.poolArenaRotated .miniBallNum {
+  font-size: 7px;
+}
+.poolArenaCompact .centerBadge,
+.poolArenaRotated .centerBadge {
+  min-width: 58px;
+  padding: 2px 7px;
+  border-radius: 8px;
+}
+.poolArenaCompact .centerBadgeLabel,
+.poolArenaRotated .centerBadgeLabel {
+  font-size: 0.46rem;
+}
+.poolArenaCompact .centerBadgeValue,
+.poolArenaRotated .centerBadgeValue {
+  font-size: 0.85rem;
+}
+.poolArenaCompact .centerBadgeSub,
+.poolArenaRotated .centerBadgeSub {
+  display: none;
+}
+.poolArenaCompact .stage,
+.poolArenaRotated .stage {
+  gap: 4px;
+}
+.poolArenaCompact .wheelNudgeBtn,
+.poolArenaRotated .wheelNudgeBtn {
+  width: 30px;
+  height: 20px;
+}
+.poolArenaCompact .aimWheelTrack,
+.poolArenaRotated .aimWheelTrack {
+  width: 32px;
+  min-height: 84px;
+}
+.poolArenaCompact .tubeBody,
+.poolArenaRotated .tubeBody {
+  width: 22px;
+  padding: 2px 1.5px 3px;
+}
+.poolArenaCompact .tubeBallSlot,
+.poolArenaRotated .tubeBallSlot {
+  width: 16px;
+  height: 16px;
+  flex-basis: 16px;
+}
+.poolArenaCompact .tubeElbow,
+.poolArenaRotated .tubeElbow {
+  height: 14px;
+}
+.poolArenaCompact .spinTrigger,
+.poolArenaRotated .spinTrigger {
+  width: 34px;
+  height: 34px;
+}
+.poolArenaCompact .powerSlot,
+.poolArenaRotated .powerSlot {
+  width: 36px;
+  min-height: 92px;
+}
+.poolArenaCompact .powerMiniCue,
+.poolArenaRotated .powerMiniCue {
+  width: 11px;
+}
+.poolArenaCompact .colCaption,
+.poolArenaRotated .colCaption {
+  font-size: 0.56rem;
+}
+.poolArenaCompact .statusChip,
+.poolArenaRotated .statusChip {
+  font-size: 0.62rem;
+  padding: 2px 9px;
+  bottom: 2px;
+}
+.poolArenaCompact .spinPopover,
+.poolArenaRotated .spinPopover {
+  width: 154px;
+  padding: 9px 10px;
+  gap: 6px;
+}
+.poolArenaCompact .spinPad,
+.poolArenaRotated .spinPad {
+  width: 100px;
+  height: 100px;
+}
+.poolArenaCompact .menuCard,
+.poolArenaRotated .menuCard {
+  max-height: 94%;
+  padding: 12px;
+  gap: 8px;
+}
+
+@media (max-height: 520px) {
+  .poolArena:not(.poolArenaFinished) {
+    --wheel-w: 48px;
+    --tube-w: 32px;
+    --meter-w: 56px;
+    --hud-h: 46px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .playerCard, .powerTrack > i, .cancelButton, .shootButton { transition-duration: .01ms; }
+  .clockPillUrgent,
+  .tubeBallDrop,
+  .bannerCard {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  .hudIconBtn,
+  .playerBlock,
+  .spinTrigger,
+  .powerSlot,
+  .aimWheelTrack {
+    transition-duration: 0.01ms !important;
+  }
 }
