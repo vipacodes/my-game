@@ -21,12 +21,12 @@ const GAME_ART: Record<string, string> = {
   penalty: "/games/penalty.jpg",
 };
 
-const GAME_META: Record<string, { accent: string; scale: string; tag: string }> = {
-  chess: { accent: "bg-[#9B6C3D]", scale: "scale-[1.10]", tag: "Strategy" },
-  match3: { accent: "bg-[#7054C9]", scale: "scale-[1.04]", tag: "Puzzle" },
-  quiz: { accent: "bg-[#247AA5]", scale: "scale-[1.12]", tag: "Trivia" },
-  pool: { accent: "bg-[#27836C]", scale: "scale-[1.10]", tag: "Billiards" },
-  penalty: { accent: "bg-[#BE543E]", scale: "scale-[1.18]", tag: "Sports" },
+const GAME_META: Record<string, { scale: string; tag: string }> = {
+  chess: { scale: "scale-[1.10]", tag: "Strategy" },
+  match3: { scale: "scale-[1.04]", tag: "Puzzle" },
+  quiz: { scale: "scale-[1.12]", tag: "Trivia" },
+  pool: { scale: "scale-[1.10]", tag: "Billiards" },
+  penalty: { scale: "scale-[1.18]", tag: "Sports" },
 };
 
 const GAME_NAME: Record<string, string> = Object.fromEntries(GAME_LIST.map((g) => [g.slug, g.name]));
@@ -146,16 +146,7 @@ export default async function Home({
 
   const carouselSlides: Slide[] = [
     ...GAME_LIST.map((g): Slide => {
-      const tile = GAME_META[g.slug] ?? { tag: "Head-to-head", accent: "", scale: "" };
-      const tone: Slide["tone"] = g.slug === "chess"
-        ? "amber"
-        : g.slug === "match3"
-          ? "fuchsia"
-          : g.slug === "quiz"
-            ? "sky"
-            : g.slug === "pool"
-              ? "emerald"
-              : "zinc";
+      const tile = GAME_META[g.slug] ?? { tag: "Head-to-head", scale: "" };
       if (g.unavailable) {
         return {
           key: `game-${g.slug}`,
@@ -165,7 +156,6 @@ export default async function Home({
           ctaHref: "/games",
           ctaLabel: "See all games",
           img: GAME_ART[g.slug] ?? GAME_ART.chess,
-          tone,
         };
       }
       return {
@@ -176,7 +166,6 @@ export default async function Home({
         ctaHref: `/?play=${encodeURIComponent(g.slug)}#game-card-${g.slug}`,
         ctaLabel: `See ${g.name} options`,
         img: GAME_ART[g.slug] ?? GAME_ART.chess,
-        tone,
       };
     }),
     ...(tourRows.length > 0
@@ -188,7 +177,6 @@ export default async function Home({
           ctaHref: `/tournaments/${t.id}`,
           ctaLabel: "View tournament",
           img: t.art,
-          tone: "amber",
         }))
       : [{
           key: "tournaments-soon",
@@ -198,7 +186,6 @@ export default async function Home({
           ctaHref: "/tournaments",
           ctaLabel: "Browse tournaments",
           img: GAME_ART.penalty,
-          tone: "sky" as const,
         }]),
     {
       key: "free-practice-promo",
@@ -208,40 +195,31 @@ export default async function Home({
       ctaHref: "/practice",
       ctaLabel: "Start free practice",
       img: GAME_ART.match3,
-      tone: "emerald",
-    },
-    {
-      key: "sponsored-placeholder",
-      eyebrow: "Sponsored spotlight · placeholder",
-      title: "Sponsored feature",
-      sub: "A clearly labelled space reserved for future partner creative. No sponsored campaign is running yet.",
-      tone: "zinc",
-      sponsored: true,
     },
   ];
 
   const heroBanner = (
-    <section className="relative isolate overflow-hidden rounded-[24px] border border-white/15 bg-gradient-to-br from-[#29234f] via-[#191923] to-[#090b16] p-3 text-white shadow-[0_18px_48px_-25px_rgba(25,25,35,0.68)] sm:p-4">
+    <section className="relative isolate overflow-hidden rounded-2xl border border-white/10 bg-[#191923] p-3 text-white shadow-[0_12px_32px_-22px_rgba(25,25,35,0.55)] sm:p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#f7d65b] shadow-[0_0_14px_rgba(247,214,91,0.8)]" />
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-white">ArenaHub spotlight reel</p>
+          <span className="h-2 w-2 rounded-full bg-[#D5F26E]" />
+          <p className="text-xs font-semibold text-[#D5F26E]">ArenaHub spotlight</p>
         </div>
-        <span className="text-[10px] font-semibold text-white/55">Games · tournaments · sponsored spots · free-play highlights</span>
+        <span className="text-xs font-medium text-white/65">Games · tournaments · free practice</span>
       </div>
       <BannerCarousel slides={carouselSlides} />
       <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/15 px-1 pt-3 sm:gap-5">
         <div>
           <span className="block font-display text-[24px] font-bold leading-none tabular-nums text-white sm:text-[29px]">{finishedRooms.toLocaleString()}</span>
-          <span className="mt-1 block text-[10px] text-[#BFC1D0] sm:text-xs">Matches played</span>
+          <span className="mt-1 block text-xs text-[#BFC1D0]">Matches played</span>
         </div>
         <div>
           <span className="block font-display text-[24px] font-bold leading-none tabular-nums text-white sm:text-[29px]">{toursHeld.toLocaleString()}</span>
-          <span className="mt-1 block text-[10px] text-[#BFC1D0] sm:text-xs">Events completed</span>
+          <span className="mt-1 block text-xs text-[#BFC1D0]">Events completed</span>
         </div>
         <div>
           <span className="block font-display text-[24px] font-bold leading-none tabular-nums text-white sm:text-[29px]">{players.toLocaleString()}</span>
-          <span className="mt-1 block text-[10px] text-[#BFC1D0] sm:text-xs">Players registered</span>
+          <span className="mt-1 block text-xs text-[#BFC1D0]">Players registered</span>
         </div>
       </div>
     </section>
@@ -251,18 +229,18 @@ export default async function Home({
     <section id="games" aria-labelledby="games-heading">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-bold text-[#4B3BA8]">Pick your discipline</p>
+          <p className="text-xs font-bold text-[#5C6070]">Pick your discipline</p>
           <h2 id="games-heading" className="mt-1 font-display text-3xl font-bold leading-none text-[#171821] sm:text-[34px]">Choose a game</h2>
           <p className="mt-1.5 text-sm text-[#5C6070]">Tap a game or Play to reveal Join, Host and free Practice.</p>
         </div>
-        <Link href="/games" className="text-sm font-bold text-[#4B3BA8] underline decoration-[#BDB5E7] underline-offset-4 transition-colors hover:text-[#35297D]">
+        <Link href="/games" className="text-sm font-bold text-[#5C6070] underline decoration-[#AEB2C0] underline-offset-4 transition-colors hover:text-[#171821]">
           All game rooms
         </Link>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {GAME_LIST.map((g) => {
-          const tile = GAME_META[g.slug] ?? { accent: "bg-[#4B3BA8]", scale: "scale-105", tag: "Head-to-head" };
+          const tile = GAME_META[g.slug] ?? { scale: "scale-105", tag: "Head-to-head" };
           const selected = openGameSlug === g.slug;
           return (
             <DashboardGameCard
@@ -270,7 +248,6 @@ export default async function Home({
               game={g.slug}
               name={g.name}
               image={GAME_ART[g.slug] ?? GAME_ART.chess}
-              accent={tile.accent}
               scale={tile.scale}
               tag={tile.tag}
               openRooms={openRoomCountByGame.get(g.slug) ?? 0}
@@ -301,23 +278,23 @@ export default async function Home({
             />
           )}
           <div className="min-w-0">
-            <p className="text-xs font-bold text-[#4B3BA8]">ArenaHub circuit</p>
+            <p className="text-xs font-bold text-[#5C6070]">ArenaHub circuit</p>
             <h1 className="mt-1 truncate font-display text-[30px] font-bold leading-none text-[#171821] sm:text-[34px]">
               {user ? `Ready to play, ${displayName}` : "The next move is yours."}
             </h1>
           </div>
         </div>
         {wallet ? (
-          <Link href="/wallet" className="flex shrink-0 items-center gap-3 rounded-lg border border-[#D8DAE2] bg-white px-3.5 py-2.5 transition-colors hover:border-[#A9A3C9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B3BA8]">
-            <span className="grid h-9 w-9 place-items-center rounded-md bg-[#EEEBFA] font-display text-lg font-bold text-[#35297D]">cr</span>
+          <Link href="/wallet" className="flex shrink-0 items-center gap-3 rounded-lg border border-[#D8DAE2] bg-white px-3.5 py-2.5 transition-colors hover:border-[#AEB2C0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171821]">
+            <span className="grid h-9 w-9 place-items-center rounded-md bg-[#E9EAEE] font-display text-lg font-bold text-[#323440]">cr</span>
             <span>
               <span className="block text-[11px] font-semibold text-[#686C79]">Entry credits</span>
               <span className="block font-display text-[22px] font-bold leading-none tabular-nums text-[#171821]">{Number(wallet.entry_credits).toLocaleString()}</span>
             </span>
-            <span className="ml-1 border-l border-[#E4E5E9] pl-3 text-xs font-bold text-[#4B3BA8]">Ledger</span>
+            <span className="ml-1 border-l border-[#E4E5E9] pl-3 text-xs font-bold text-[#5C6070]">Ledger</span>
           </Link>
         ) : (
-          <Link href="/login" className="self-start rounded-lg border border-[#D8DAE2] bg-white px-3.5 py-2.5 text-xs font-bold text-[#4B3BA8] transition-colors hover:border-[#A9A3C9] sm:self-auto">
+          <Link href="/login" className="self-start rounded-lg border border-[#D8DAE2] bg-white px-3.5 py-2.5 text-xs font-bold text-[#5C6070] transition-colors hover:border-[#AEB2C0] sm:self-auto">
             Save your player profile
           </Link>
         )}
@@ -329,7 +306,7 @@ export default async function Home({
         <div className="rounded-[18px] border border-[#D8DAE2] bg-white p-4 sm:p-5">
           <div className="flex items-end justify-between gap-3 border-b border-[#E7E8EC] pb-3">
             <div>
-              <p className="text-xs font-bold text-[#4B3BA8]">Around the arena</p>
+              <p className="text-xs font-bold text-[#5C6070]">Around the arena</p>
               <h2 className="mt-1 font-display text-[27px] font-bold leading-none text-[#171821]">{activity.length > 0 ? "Recent winners" : "Player roster"}</h2>
             </div>
             <span className="text-xs text-[#686C79]">{activity.length > 0 ? "Latest results" : "Community"}</span>
@@ -344,7 +321,7 @@ export default async function Home({
                   <span className="relative shrink-0">
                     <PlayerAvatar avatarKey={avatarKey} userId={userId} label={`${label} avatar`} size={38} />
                     {activity.length > 0 && (
-                      <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full border border-white bg-[#EEEBFA] text-[#4B3BA8] shadow-sm">
+                      <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full border border-white bg-[#EEEBFA] text-[#5C6070] shadow-sm">
                         <GameIcon slug={String(item.game)} className="h-2.5 w-2.5" />
                       </span>
                     )}

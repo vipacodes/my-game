@@ -7,6 +7,8 @@
 
 :root {
   color-scheme: light;
+  --font-barlow: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-barlow-condensed: "Barlow Condensed", Impact, sans-serif;
   --arena-canvas: #f2f3f5;
   --arena-surface: #ffffff;
   --arena-muted: #e9eaee;
@@ -243,7 +245,7 @@ body {
   }
 }
 
-/* Royal Match-inspired glossy controls for the dashboard's game launcher. */
+/* Legacy glossy controls retained for the in-game results overlay. */
 .royal-play-button {
   position: relative;
   display: inline-flex;
@@ -333,6 +335,79 @@ body {
 }
 .royal-mode-button--practice {
   background: linear-gradient(180deg, #b8f36d 0%, #6cc82b 44%, #27850b 100%);
+}
+
+.dashboard-play-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: #d5f26e;
+  color: #171821;
+  font-weight: 800;
+  transition: background-color 140ms ease, transform 100ms ease;
+}
+.dashboard-play-button:hover {
+  background: #c2e65a;
+}
+.dashboard-play-button:active {
+  transform: translateY(1px);
+}
+.dashboard-play-button:focus-visible,
+.dashboard-mode-button:focus-visible {
+  outline: 2px solid #171821;
+  outline-offset: 2px;
+}
+.dashboard-mode-button {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1px solid #d8dae2;
+  border-radius: 0.5rem;
+  background: #fff;
+  padding: 0.35rem 0.2rem;
+  color: #171821;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.dashboard-mode-button:hover {
+  border-color: #aeb2c0;
+  background: #f0f1f3;
+}
+.dashboard-mode-button--join {
+  border-color: #d5f26e;
+  background: #d5f26e;
+}
+.dashboard-mode-button--join:hover {
+  border-color: #c2e65a;
+  background: #c2e65a;
+}
+.dashboard-mode-button--practice {
+  border-color: #191923;
+  background: #191923;
+  color: #fff;
+}
+.dashboard-mode-button--practice:hover {
+  border-color: #30303b;
+  background: #30303b;
+}
+.dashboard-mode-detail {
+  color: #5c6070;
+  font-size: 10px;
+  font-weight: 500;
+}
+.dashboard-mode-button--practice .dashboard-mode-detail {
+  color: #d5f26e;
 }
 
 @media (prefers-reduced-motion: reduce) {
