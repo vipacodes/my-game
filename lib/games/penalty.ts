@@ -15,7 +15,7 @@ import { GameModule, GameResult, PlayerInfo, Seat } from "./types";
  */
 
 export const PENALTY_KICKS_PER_PLAYER = 3;
-export const PENALTY_TURN_MS = 15_000;
+export const PENALTY_TURN_MS = 10_000;
 
 export interface PenaltyConfig {
   kicksPerPlayer: number;

@@ -459,7 +459,7 @@ console.log("\n=== PENALTY DUEL ===");
     payload: Record<string, unknown>,
     at: number,
   ) => penalty.action(state, seat, actor(seat), { ...payload, kickIndex: state.kicksLog.length }, at);
-  check("three kicks each and a 15-second round clock", s.config.kicksPerPlayer === 3 && s.config.turnMs === 15_000);
+  check("three kicks each and a 10-second timer per player", s.config.kicksPerPlayer === 3 && s.config.turnMs === 10_000);
   check("seed assigns a balanced first shooter", s.firstShooter === 0 && penalty.init(3, cfg).firstShooter === 1);
 
   play(s, 0, { type: "shoot", target: { x: 0.1, y: 0.1 }, power: 0.75 }, now);

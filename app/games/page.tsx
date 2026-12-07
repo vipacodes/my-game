@@ -276,7 +276,7 @@ export default async function GamesPage({
               )}
               {hostGame.slug === "penalty" && (
                 <p className="self-end pb-2 text-xs leading-relaxed text-slate-500">
-                  Three kicks each · 15 seconds per player · one sudden-death pair, then a draw if level. Players swipe to shoot and dive.
+                  Three kicks each · 10 seconds per player · one sudden-death pair, then a draw if level. Players swipe to shoot and dive.
                 </p>
               )}
 
