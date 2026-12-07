@@ -23,6 +23,7 @@ import {
   levelScores,
 } from "../lib/levelRuntime";
 import { createAttempt, tryMove, type LevelDef } from "../lib/games/match3levels";
+import { findValidSwaps, type Cell } from "../lib/games/match3";
 
 let failures = 0;
 function check(name: string, ok: boolean, extra = "") {
@@ -61,23 +62,12 @@ function findChessMove(state: any): { from: number; to: number } | null {
   return null;
 }
 
-/** Brute-force a legal match-3 swap for seat 0 on an in-memory copy. */
-function findMatch3Swap(state: any): { from: [number, number]; to: [number, number] } | null {
-  const m3 = getGame("match3");
-  outer: for (let r = 0; r < 8; r++)
-    for (let c = 0; c < 8; c++)
-      for (const [dr, dc] of [[0, 1], [1, 0]] as const) {
-        const r2 = r + dr, c2 = c + dc;
-        if (r2 > 7 || c2 > 7) continue;
-        const probe = JSON.parse(JSON.stringify(state));
-        try {
-          m3.action(probe, 0, { userId: 0, name: "t", seat: 0 as any }, { from: [r, c], to: [r2, c2] }, Date.now());
-          if (JSON.stringify(probe.boards[0]) !== JSON.stringify(state.boards[0])) return { from: [r, c], to: [r2, c2] };
-        } catch {
-          /* not a matching swap */
-        }
-      }
-  return null;
+/** Pick a legal match-3 swap for seat 0 on any rectangular board (default 12×8). */
+function findMatch3Swap(state: { boards?: Cell[][][] }): { from: [number, number]; to: [number, number] } | null {
+  const board = state?.boards?.[0];
+  if (!Array.isArray(board)) return null;
+  const pick = findValidSwaps(board)[0];
+  return pick ? { from: pick.from, to: pick.to } : null;
 }
 
 async function userIdInRoom(roomId: number, seat: number): Promise<number> {

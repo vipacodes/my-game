@@ -13,7 +13,22 @@ import {
   type Question,
 } from "../lib/games/quiz";
 import { SEED_QUIZ_QUESTIONS, QUIZ_CATEGORIES } from "../lib/games/quizBank";
-import { match3, match3View, findRuns } from "../lib/games/match3";
+import {
+  match3,
+  match3View,
+  findRuns,
+  findValidSwaps,
+  findPotentialSwap,
+  generateBoard,
+  reshuffleBoard,
+  densestClusterCenter,
+  rngStep,
+  isLegalSwap,
+  type Cell,
+  type Special,
+  type Match3State,
+  type Match3Fx,
+} from "../lib/games/match3";
 import { createAttempt, tryMove, hammer, addMoves, hasValidMove, starsFor, levelView } from "../lib/games/match3levels";
 import { pool, poolView, TABLE_W, BALL_R, simulate } from "../lib/games/pool";
 import { penalty, penaltyView, PENALTY_KICKS_PER_PLAYER, PENALTY_TURN_MS } from "../lib/games/penalty";
@@ -31,6 +46,8 @@ function check(name: string, cond: boolean, extra = "") {
   }
 }
 const actor = (seat: Seat) => ({ userId: seat + 1, name: seat === 0 ? "Alice" : "Bob", seat });
+const m3Init = (seed: number, over: Record<string, unknown> = {}) =>
+  match3.init(seed, { ...match3.defaults, ...over });
 
 // ---------------------------------------------------------------- CHESS
 console.log("\n=== CHESS ===");
@@ -366,23 +383,14 @@ console.log("\n=== QUIZ ===");
 // ---------------------------------------------------------------- MATCH 3
 console.log("\n=== MATCH-3 ===");
 {
-  const cfg = { size: 8, colours: 6, targetCount: 40, targetColour: null, seconds: 90 };
+  const cfg = { rows: 12, cols: 8, colours: 6, seconds: 90 };
   const s = match3.init(12345, cfg);
-  check("board is 8x8", s.boards[0].length === 8 && s.boards[0][0].length === 8);
-  check("both seats start on an IDENTICAL board", JSON.stringify(s.boards[0]) === JSON.stringify(s.boards[1]));
-  check("meters start at zero", s.meters[0] === 0 && s.meters[1] === 0);
-
-  // No pre-existing matches on the opening board
-  const hasRun = (b: any[][]) => {
-    for (let r = 0; r < 8; r++)
-      for (let c = 0; c < 6; c++)
-        if (b[r][c].c === b[r][c + 1].c && b[r][c].c === b[r][c + 2].c) return true;
-    for (let c = 0; c < 8; c++)
-      for (let r = 0; r < 6; r++)
-        if (b[r][c].c === b[r + 1][c].c && b[r][c].c === b[r + 2][c].c) return true;
-    return false;
-  };
-  check("opening board has no instant matches", !hasRun(s.boards[0]));
+  const def = m3Init(12345);
+  check("default board is 12 rows × 8 columns", def.boards[0].length === 12 && def.boards[0][0].length === 8);
+  check("explicit 12×8 matches default board", JSON.stringify(s.boards[0]) === JSON.stringify(def.boards[0]));
+  check("both seats start on an IDENTICAL board (colours + tile ids)", JSON.stringify(s.boards[0]) === JSON.stringify(s.boards[1]));
+  check("scores and meters start at zero", s.scores[0] === 0 && s.scores[1] === 0 && s.meters[0] === 0 && s.meters[1] === 0);
+  check("opening board has no instant matches", findRuns(s.boards[0]).length === 0);
 
   // Same seed -> same board (deterministic generation)
   const s2 = match3.init(12345, cfg);
@@ -390,27 +398,11 @@ console.log("\n=== MATCH-3 ===");
   const s3 = match3.init(999, cfg);
   check("different seed -> different board", JSON.stringify(s.boards[0]) !== JSON.stringify(s3.boards[0]));
 
-  // Find a legal swap by brute force, then verify it scores
-  let found: { from: [number, number]; to: [number, number] } | null = null;
-  outer: for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
-      for (const [dr, dc] of [[0, 1], [1, 0]] as const) {
-        const r2 = r + dr, c2 = c + dc;
-        if (r2 > 7 || c2 > 7) continue;
-        const probe = JSON.parse(JSON.stringify(s));
-        try {
-          match3.action(probe, 0, actor(0), { from: [r, c], to: [r2, c2] }, Date.now());
-          found = { from: [r, c], to: [r2, c2] };
-          break outer;
-        } catch {
-          /* not a matching swap */
-        }
-      }
-    }
-  }
+  // Find a legal swap on the full 12×8 grid, then verify it scores
+  const found = findValidSwaps(s.boards[0])[0] ?? null;
   check("a legal swap exists on the opening board", found !== null);
   if (found) {
-    const before = { m: s.meters[0], sc: s.scores[0], board: JSON.stringify(s.boards[0]) };
+    const before = { sc: s.scores[0], board: JSON.stringify(s.boards[0]) };
     match3.action(s, 0, actor(0), { from: found.from, to: found.to }, Date.now());
     check("legal swap changes the board", JSON.stringify(s.boards[0]) !== before.board);
     check("legal swap scores points", s.scores[0] > before.sc, `score ${before.sc} -> ${s.scores[0]}`);
@@ -419,18 +411,21 @@ console.log("\n=== MATCH-3 ===");
       "final cascade stage equals the settled board",
       !!s.fx && JSON.stringify(s.fx.stages[s.fx.stages.length - 1]) === JSON.stringify(s.boards[0])
     );
+    check("settled board is run-free and still has a move", findRuns(s.boards[0]).length === 0 && !!findPotentialSwap(s.boards[0]));
   }
 
   // Invalid swap is rejected AND the board is restored
   let invalidRejected = false;
   const snapshot = JSON.stringify(s.boards[0]);
-  for (let r = 0; r < 8 && !invalidRejected; r++) {
-    for (let c = 0; c < 7 && !invalidRejected; c++) {
+  outerInvalid: for (let r = 0; r < 12; r++) {
+    for (let c = 0; c < 7; c++) {
+      if (isLegalSwap(s.boards[0], [r, c], [r, c + 1])) continue;
       try {
         match3.action(s, 0, actor(0), { from: [r, c], to: [r, c + 1] }, Date.now());
       } catch {
         invalidRejected = true;
         check("board restored after an invalid swap", JSON.stringify(s.boards[0]) === snapshot);
+        break outerInvalid;
       }
     }
   }
@@ -454,15 +449,264 @@ console.log("\n=== MATCH-3 ===");
   }
   check("seat 1 actions leave seat 0's board untouched", JSON.stringify(s.boards[0]) === seat0Before);
 
-  // Time limit ends the match
+  // Time limit with a clear leader ends the match immediately (no OT needed)
   const s4 = match3.init(12345, { ...cfg, seconds: 1 });
+  s4.scores = [300, 120];
   s4.deadline = Date.now() - 1;
   match3.tick?.(s4, Date.now());
-  check("time expiry settles the match", !!s4.result, JSON.stringify(s4.result));
+  check("time expiry with unequal scores settles the match", s4.result?.winner === 0, JSON.stringify(s4.result));
 
-  const v: any = match3View(s, 0, Date.now());
-  check("view exposes meter + target", Array.isArray(v.meters) && v.target === 40);
+  const v = match3View(s, 0, Date.now());
+  check("view exposes score-attack mode without a target", v.mode === "score" && v.target === null);
+  check("view exposes 12×8 dimensions + timing constants", v.rows === 12 && v.cols === 8 && v.swapMs === 180 && v.hintDelayMs === 2000);
   check("opponent's exact board is hidden", v.opponentBoard === null);
+  check("seat 1 view does not receive seat 0's fx", match3View(s, 1, Date.now()).fx === null);
+}
+
+// ------------------------------------------------ MATCH-3 SCORE ATTACK RULES
+console.log("\n=== MATCH-3 SCORE ATTACK ===");
+{
+  const paintRunFree = (rows: number, cols: number): Cell[][] => {
+    const b: Cell[][] = [];
+    for (let r = 0; r < rows; r++) {
+      const row: Cell[] = [];
+      for (let c = 0; c < cols; c++) row.push({ c: 4 + ((r + c) % 2), s: null, id: r * cols + c + 1 });
+      b.push(row);
+    }
+    return b;
+  };
+
+  // -- Constructive generator guarantee under degenerate RNGs & 3 colours.
+  {
+    let bad = 0;
+    for (const [rows, cols] of [[3, 3], [4, 6], [6, 4], [8, 8], [12, 8]] as const) {
+      for (const colours of [3, 5, 6]) {
+        for (const rand of [() => 0, () => 0.999999]) {
+          const b = generateBoard(rows, colours, rand, cols, true);
+          if (findRuns(b).length > 0 || !findPotentialSwap(b)) bad++;
+        }
+      }
+    }
+    check("generateBoard(requireMove) always run-free + playable even with constant RNG", bad === 0, `${bad} bad boards`);
+    let solvableOpenings = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const st = m3Init(seed * 7919);
+      if (findRuns(st.boards[0]).length === 0 && findPotentialSwap(st.boards[0])) solvableOpenings++;
+    }
+    check("200 seeded 12×8 openings all start run-free with a legal move", solvableOpenings === 200, `${solvableOpenings}/200`);
+  }
+
+  // -- Exact reference scoring: (cleared - 2) * 60 per wave + FLAT +1000 from wave 2 on.
+  {
+    const s = m3Init(31415);
+    s.deadline = Date.now() + 120_000;
+    const b = paintRunFree(12, 8);
+    // Wave 1: swap [4,3] down to [5,3] -> clears colour 1 at [5,1..3] (3 gems = 60).
+    // Gravity drops colour 2 from [4,1] & [4,2] beside [5,0]=2 -> wave 2 clears
+    // 3 gems = (3 - 2) * 60 + 1000 = 1060 (not cumulative x chain).
+    b[5][0] = { c: 2, s: null, id: 901 };
+    b[4][1] = { c: 2, s: null, id: 902 };
+    b[4][2] = { c: 2, s: null, id: 903 };
+    b[5][1] = { c: 1, s: null, id: 904 };
+    b[5][2] = { c: 1, s: null, id: 905 };
+    b[5][3] = { c: 0, s: null, id: 906 };
+    b[4][3] = { c: 1, s: null, id: 907 };
+    s.boards[0] = b;
+    check("crafted cascade fixture starts run-free", findRuns(b).length === 0);
+    check("crafted fixture swap is legal", isLegalSwap(b, [4, 3], [5, 3]));
+    match3.action(s, 0, actor(0), { from: [4, 3], to: [5, 3] }, Date.now());
+    const fx = s.fx!;
+    check("wave 1 scores (3 - 2) × 60 = 60", fx.steps[0]?.cleared === 3 && fx.steps[0]?.gained === 60 && fx.steps[0]?.cascadeBonus === 0, JSON.stringify(fx.steps[0]));
+    check("wave 2 scores (3 - 2) × 60 + flat 1,000 = 1,060", fx.steps[1]?.chain === 2 && fx.steps[1]?.cleared === 3 && fx.steps[1]?.gained === 1060 && fx.steps[1]?.cascadeBonus === 1000, JSON.stringify(fx.steps[1]));
+    const everyWaveMatchesFormula = fx.steps.every(
+      (st) => st.gained === Math.max(0, st.cleared - 2) * 60 + (st.chain >= 2 ? 1000 : 0) && st.cascadeBonus === (st.chain >= 2 ? 1000 : 0)
+    );
+    check("every wave uses flat +1,000 (never 1,000 × chain)", everyWaveMatchesFormula, JSON.stringify(fx.steps));
+    check("totalGain equals sum of wave gains and lands on score", fx.totalGain === fx.steps.reduce((a, st) => a + st.gained, 0) && s.scores[0] === fx.totalGain && s.scores[0] >= 1120, `score=${s.scores[0]}`);
+    check("fx carries monotonically increasing seq", fx.seq === 1 && fx.seat === 0);
+  }
+
+  // -- Per-seat replay isolation & malformed payload safety.
+  {
+    const s = m3Init(777);
+    s.deadline = Date.now() + 120_000;
+    const m0 = findValidSwaps(s.boards[0])[0];
+    const m1 = findValidSwaps(s.boards[1])[1] ?? findValidSwaps(s.boards[1])[0];
+    match3.action(s, 0, actor(0), { from: m0.from, to: m0.to }, Date.now());
+    const seqAfter0 = s.fx!.seq;
+    match3.action(s, 1, actor(1), { from: m1.from, to: m1.to }, Date.now() + 5);
+    const v0 = match3View(s, 0, Date.now());
+    const v1 = match3View(s, 1, Date.now());
+    check("each seat keeps its own latest fx after both move", v0.fx?.seq === seqAfter0 && v1.fx?.seq === seqAfter0 + 1 && v1.fx?.seat === 1);
+    const snap = JSON.stringify(s);
+    let malformed = 0;
+    for (const bad of [null, {}, { from: [0, 0] }, { from: [0.5, 0], to: [1, 0] }, { from: [-1, 0], to: [0, 0] }, { from: [11, 7], to: [12, 7] }]) {
+      try {
+        match3.action(s, 0, actor(0), bad, Date.now());
+      } catch {
+        malformed++;
+      }
+    }
+    check("malformed/off-board/half-cell payloads rejected without mutating state", malformed === 6 && JSON.stringify(s) === snap, `${malformed}/6`);
+  }
+
+  // -- Overtime: regulation tie -> one 15s OT -> leader wins / dead heat draws.
+  {
+    const now = Date.now();
+    const s = m3Init(2026, { seconds: 30 });
+    s.startedAt = now - 30_000;
+    s.phaseStartedAt = s.startedAt;
+    s.deadline = now - 1;
+    s.scores = [1200, 1200];
+    match3.tick?.(s, now);
+    check("regulation tie enters overtime without finishing", s.phase === "overtime" && s.result === null && s.event === "overtime");
+    check("overtime extends deadline by exactly 15s", s.deadline === now - 1 + 15_000);
+    const otView = match3View(s, 0, now);
+    check("overtime view reports 15s phase duration", otView.phase === "overtime" && otView.phaseDurationMs === 15_000 && otView.msLeft === 14_999, JSON.stringify({ dur: otView.phaseDurationMs, left: otView.msLeft }));
+
+    // A swap during OT is accepted and clears the one-shot overtime banner.
+    const mv = findValidSwaps(s.boards[0])[0];
+    match3.action(s, 0, actor(0), { from: mv.from, to: mv.to }, now + 1000);
+    check("swaps remain playable in overtime & clear the OT banner", s.scores[0] > 1200 && s.event === null);
+    match3.tick?.(s, now + 14_998);
+    check("OT does not finish before its own deadline", s.result === null);
+    match3.tick?.(s, s.deadline);
+    check("overtime leader wins at OT expiry", s.result?.winner === 0 && /Overtime/.test(s.result?.reason ?? ""), s.result?.reason);
+
+    const late = m3Init(2027, { seconds: 30 });
+    late.startedAt = now - 60_000;
+    late.deadline = now - 30_000;
+    late.scores = [660, 660];
+    match3.tick?.(late, now);
+    const lateView = match3View(late, 0, now);
+    check("late poll past regulation + OT settles as draw with 15s OT duration", late.result?.winner === null && /after overtime/i.test(late.result?.reason ?? "") && lateView.phaseDurationMs === 15_000, late.result?.reason);
+
+    const otDraw = m3Init(2028, { seconds: 30 });
+    otDraw.phase = "overtime";
+    otDraw.overtimeMs = 15_000;
+    otDraw.startedAt = now - 45_000;
+    otDraw.deadline = now - 1;
+    delete otDraw.phaseStartedAt; // hydrate from deadline - overtimeMs
+    otDraw.scores = [900, 900];
+    const hydrated = match3View(otDraw, 0, now);
+    check("hydrated OT room derives phaseStartedAt from deadline - 15s", hydrated.phaseDurationMs === 15_000, String(hydrated.phaseDurationMs));
+    match3.tick?.(otDraw, now);
+    check("tied OT expiry ends in a draw", otDraw.result?.winner === null && /draw/i.test(otDraw.result?.reason ?? ""), otDraw.result?.reason);
+
+    // Action arriving right as regulation expires on a tie transitions into OT and still plays.
+    const edge = m3Init(2029, { seconds: 30 });
+    edge.deadline = now - 1;
+    const emv = findValidSwaps(edge.boards[0])[0];
+    match3.action(edge, 0, actor(0), { from: emv.from, to: emv.to }, now);
+    check("swap arriving at 0:00 on a tie enters OT and scores", edge.phase === "overtime" && edge.scores[0] >= 60 && !edge.result);
+  }
+
+  // -- Resignation + finished-match lockout.
+  {
+    const s = m3Init(3030);
+    match3.action(s, 1, actor(1), { type: "resign" }, Date.now());
+    check("resignation immediately awards opponent the win", s.result?.winner === 0 && /Bob resigned/.test(s.result?.reason ?? ""), s.result?.reason);
+    const mv = findValidSwaps(s.boards[0])[0];
+    let locked = false;
+    try {
+      match3.action(s, 0, actor(0), { from: mv.from, to: mv.to }, Date.now());
+    } catch {
+      locked = true;
+    }
+    check("no swaps accepted after resignation", locked);
+  }
+
+  // -- Deterministic deadlock auto-reshuffle end-to-end through action().
+  {
+    const stripes = (rows: number, cols: number): Cell[][] =>
+      Array.from({ length: rows }, (_, r) =>
+        Array.from({ length: cols }, (_, c) => ({ c: (r + c) % 3, s: null, id: r * cols + c + 1 }))
+      );
+    const dead = stripes(4, 4);
+    check("(r+c)%3 4×4 stripe board is run-free and genuinely deadlocked", findRuns(dead).length === 0 && findPotentialSwap(dead) === null);
+
+    // Direct reshuffle preserves tile ids, specials and colour multiset.
+    const directDead = stripes(12, 8);
+    directDead[5][5].s = "bomb";
+    directDead[6][6].s = "row";
+    const idsBefore = directDead.flat().map((c) => c.id).join(",");
+    const countsBefore = [0, 0, 0];
+    for (const c of directDead.flat()) countsBefore[c.c]++;
+    let rs = 123;
+    reshuffleBoard(directDead, () => { const r = rngStep(rs); rs = r.next; return r.value; }, 3);
+    const countsAfter = [0, 0, 0];
+    for (const c of directDead.flat()) countsAfter[c.c]++;
+    check(
+      "reshuffleBoard unlocks a deadlocked 12×8 board, run-free, preserving ids/specials/colour counts",
+      findRuns(directDead).length === 0 &&
+        !!findPotentialSwap(directDead) &&
+        directDead.flat().map((c) => c.id).join(",") === idsBefore &&
+        directDead[5][5].s === "bomb" &&
+        directDead[6][6].s === "row" &&
+        countsBefore.join() === countsAfter.join()
+    );
+    // Degenerate RNG still recovers via constructive colour redraw (ids & specials intact).
+    const hardDead = stripes(4, 4);
+    hardDead[2][2].s = "prop";
+    reshuffleBoard(hardDead, () => 0, 3);
+    check(
+      "reshuffleBoard recovers even with constant RNG, keeping ids & specials",
+      findRuns(hardDead).length === 0 && !!findPotentialSwap(hardDead) && hardDead[2][2].s === "prop" && hardDead[3][3].id === 16
+    );
+
+    // Full action() path: find an RNG state whose next 3 draws are [0, 1, 2] so
+    // clearing row 0 cols 0..2 refills them to T[0] = [0,1,2], leaving the exact
+    // deadlocked stripe board T — forcing the engine's automatic reshuffle.
+    let seedState = -1;
+    for (let cand = 1; cand < 20_000 && seedState < 0; cand++) {
+      const a = rngStep(cand), b = rngStep(a.next), c = rngStep(b.next);
+      if (Math.floor(a.value * 3) === 0 && Math.floor(b.value * 3) === 1 && Math.floor(c.value * 3) === 2) seedState = cand;
+    }
+    check("found deterministic refill state producing [0,1,2]", seedState > 0, String(seedState));
+    const s = match3.init(4040, { rows: 4, cols: 4, colours: 3, seconds: 90 });
+    s.deadline = Date.now() + 120_000;
+    const pre = stripes(4, 4);
+    pre[0][0] = { c: 1, s: null, id: 101 };
+    pre[0][1] = { c: 1, s: null, id: 102 };
+    pre[0][2] = { c: 0, s: null, id: 103 };
+    pre[0][3] = { c: 1, s: null, id: 104 };
+    s.boards[0] = pre;
+    s.randStates[0] = seedState;
+    check("deadlock fixture starts run-free with the engineered swap legal", findRuns(pre).length === 0 && isLegalSwap(pre, [0, 2], [0, 3]));
+    match3.action(s, 0, actor(0), { from: [0, 2], to: [0, 3] }, Date.now());
+    check("engine auto-reshuffles when cascades settle into a deadlock", s.fx?.reshuffled === true && s.fx.stages.length === 3, `stages=${s.fx?.stages.length}`);
+    check(
+      "post-reshuffle board equals final stage, is run-free and playable, with no free reshuffle points",
+      findRuns(s.boards[0]).length === 0 &&
+        !!findPotentialSwap(s.boards[0]) &&
+        JSON.stringify(s.fx?.stages[s.fx.stages.length - 1]) === JSON.stringify(s.boards[0]) &&
+        s.scores[0] === 60,
+      `score=${s.scores[0]}`
+    );
+  }
+
+  // -- Legacy in-flight 8×8 target rooms stay playable (no overtime on old rooms).
+  {
+    const cfg = { size: 8, colours: 6, targetCount: 3, targetColour: 1, seconds: 90 };
+    const s = match3.init(5050, cfg);
+    s.deadline = Date.now() + 120_000;
+    const b = paintRunFree(8, 8);
+    b[4][0] = { c: 1, s: null, id: 1 };
+    b[4][1] = { c: 1, s: null, id: 2 };
+    b[4][3] = { c: 1, s: null, id: 3 };
+    b[3][2] = { c: 1, s: null, id: 4 };
+    b[4][2] = { c: 0, s: null, id: 5 };
+    s.boards[0] = b;
+    const v0 = match3View(s, 0, Date.now());
+    check("legacy target config keeps 8×8 + target mode", v0.rows === 8 && v0.cols === 8 && v0.mode === "target" && v0.target === 3);
+    match3.action(s, 0, actor(0), { from: [3, 2], to: [4, 2] }, Date.now());
+    check("legacy target room still wins on filling the meter", s.meters[0] >= 3 && s.result?.winner === 0, JSON.stringify({ m: s.meters[0], res: s.result }));
+
+    const tie = match3.init(5051, { ...cfg, targetCount: 40 });
+    tie.deadline = Date.now() - 1;
+    match3.tick?.(tie, Date.now());
+    check("legacy target room time-up tie settles as draw without OT", tie.phase === "regulation" && tie.result?.winner === null, tie.result?.reason);
+  }
 }
 
 // ---------------------------------------------------------------- POOL
@@ -757,17 +1001,23 @@ console.log("\n=== FUZZ (robustness under random play) ===");
   check("10 random pool games run without errors", poolCrashes === 0, `${poolCrashes} errors over ${poolShots} shots`);
   check("no ball ever escapes the table", poolOOB === 0, `${poolOOB} bad balls`);
 
-  // Match-3: random swaps must never crash or leave a hole in the grid
+  // Match-3: random 12×8 score-attack sessions must never crash, leave a hole,
+  // settle with a live run, end a swap deadlocked, or break the scoring formula.
   let m3Crashes = 0;
   let m3Swaps = 0;
   let m3Holes = 0;
+  let m3RunOrDeadlock = 0;
+  let m3ScoreMismatch = 0;
+  let m3Reshuffles = 0;
   for (let seed = 1; seed <= 10; seed++) {
-    const s = match3.init(seed, { size: 8, colours: 6, targetCount: 40, targetColour: null, seconds: 90 });
+    const s = m3Init(seed);
     s.deadline = Date.now() + 120_000;
     for (let n = 0; n < 60 && !s.result; n++) {
-      const r = Math.floor(Math.random() * 8);
+      const r = Math.floor(Math.random() * 12);
       const c = Math.floor(Math.random() * 8);
       const horizontal = Math.random() < 0.5;
+      const beforeScore = s.scores[0];
+      const beforeSeq = s.fxSeq;
       try {
         match3.action(
           s, 0, actor(0),
@@ -775,19 +1025,38 @@ console.log("\n=== FUZZ (robustness under random play) ===");
           Date.now()
         );
         m3Swaps++;
-      } catch {
-        /* invalid swap - expected and safe */
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e);
+        if (!/no match|neighbour|off the board/i.test(msg)) m3Crashes++;
       }
       match3.tick?.(s, Date.now());
+      if (s.boards[0].length !== 12 || s.boards[0].some((row) => row.length !== 8)) m3Holes++;
+      const seenIds = new Set<number>();
       for (const row of s.boards[0]) {
         for (const cell of row) {
           if (!cell || !Number.isInteger(cell.c) || cell.c < 0 || cell.c > 5) m3Holes++;
+          if (cell?.id != null) {
+            if (seenIds.has(cell.id)) m3Holes++;
+            seenIds.add(cell.id);
+          }
         }
+      }
+      if (findRuns(s.boards[0]).length > 0 || (!s.result && !findPotentialSwap(s.boards[0]))) m3RunOrDeadlock++;
+      if (s.fxSeq !== beforeSeq && s.fx) {
+        if (s.fx.reshuffled) m3Reshuffles++;
+        const formulaOk = s.fx.steps.every(
+          (st) => st.gained === Math.max(0, st.cleared - 2) * 60 + (st.chain >= 2 ? 1000 : 0)
+        );
+        const sum = s.fx.steps.reduce((a, st) => a + st.gained, 0);
+        if (!formulaOk || s.scores[0] - beforeScore !== sum || s.fx.totalGain !== sum) m3ScoreMismatch++;
+        if (JSON.stringify(s.fx.stages[s.fx.stages.length - 1]) !== JSON.stringify(s.boards[0])) m3RunOrDeadlock++;
       }
     }
   }
-  check("10 random match-3 sessions run without errors", m3Crashes === 0, `${m3Crashes} errors`);
-  check("board never develops a hole or invalid gem", m3Holes === 0, `${m3Holes} bad cells over ${m3Swaps} swaps`);
+  check("10 random 12×8 match-3 sessions run without unexpected errors", m3Crashes === 0, `${m3Crashes} errors`);
+  check("board never develops a hole, duplicate tile id or invalid gem", m3Holes === 0, `${m3Holes} bad cells over ${m3Swaps} swaps`);
+  check("every settled board is run-free, playable and matches its final replay stage", m3RunOrDeadlock === 0, `${m3RunOrDeadlock} violations (${m3Reshuffles} reshuffles)`);
+  check("every fuzz swap obeys reference wave scoring", m3ScoreMismatch === 0, `${m3ScoreMismatch} mismatches`);
 
   // Quiz: shared attempts and rapid ticking must never throw.
   let quizCrashes = 0;
@@ -999,20 +1268,20 @@ console.log("\n=== MATCH-3 POWER-UPS ===");
     check("propeller square counted toward the meter", s.meters[0] >= 3, String(s.meters[0]));
   }
 
-  // -- Propeller activation: hunts the densest cluster of the objective colour.
+  // -- Propeller activation: hunts the densest single-colour 3×3 cluster.
   {
     const s = fixture();
     set(s, 4, 2, 1); set(s, 4, 3, 1, "prop"); set(s, 3, 4, 1); set(s, 4, 4, 0);
+    // Plant a unique run-free 6-gem colour-2 cluster centred at (6,5).
+    for (const [r, c] of [[5, 4], [5, 5], [6, 5], [6, 6], [7, 4], [7, 6]] as const) set(s, r, c, 2);
+    check("densestClusterCenter picks the unique 6-gem cluster", densestClusterCenter(s.boards[0]).join() === "6,5", densestClusterCenter(s.boards[0]).join());
     act(s, [3, 4], [4, 4]); // completes a 3-run straight through the propeller
     const st0 = s.fx.stages[0];
     check("propeller fires inside the match", st0[4][3] === null);
-    // The blast covers every colour-1 gem; ties between equally dense 3x3
-    // windows resolve to the first in row-major scan order (centre (3,3) here).
-    check("propeller blasts a 3x3 at the densest colour-1 cluster",
-      st0[2][2] === null && st0[2][3] === null && st0[2][4] === null &&
-      st0[3][2] === null && st0[3][3] === null && st0[3][4] === null &&
-      st0[4][2] === null && st0[4][4] === null);
-    check("propeller 3x3 cleared exactly nine gems", nulls(st0) === 9, String(nulls(st0)));
+    const windowGone =
+      [5, 6, 7].every((r) => [4, 5, 6].every((c) => st0[r][c] === null));
+    check("propeller blasts the 3×3 at the densest same-colour cluster", windowGone);
+    check("propeller 3×3 + triggering 3-run clear exactly 12 gems", nulls(st0) === 12, String(nulls(st0)));
   }
 
   // -- Same-colour no-op swaps can never claim a pre-existing square.
@@ -1026,6 +1295,160 @@ console.log("\n=== MATCH-3 POWER-UPS ===");
       threw = e.message;
     }
     check("no-op swaps cannot farm propellers", /no match/i.test(threw), threw);
+  }
+}
+
+// --------------------------------------- MATCH-3 DIRECT SPECIAL-SWAP COMBOS
+console.log("\n=== MATCH-3 DIRECT COMBOS ===");
+{
+  const ROWS = 12, COLS = 8;
+  function comboFixture(): Match3State {
+    const s = match3.init(9090, { ...match3.defaults, rows: ROWS, cols: COLS, colours: 6, seconds: 90 });
+    s.deadline = Date.now() + 120_000;
+    for (let r = 0; r < ROWS; r++)
+      for (let c = 0; c < COLS; c++) s.boards[0][r][c] = { c: 4 + ((r + c) % 2), s: null, id: r * COLS + c + 1 };
+    return s;
+  }
+  const put = (s: Match3State, r: number, c: number, colour: number, sp: Special | null = null) => {
+    s.boards[0][r][c] = { ...s.boards[0][r][c], c: colour, s: sp };
+  };
+  const plantSix = (s: Match3State, cr: number, cc: number, colour: number) => {
+    for (const [dr, dc] of [[-1, -1], [-1, 0], [0, 0], [0, 1], [1, -1], [1, 1]] as const) {
+      put(s, cr + dr, cc + dc, colour);
+    }
+  };
+  const swap = (s: Match3State, from: [number, number], to: [number, number]): Match3Fx => {
+    match3.action(s, 0, actor(0), { from, to }, Date.now());
+    if (!s.fx) throw new Error("Expected swap fx");
+    return s.fx;
+  };
+  const nulls = (st: (Cell | null)[][]) => st.flat().filter((x) => x === null).length;
+  const areaGone = (st: (Cell | null)[][], r0: number, c0: number, r1: number, c1: number) => {
+    for (let r = Math.max(0, r0); r <= Math.min(ROWS - 1, r1); r++)
+      for (let c = Math.max(0, c0); c <= Math.min(COLS - 1, c1); c++) if (st[r][c] !== null) return false;
+    return true;
+  };
+
+  // -- A single special next to a non-matching plain gem is NOT a direct swap.
+  {
+    const s = comboFixture();
+    put(s, 4, 3, 1, "row");
+    put(s, 4, 4, 0, null); // checkerboard 4 at (4,4) -> changing to 0 makes no run
+    check("rocket + plain non-matching gem is locally illegal", !isLegalSwap(s.boards[0], [4, 3], [4, 4]));
+    let threw = false;
+    try { swap(s, [4, 3], [4, 4]); } catch { threw = true; }
+    check("server rejects rocket + plain non-matching swap", threw && s.fx === null);
+  }
+
+  // -- Light Ball + plain gem: legal anywhere adjacent, wipes that gem's colour.
+  {
+    const s = comboFixture();
+    put(s, 4, 3, 1, "ball");
+    put(s, 4, 4, 0, null);
+    put(s, 1, 1, 0); put(s, 7, 5, 0);
+    const hints = findValidSwaps(s.boards[0]);
+    check("Light Ball + gem appears as a direct special hint", hints.some((h) => h.kind === "special" && h.from.join() === "4,3" && h.to.join() === "4,4"));
+    const fx = swap(s, [4, 3], [4, 4]);
+    const st0 = fx.stages[0];
+    check("Light Ball + gem = COLOUR WIPE", fx.combo === "COLOUR WIPE", String(fx.combo));
+    check("COLOUR WIPE removes every gem of the swapped colour + the ball", st0[1][1] === null && st0[7][5] === null && st0[4][3] === null && st0[4][4] === null && nulls(st0) === 4, `nulls=${nulls(st0)}`);
+    check("COLOUR WIPE scores (4 - 2) × 60 = 120 on wave 1", fx.steps[0].gained === 120, String(fx.steps[0].gained));
+  }
+
+  // -- Light Ball + Light Ball: full-board wipeout.
+  {
+    const s = comboFixture();
+    put(s, 5, 3, 1, "ball");
+    put(s, 5, 4, 2, "ball");
+    const fx = swap(s, [5, 3], [5, 4]);
+    check("Light Ball + Light Ball = TOTAL WIPEOUT", fx.combo === "TOTAL WIPEOUT", String(fx.combo));
+    check("TOTAL WIPEOUT clears all 96 cells and scores (96 - 2) × 60 = 5,640", nulls(fx.stages[0]) === 96 && fx.steps[0].gained === 5640, `nulls=${nulls(fx.stages[0])}, gain=${fx.steps[0].gained}`);
+  }
+
+  // -- Light Ball + TNT / Rocket / Propeller: converts the whole colour & detonates them.
+  for (const [sp, label] of [["bomb", "PRISM TNT"], ["row", "PRISM ROCKETS"], ["prop", "PRISM FLEET"]] as const) {
+    const s = comboFixture();
+    put(s, 4, 3, 1, "ball");
+    put(s, 4, 4, 2, sp);
+    put(s, 1, 1, 2); put(s, 1, 3, 2); put(s, 8, 6, 2);
+    check(`Light Ball + ${sp} fixture has no accidental pre-runs`, findRuns(s.boards[0]).length === 0);
+    const fx = swap(s, [4, 3], [4, 4]);
+    const st0 = fx.stages[0];
+    check(`Light Ball + ${sp} = ${label}`, fx.combo === label, String(fx.combo));
+    check(`${label} detonates every converted colour-2 gem plus the ball`, st0[1][1] === null && st0[1][3] === null && st0[8][6] === null && st0[4][3] === null && st0[4][4] === null && nulls(st0) >= 12, `nulls=${nulls(st0)}`);
+    check(`${label} creates no bonus on a direct combo`, fx.steps[0].specialCreated === null);
+  }
+
+  // -- Rocket + Rocket: full row + full column through the drop cell.
+  {
+    const s = comboFixture();
+    put(s, 6, 3, 1, "row");
+    put(s, 6, 4, 2, "col");
+    const fx = swap(s, [6, 3], [6, 4]); // dragged rocket lands at (6,4)
+    const st0 = fx.stages[0];
+    const crossGone = areaGone(st0, 6, 0, 6, 7) && areaGone(st0, 0, 4, 11, 4);
+    check("Rocket + Rocket = CROSS BLAST", fx.combo === "CROSS BLAST", String(fx.combo));
+    check("CROSS BLAST clears exactly row + column (8 + 12 - 1 = 19)", crossGone && nulls(st0) === 19, `nulls=${nulls(st0)}`);
+  }
+
+  // -- Rocket + TNT: 3 rows + 3 columns.
+  {
+    const s = comboFixture();
+    put(s, 5, 3, 1, "row");
+    put(s, 5, 4, 2, "bomb");
+    const fx = swap(s, [5, 3], [5, 4]);
+    const st0 = fx.stages[0];
+    const gone = areaGone(st0, 4, 0, 6, 7) && areaGone(st0, 0, 3, 11, 5);
+    check("Rocket + TNT = MEGA CROSS", fx.combo === "MEGA CROSS", String(fx.combo));
+    check("MEGA CROSS clears 3 rows + 3 cols (24 + 36 - 9 = 51)", gone && nulls(st0) === 51, `nulls=${nulls(st0)}`);
+  }
+
+  // -- TNT + TNT: 5×5 blast around the drop cell (including edge clamping).
+  {
+    const s = comboFixture();
+    put(s, 5, 3, 1, "bomb");
+    put(s, 5, 4, 2, "bomb");
+    const fx = swap(s, [5, 3], [5, 4]);
+    check("TNT + TNT = MEGA TNT", fx.combo === "MEGA TNT", String(fx.combo));
+    check("MEGA TNT clears exactly 5×5 = 25 cells", areaGone(fx.stages[0], 3, 2, 7, 6) && nulls(fx.stages[0]) === 25, `nulls=${nulls(fx.stages[0])}`);
+
+    const edge = comboFixture();
+    put(edge, 0, 0, 1, "bomb");
+    put(edge, 0, 1, 2, "bomb");
+    const edgeFx = swap(edge, [0, 0], [0, 1]);
+    check("MEGA TNT clamps cleanly at the top-left corner (3×4 = 12)", areaGone(edgeFx.stages[0], 0, 0, 2, 3) && nulls(edgeFx.stages[0]) === 12, `nulls=${nulls(edgeFx.stages[0])}`);
+  }
+
+  // -- Propeller + Rocket / TNT / Propeller: carries the blast to the densest cluster(s).
+  {
+    const s = comboFixture();
+    plantSix(s, 8, 6, 2);
+    put(s, 3, 2, 1, "prop");
+    put(s, 3, 3, 0, "row");
+    const fx = swap(s, [3, 2], [3, 3]);
+    const st0 = fx.stages[0];
+    check("Propeller + Rocket = SKY CROSS at the densest cluster", fx.combo === "SKY CROSS" && areaGone(st0, 8, 0, 8, 7) && areaGone(st0, 0, 6, 11, 6), String(fx.combo));
+    check("SKY CROSS clears row + col + both swapped specials (19 + 2 = 21)", nulls(st0) === 21, `nulls=${nulls(st0)}`);
+  }
+  {
+    const s = comboFixture();
+    plantSix(s, 8, 5, 2);
+    put(s, 3, 2, 1, "prop");
+    put(s, 3, 3, 0, "bomb");
+    const fx = swap(s, [3, 2], [3, 3]);
+    const st0 = fx.stages[0];
+    check("Propeller + TNT = SKY NUKE (5×5 at cluster + swapped pair = 27)", fx.combo === "SKY NUKE" && areaGone(st0, 6, 3, 10, 7) && nulls(st0) === 27, `nulls=${nulls(st0)}, combo=${fx.combo}`);
+  }
+  {
+    const s = comboFixture();
+    plantSix(s, 2, 2, 2);
+    plantSix(s, 9, 5, 3);
+    put(s, 5, 3, 1, "prop");
+    put(s, 5, 4, 0, "prop");
+    const fx = swap(s, [5, 3], [5, 4]);
+    const st0 = fx.stages[0];
+    const both = areaGone(st0, 1, 1, 3, 3) && areaGone(st0, 8, 4, 10, 6);
+    check("Propeller + Propeller = DOUBLE STRIKE on two non-overlapping clusters", fx.combo === "DOUBLE STRIKE" && both && nulls(st0) === 20, `nulls=${nulls(st0)}, combo=${fx.combo}`);
   }
 }
 

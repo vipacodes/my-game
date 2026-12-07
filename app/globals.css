@@ -315,6 +315,117 @@ body {
   100% { transform: translate(0, 0); }
 }
 
+/* --- Gem Rush (MatchThreeGame-guided) board motion --- */
+/* Mobile: full available width. Desktop: cap width from viewport height so all
+   12 rows + the score HUD fit above the fold without crushing laptop screens. */
+.gr-board-shell {
+  width: 100%;
+  max-width: min(100%, 430px);
+  margin-inline: auto;
+}
+@media (min-width: 1024px) {
+  .gr-board-shell {
+    /* Site nav + play card + match header + score/timer HUD sit ~400px above
+       the board; reserve ~440px so all 12 rows stay above the laptop fold. */
+    max-width: clamp(250px, calc((100dvh - 440px) * 0.6667), 440px);
+  }
+}
+
+/* Invalid swap: slide to the neighbour by 50%, then undo back to origin
+   (ShapesManager.FindMatchesAndCollapse -> DOMove out + DOMove back). */
+@keyframes gr-swap-back {
+  0%, 100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(var(--sx, 0%), var(--sy, 0%));
+  }
+}
+@utility animate-swap-back {
+  animation: gr-swap-back var(--swap-back-dur, 360ms) ease-in-out;
+}
+
+/* Gravity + ceiling refill: tile falls from its previous row (or above the
+   ceiling for fresh spawns), timed by distance like 0.05s * maxDistance. */
+@keyframes gr-fall {
+  0% {
+    transform: translate(var(--fx, 0%), var(--fy, -100%));
+  }
+  85% {
+    transform: translate(0, 0);
+  }
+  93% {
+    transform: translate(0, 4%) scaleY(0.94);
+  }
+  100% {
+    transform: translate(0, 0) scaleY(1);
+  }
+}
+@utility animate-fall {
+  animation: gr-fall var(--fall-dur, 200ms) cubic-bezier(0.3, 0.05, 0.35, 1) both;
+}
+
+/* Idle hint pulse (Utilities.AnimatePotentialMatches: 1 -> 0.3 -> 1 opacity). */
+@keyframes gr-hint {
+  0%, 100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+  50% {
+    opacity: 0.38;
+    filter: brightness(1.35);
+  }
+}
+@utility animate-hint {
+  animation: gr-hint 850ms ease-in-out infinite;
+}
+
+@keyframes gr-callout {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -38%) scale(0.72);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+  76% {
+    opacity: 1;
+    transform: translate(-50%, -55%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -70%) scale(0.96);
+  }
+}
+@utility animate-callout {
+  animation: gr-callout var(--callout-dur, 900ms) cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+@keyframes gr-beam-h {
+  0% { opacity: 0.95; transform: scaleX(0.15); }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+@keyframes gr-beam-v {
+  0% { opacity: 0.95; transform: scaleY(0.15); }
+  100% { opacity: 0; transform: scaleY(1); }
+}
+@utility animate-beam-h {
+  animation: gr-beam-h 300ms ease-out forwards;
+}
+@utility animate-beam-v {
+  animation: gr-beam-v 300ms ease-out forwards;
+}
+
+@keyframes gr-reshuffle {
+  0% { transform: scale(0.6) rotate(-90deg); opacity: 0.4; }
+  70% { transform: scale(1.08) rotate(6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+@utility animate-reshuffle {
+  animation: gr-reshuffle 360ms cubic-bezier(0.2, 0.8, 0.3, 1.2);
+}
+
 @keyframes tp-float {
   0% { transform: translateY(6px) scale(0.8); opacity: 0; }
   18% { transform: translateY(0) scale(1.05); opacity: 1; }

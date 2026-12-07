@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 const GAME_BLURB: Record<string, string> = {
   chess: "Classical 1v1 chess with server-authoritative clocks.",
-  match3: "Identical seeded boards — first to fill the target wins.",
+  match3: "8×12 score attack on identical seeded boards — cascades, specials & combos; highest score wins.",
   quiz: "3:00 blitz — identical unique questions; first correct answer scores +1.",
   pool: "Standard 8-ball with deterministic physics.",
   penalty: "Swipe to shoot or dive in a live, hidden-choice penalty shootout.",
@@ -313,6 +313,9 @@ export default async function GamesPage({
                 <label className="block">
                   <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Round length (seconds)</span>
                   <input name="seconds" type="number" min={30} max={300} defaultValue={90} className={FIELD} />
+                  <span className="mt-1 block text-xs text-slate-500">
+                    Highest score at 0:00 wins. Exact tie → one 15s overtime, then draw &amp; refund.
+                  </span>
                 </label>
               )}
               {hostGame.slug === "quiz" && (

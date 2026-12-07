@@ -12,6 +12,7 @@ import * as engine from "../lib/engine";
 import * as rt from "../lib/gameRuntime";
 import { getGame } from "../lib/games";
 import { QUIZ_FEEDBACK_MS } from "../lib/games/quiz";
+import { findValidSwaps } from "../lib/games/match3";
 import { botStep, ensurePracticeBot } from "../lib/practiceBot";
 
 const req = createRequire(import.meta.url);
@@ -125,9 +126,15 @@ for (const slug of ["chess", "match3", "quiz", "pool", "penalty"]) {
   if (slug === "chess" || slug === "pool" || slug === "quiz" || slug === "penalty") {
     await rt.submitAction(roomId, live!.you!.userId, { type: "resign" });
   } else {
+    // Gem Rush score attack: play a real legal swap through the runtime so the
+    // host leads, then expire regulation — unequal scores settle immediately.
+    const gs = live!.gameState!;
+    check("match3: serves a 12×8 score-attack board", gs.rows === 12 && gs.cols === 8 && gs.mode === "score");
+    const swap = findValidSwaps(gs.board)[0];
+    await rt.submitAction(roomId, HOST, { from: swap.from, to: swap.to });
+    const afterSwap = await rt.roomView(roomId, HOST);
+    check("match3: swap persisted and scored points", (afterSwap?.gameState?.scores?.[0] ?? 0) >= 60);
     const s = (await rt.getRoom(roomId))!;
-    await run("UPDATE game_rooms SET state='playing' WHERE id=$1", [roomId]);
-    // Drive the clock out by rewriting the deadline.
     const st = JSON.parse(s.game_state_json || "{}");
     st.deadline = Date.now() - 1000;
     await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(st), roomId]);
@@ -137,6 +144,84 @@ for (const slug of ["chess", "match3", "quiz", "pool", "penalty"]) {
   const done = await rt.roomView(roomId, HOST);
   check(`${slug}: match finishes`, done?.state === "finished", done?.state);
   check(`${slug}: a result summary exists`, typeof done?.summary === "string" && done.summary.length > 0);
+  if (slug === "match3") {
+    check("match3: highest score wins at time-up", done?.winnerUserId === HOST, done?.summary ?? "");
+  }
+}
+
+// ------------------------------------------------------- GEM RUSH RULES + BOT
+console.log("\n=== Gem Rush: overtime, draw refund, resignation & 12×8 bot ===");
+{
+  // 1. Paid regulation tie -> one 15s overtime -> still tied -> draw refunds both.
+  const w0 = { host: (await wallet(HOST)).entry_credits, p1: (await wallet(P1)).entry_credits };
+  const roomId = await rt.createRoom({ game: "match3", hostId: HOST, title: "Gem Rush OT draw", entryFee: 25 });
+  await rt.joinRoom(roomId, P1);
+  await rt.startRoom(roomId, HOST);
+  check(
+    "gem rush paid entries debited",
+    (await wallet(HOST)).entry_credits === w0.host - 25 && (await wallet(P1)).entry_credits === w0.p1 - 25
+  );
+
+  let st = JSON.parse((await rt.getRoom(roomId))!.game_state_json!);
+  st.scores = [600, 600];
+  st.deadline = Date.now() - 500;
+  await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(st), roomId]);
+  const otView = await rt.roomView(roomId, HOST);
+  check(
+    "regulation tie enters 15s overtime instead of finishing",
+    otView?.state === "playing" && otView?.gameState?.phase === "overtime",
+    `${otView?.state}/${otView?.gameState?.phase}`
+  );
+  check(
+    "overtime exposes ~15s remaining",
+    (otView?.gameState?.msLeft ?? 0) > 13_000 && (otView?.gameState?.msLeft ?? 0) <= 15_000,
+    String(otView?.gameState?.msLeft)
+  );
+
+  st = JSON.parse((await rt.getRoom(roomId))!.game_state_json!);
+  st.deadline = Date.now() - 500;
+  await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(st), roomId]);
+  const drawn = await rt.roomView(roomId, HOST);
+  check("still tied after overtime settles as a draw", drawn?.state === "finished" && drawn?.winnerUserId === null, drawn?.summary ?? "");
+  check(
+    "draw refunds both entry credits in full",
+    (await wallet(HOST)).entry_credits === w0.host && (await wallet(P1)).entry_credits === w0.p1
+  );
+  check("draw allocates no pending prize", (await wallet(HOST)).pending_credits === 0 && (await wallet(P1)).pending_credits === 0);
+
+  // 2. Resignation settles immediately for the opponent.
+  const resignRoom = await rt.createRoom({ game: "match3", hostId: HOST, title: "Gem Rush resign", entryFee: 0 });
+  await rt.joinRoom(resignRoom, P1);
+  await rt.startRoom(resignRoom, HOST);
+  await rt.submitAction(resignRoom, P1, { type: "resign" });
+  const resigned = await rt.roomView(resignRoom, HOST);
+  check("gem rush resignation awards the win to the opponent", resigned?.state === "finished" && resigned?.winnerUserId === HOST, resigned?.summary ?? "");
+
+  // 3. Practice bot plays real scoring swaps across the full 12×8 board on all levels.
+  const botId = await ensurePracticeBot();
+  for (const difficulty of ["easy", "medium", "hard"] as const) {
+    const pid = await rt.createRoom({
+      game: "match3",
+      hostId: HOST,
+      title: `Gem Rush bot ${difficulty}`,
+      entryFee: 0,
+      practice: true,
+      config: { difficulty },
+    });
+    await rt.joinRoom(pid, botId);
+    await rt.startRoom(pid, HOST);
+    const botSeatRow = await get<{ seat: number }>("SELECT seat FROM game_room_players WHERE room_id=$1 AND user_id=$2", [pid, botId]);
+    const botSeat = Number(botSeatRow!.seat);
+    const t0 = performance.now();
+    await botStep(pid, true);
+    const elapsed = performance.now() - t0;
+    const botState = JSON.parse((await rt.getRoom(pid))!.game_state_json!);
+    check(
+      `practice bot (${difficulty}) scores on 12×8 board`,
+      (botState.scores?.[botSeat] ?? 0) >= 60,
+      `score=${botState.scores?.[botSeat]} in ${elapsed.toFixed(0)}ms`
+    );
+  }
 }
 
 // ---------------------------------------------------------- PENALTY PRACTICE

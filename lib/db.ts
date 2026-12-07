@@ -411,7 +411,7 @@ async function seedIfEmpty() {
   // Game catalogue - idempotent (Supabase migrations already inserted these).
   const gameRows: [string, string, string, string][] = [
     ["Chess", "chess", "active", "Classical 1v1 chess"],
-    ["Gem Rush", "match3", "active", "Two-player match-3 on a seeded board"],
+    ["Gem Rush", "match3", "active", "8×12 match-3 score attack — highest score wins"],
     ["Quiz Duel", "quiz", "active", "3:00 blitz — identical unique trivia and emoji puzzles"],
     ["Eight-Ball", "pool", "active", "Classic 8-ball pool"],
     ["Penalty Duel", "penalty", "active", "Shootout mind games"],
