@@ -1,4 +1,4 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 
 @theme {
   --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
@@ -6,11 +6,11 @@
   --font-data: var(--font-barlow-condensed), Impact, sans-serif;
 }
 
-/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-   ArenaHub â€” "Circuit Club"
+/* ─────────────────────────────────────────────────────────────
+   ArenaHub — "Circuit Club"
    A members' games club printed like a tournament programme:
    chalk paper, felt green, ink, brass, and one signal lime.
-   â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+   ───────────────────────────────────────────────────────────── */
 :root {
   color-scheme: light;
   --font-barlow: "Barlow", ui-sans-serif, system-ui, sans-serif;
@@ -213,7 +213,7 @@ body {
 }
 }
 
-/* â”€â”€ one orchestrated page entrance â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ── one orchestrated page entrance ─────────────────────────── */
 @keyframes club-rise {
   from {
     opacity: 0;

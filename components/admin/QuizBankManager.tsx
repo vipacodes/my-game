@@ -50,7 +50,7 @@ const BULK_TEMPLATE = JSON.stringify(
 );
 
 const INPUT_CLS =
-  "w-full rounded-xl border border-slate-200 bg-[#F7F7F8] px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#4B3BA8] focus:bg-white focus:outline-none";
+  "w-full rounded-xl border border-[#d6cfbe] bg-[#f7f4ea] px-3 py-2 text-sm text-[#14171c] placeholder:text-[#8b887b] focus:border-[#10382b] focus:bg-[#fffdf8] focus:outline-none";
 
 const PAGE_SIZE = 20;
 
@@ -273,13 +273,13 @@ export function QuizBankManager() {
   ).sort();
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-5">
+    <section className="club-card space-y-5 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-extrabold text-slate-900">
+          <h2 className="font-display text-[22px] leading-none text-[#14171c]">
             Quiz Duel Question Bank
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-[#8b887b]">
             Keep the 3:00 blitz pool fresh with unique 4-option trivia &amp; emoji puzzles. Seen questions are tracked automatically per player.
           </p>
         </div>
@@ -287,14 +287,14 @@ export function QuizBankManager() {
           <button
             type="button"
             onClick={() => setBulkOpen(true)}
-            className="cursor-pointer rounded-xl border border-slate-200 bg-[#F7F7F8] px-3.5 py-2 text-xs font-bold text-slate-700 hover:border-[#4B3BA8]/50 hover:text-[#35297D]"
+            className="cursor-pointer rounded-xl border border-[#d6cfbe] bg-[#f7f4ea] px-3.5 py-2 text-xs font-bold text-[#4c4b43] hover:border-[#10382b]/50 hover:text-[#1a5240]"
           >
             Bulk JSON import
           </button>
           <button
             type="button"
             onClick={openNew}
-            className="cursor-pointer rounded-xl bg-[#4B3BA8] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#35297D]"
+            className="cursor-pointer rounded-xl bg-[#10382b] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#1a5240]"
           >
             + Add question
           </button>
@@ -304,27 +304,27 @@ export function QuizBankManager() {
       {/* Bank health metrics */}
       {health && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-slate-200 bg-[#F7F7F8] p-3">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Active playable</p>
-            <p className="mt-1 font-display text-2xl font-extrabold text-slate-900">{health.playable}</p>
-            <p className="text-[11px] text-slate-500">{health.inactive} paused · {health.total} total</p>
+          <div className="rounded-xl border border-[#d6cfbe] bg-[#f7f4ea] p-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#8b887b]">Active playable</p>
+            <p className="mt-1 font-data text-[28px] font-bold text-[#14171c]">{health.playable}</p>
+            <p className="text-[11px] text-[#8b887b]">{health.inactive} paused · {health.total} total</p>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-[#F7F7F8] p-3">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Categories</p>
-            <p className="mt-1 font-display text-2xl font-extrabold text-slate-900">{health.categories.length}</p>
-            <p className="text-[11px] text-slate-500">All 4-option verified</p>
+          <div className="rounded-xl border border-[#d6cfbe] bg-[#f7f4ea] p-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#8b887b]">Categories</p>
+            <p className="mt-1 font-data text-[28px] font-bold text-[#14171c]">{health.categories.length}</p>
+            <p className="text-[11px] text-[#8b887b]">All 4-option verified</p>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-[#F7F7F8] p-3">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Unique views</p>
-            <p className="mt-1 font-display text-2xl font-extrabold text-slate-900">{health.totalViews}</p>
-            <p className="text-[11px] text-slate-500">{health.trackedPlayers} human players</p>
+          <div className="rounded-xl border border-[#d6cfbe] bg-[#f7f4ea] p-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#8b887b]">Unique views</p>
+            <p className="mt-1 font-data text-[28px] font-bold text-[#14171c]">{health.totalViews}</p>
+            <p className="text-[11px] text-[#8b887b]">{health.trackedPlayers} human players</p>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-[#F7F7F8] p-3">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Top exhaustion</p>
-            <p className="mt-1 font-display text-2xl font-extrabold text-slate-900">
+          <div className="rounded-xl border border-[#d6cfbe] bg-[#f7f4ea] p-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#8b887b]">Top exhaustion</p>
+            <p className="mt-1 font-data text-[28px] font-bold text-[#14171c]">
               {maxExhaustion ? `${maxExhaustion.pct}%` : "0%"}
             </p>
-            <p className="truncate text-[11px] text-slate-500">
+            <p className="truncate text-[11px] text-[#8b887b]">
               {maxExhaustion ? `${maxExhaustion.name} (${maxExhaustion.seenCount}/${health.playable})` : "Fresh for everyone"}
             </p>
           </div>
@@ -342,8 +342,8 @@ export function QuizBankManager() {
             }}
             className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
               category === ""
-                ? "border-[#4B3BA8] bg-[#4B3BA8] text-white"
-                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                ? "border-[#10382b] bg-[#10382b] text-white"
+                : "border-[#d6cfbe] bg-[#fffdf8] text-[#6b6a60] hover:border-[#b8b09c]"
             }`}
           >
             All ({health.active})
@@ -358,8 +358,8 @@ export function QuizBankManager() {
               }}
               className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
                 category === c.category
-                  ? "border-[#4B3BA8] bg-[#4B3BA8] text-white"
-                  : "border-slate-200 bg-[#F7F7F8] text-slate-700 hover:border-[#4B3BA8]/40"
+                  ? "border-[#10382b] bg-[#10382b] text-white"
+                  : "border-[#d6cfbe] bg-[#f7f4ea] text-[#4c4b43] hover:border-[#10382b]/40"
               }`}
             >
               {c.category} ({c.active})
@@ -386,7 +386,7 @@ export function QuizBankManager() {
             setStatus(e.target.value as any);
             setOffset(0);
           }}
-          className="rounded-xl border border-slate-200 bg-[#F7F7F8] px-3 py-2 text-xs font-bold text-slate-700"
+          className="rounded-xl border border-[#d6cfbe] bg-[#f7f4ea] px-3 py-2 text-xs font-bold text-[#4c4b43]"
         >
           <option value="all">All statuses</option>
           <option value="active">Active only</option>
@@ -398,8 +398,8 @@ export function QuizBankManager() {
         <div
           className={`rounded-xl border px-3.5 py-2 text-xs font-semibold ${
             notice.tone === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-800"
+              ? "border-[#c3d6a5] bg-[#e7f0d9] text-[#2c5a1f]"
+              : "border-[#e3bfb4] bg-[#f4ddd6] text-[#8c3520]"
           }`}
         >
           {notice.text}
@@ -408,34 +408,34 @@ export function QuizBankManager() {
 
       {/* Question list */}
       {loading ? (
-        <p className="py-6 text-center text-xs text-slate-500">Loading questions…</p>
+        <p className="py-6 text-center text-xs text-[#8b887b]">Loading questions…</p>
       ) : items.length === 0 ? (
-        <p className="py-6 text-center text-xs text-slate-500">No questions match the current filter.</p>
+        <p className="py-6 text-center text-xs text-[#8b887b]">No questions match the current filter.</p>
       ) : (
-        <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+        <div className="divide-y divide-[#e7e1d3] rounded-xl border border-[#d6cfbe]">
           {items.map((row) => (
             <div
               key={row.id}
               className={`flex flex-col gap-2 p-3 sm:flex-row sm:items-start sm:justify-between ${
-                row.active ? "bg-white" : "bg-slate-50/80 opacity-75"
+                row.active ? "bg-[#fffdf8]" : "bg-[#f7f4ea]/80 opacity-75"
               }`}
             >
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
-                  <span className="font-mono text-slate-400">#{row.id}</span>
-                  <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[#35297D]">{row.category}</span>
+                  <span className="font-mono text-[#8b887b]">#{row.id}</span>
+                  <span className="rounded bg-[#e3ece6] px-1.5 py-0.5 text-[#1a5240]">{row.category}</span>
                   {row.kind === "emoji" && (
-                    <span className="rounded bg-purple-50 px-1.5 py-0.5 text-purple-700">Emoji</span>
+                    <span className="rounded bg-[#e9e4d6] px-1.5 py-0.5 text-[#4c4b43]">Emoji</span>
                   )}
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">
+                  <span className="rounded bg-[#e9e4d6] px-1.5 py-0.5 text-[#6b6a60]">
                     {row.difficulty === 3 ? "Hard" : row.difficulty === 2 ? "Med" : "Easy"}
                   </span>
-                  <span className="text-slate-400">Seen {row.seenCount}×</span>
+                  <span className="text-[#8b887b]">Seen {row.seenCount}×</span>
                   {!row.active && (
-                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">Paused</span>
+                    <span className="rounded bg-[#f4e8c9] px-1.5 py-0.5 text-[#6b4c18]">Paused</span>
                   )}
                 </div>
-                <p className={`text-sm font-semibold text-slate-900 ${row.kind === "emoji" ? "text-lg tracking-wider" : ""}`}>
+                <p className={`text-sm font-semibold text-[#14171c] ${row.kind === "emoji" ? "text-lg tracking-wider" : ""}`}>
                   {row.prompt}
                 </p>
                 <div className="flex flex-wrap gap-1.5 text-[11px]">
@@ -446,8 +446,8 @@ export function QuizBankManager() {
                         key={idx}
                         className={`rounded-lg border px-2 py-0.5 ${
                           isAns
-                            ? "border-emerald-300 bg-emerald-50 font-bold text-emerald-800"
-                            : "border-slate-200 bg-slate-50 text-slate-600"
+                            ? "border-[#c3d6a5] bg-[#e7f0d9] font-bold text-[#2c5a1f]"
+                            : "border-[#d6cfbe] bg-[#f7f4ea] text-[#6b6a60]"
                         }`}
                       >
                         {["A", "B", "C", "D"][idx]}: {opt}
@@ -461,7 +461,7 @@ export function QuizBankManager() {
                   type="button"
                   disabled={busy}
                   onClick={() => void toggleActive(row)}
-                  className="cursor-pointer rounded-lg border border-slate-200 bg-[#F7F7F8] px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-[#4B3BA8]/40"
+                  className="cursor-pointer rounded-lg border border-[#d6cfbe] bg-[#f7f4ea] px-2.5 py-1 text-[11px] font-bold text-[#4c4b43] hover:border-[#10382b]/40"
                 >
                   {row.active ? "Pause" : "Activate"}
                 </button>
@@ -469,7 +469,7 @@ export function QuizBankManager() {
                   type="button"
                   disabled={busy}
                   onClick={() => openEdit(row)}
-                  className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-slate-400"
+                  className="cursor-pointer rounded-lg border border-[#d6cfbe] bg-[#fffdf8] px-2.5 py-1 text-[11px] font-bold text-[#4c4b43] hover:border-[#b8b09c]"
                 >
                   Edit
                 </button>
@@ -477,7 +477,7 @@ export function QuizBankManager() {
                   type="button"
                   disabled={busy}
                   onClick={() => void removeQuestion(row)}
-                  className="cursor-pointer rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
+                  className="cursor-pointer rounded-lg border border-[#e3bfb4] bg-[#f4ddd6] px-2.5 py-1 text-[11px] font-bold text-[#8c3520] hover:bg-[#eccfc6]"
                 >
                   Delete
                 </button>
@@ -488,7 +488,7 @@ export function QuizBankManager() {
       )}
 
       {/* Pagination */}
-      <div className="flex items-center justify-between text-xs text-slate-500">
+      <div className="flex items-center justify-between text-xs text-[#8b887b]">
         <span>
           Showing {filteredTotal === 0 ? 0 : offset + 1}–{Math.min(offset + PAGE_SIZE, filteredTotal)} of {filteredTotal}
         </span>
@@ -497,7 +497,7 @@ export function QuizBankManager() {
             type="button"
             disabled={offset === 0 || loading}
             onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
-            className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-1 font-bold text-slate-700 disabled:opacity-40"
+            className="cursor-pointer rounded-lg border border-[#d6cfbe] bg-[#fffdf8] px-3 py-1 font-bold text-[#4c4b43] disabled:opacity-40"
           >
             Prev
           </button>
@@ -505,7 +505,7 @@ export function QuizBankManager() {
             type="button"
             disabled={offset + PAGE_SIZE >= filteredTotal || loading}
             onClick={() => setOffset((o) => o + PAGE_SIZE)}
-            className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-1 font-bold text-slate-700 disabled:opacity-40"
+            className="cursor-pointer rounded-lg border border-[#d6cfbe] bg-[#fffdf8] px-3 py-1 font-bold text-[#4c4b43] disabled:opacity-40"
           >
             Next
           </button>
@@ -515,22 +515,22 @@ export function QuizBankManager() {
       {/* Add / Edit modal */}
       {editorOpen && (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 grid place-items-center bg-[#14171c]/60 p-4 backdrop-blur-xs"
           onClick={() => setEditorOpen(false)}
         >
           <form
             onSubmit={saveQuestion}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
+            className="w-full max-w-lg space-y-4 rounded-2xl border border-[#d6cfbe] bg-[#fffdf8] p-5 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-display text-base font-extrabold text-slate-900">
+            <div className="flex items-center justify-between border-b border-[#e7e1d3] pb-3">
+              <h3 className="font-display text-[20px] leading-none text-[#14171c]">
                 {editingId == null ? "Add Quiz Question" : `Edit Question #${editingId}`}
               </h3>
               <button
                 type="button"
                 onClick={() => setEditorOpen(false)}
-                className="cursor-pointer rounded-lg px-2 py-1 text-xs font-bold text-slate-500 hover:bg-slate-100"
+                className="cursor-pointer rounded-lg px-2 py-1 text-xs font-bold text-[#8b887b] hover:bg-[#e9e4d6]"
               >
                 Close
               </button>
@@ -538,7 +538,7 @@ export function QuizBankManager() {
 
             <div className="grid grid-cols-3 gap-2.5">
               <label className="col-span-3 block sm:col-span-1">
-                <span className="mb-1 block text-[11px] font-bold text-slate-700">Category</span>
+                <span className="mb-1 block text-[11px] font-bold text-[#4c4b43]">Category</span>
                 <select
                   value={formCategory}
                   onChange={(e) => setFormCategory(e.target.value)}
@@ -552,7 +552,7 @@ export function QuizBankManager() {
                 </select>
               </label>
               <label className="block">
-                <span className="mb-1 block text-[11px] font-bold text-slate-700">Type</span>
+                <span className="mb-1 block text-[11px] font-bold text-[#4c4b43]">Type</span>
                 <select
                   value={formKind}
                   onChange={(e) => setFormKind(e.target.value as "mcq" | "emoji")}
@@ -563,7 +563,7 @@ export function QuizBankManager() {
                 </select>
               </label>
               <label className="block">
-                <span className="mb-1 block text-[11px] font-bold text-slate-700">Difficulty</span>
+                <span className="mb-1 block text-[11px] font-bold text-[#4c4b43]">Difficulty</span>
                 <select
                   value={formDifficulty}
                   onChange={(e) => setFormDifficulty(Number(e.target.value) as 1 | 2 | 3)}
@@ -577,7 +577,7 @@ export function QuizBankManager() {
             </div>
 
             <label className="block">
-              <span className="mb-1 block text-[11px] font-bold text-slate-700">
+              <span className="mb-1 block text-[11px] font-bold text-[#4c4b43]">
                 {formKind === "emoji" ? "Emoji clues (avoid flag emojis)" : "Question prompt"}
               </span>
               <textarea
@@ -591,7 +591,7 @@ export function QuizBankManager() {
             </label>
 
             <div className="space-y-2">
-              <span className="block text-[11px] font-bold text-slate-700">
+              <span className="block text-[11px] font-bold text-[#4c4b43]">
                 Four options (select the circle for the correct answer)
               </span>
               {formOptions.map((opt, idx) => (
@@ -602,9 +602,9 @@ export function QuizBankManager() {
                     checked={formCorrectIdx === idx}
                     onChange={() => setFormCorrectIdx(idx)}
                     aria-label={`Mark option ${["A", "B", "C", "D"][idx]} as correct`}
-                    className="h-4 w-4 accent-emerald-600"
+                    className="h-4 w-4 accent-[#10382b]"
                   />
-                  <span className="w-5 text-xs font-black text-slate-400">{["A", "B", "C", "D"][idx]}</span>
+                  <span className="w-5 text-xs font-black text-[#8b887b]">{["A", "B", "C", "D"][idx]}</span>
                   <input
                     type="text"
                     required
@@ -621,28 +621,28 @@ export function QuizBankManager() {
               ))}
             </div>
 
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+            <label className="flex items-center gap-2 text-xs font-semibold text-[#4c4b43]">
               <input
                 type="checkbox"
                 checked={formActive}
                 onChange={(e) => setFormActive(e.target.checked)}
-                className="h-4 w-4 accent-[#4B3BA8]"
+                className="h-4 w-4 accent-[#10382b]"
               />
               Active (eligible to appear in matches immediately)
             </label>
 
-            <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+            <div className="flex justify-end gap-2 border-t border-[#e7e1d3] pt-3">
               <button
                 type="button"
                 onClick={() => setEditorOpen(false)}
-                className="cursor-pointer rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
+                className="cursor-pointer rounded-xl border border-[#d6cfbe] px-4 py-2 text-xs font-bold text-[#6b6a60]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={busy}
-                className="cursor-pointer rounded-xl bg-[#4B3BA8] px-4 py-2 text-xs font-bold text-white hover:bg-[#35297D] disabled:opacity-50"
+                className="cursor-pointer rounded-xl bg-[#10382b] px-4 py-2 text-xs font-bold text-white hover:bg-[#1a5240] disabled:opacity-50"
               >
                 {busy ? "Saving…" : editingId == null ? "Create question" : "Save changes"}
               </button>
@@ -654,25 +654,25 @@ export function QuizBankManager() {
       {/* Bulk JSON import modal */}
       {bulkOpen && (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 grid place-items-center bg-[#14171c]/60 p-4 backdrop-blur-xs"
           onClick={() => setBulkOpen(false)}
         >
           <form
             onSubmit={submitBulk}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
+            className="w-full max-w-2xl space-y-3 rounded-2xl border border-[#d6cfbe] bg-[#fffdf8] p-5 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center justify-between border-b border-[#e7e1d3] pb-3">
               <div>
-                <h3 className="font-display text-base font-extrabold text-slate-900">Bulk JSON Import</h3>
-                <p className="text-[11px] text-slate-500">
+                <h3 className="font-display text-[20px] leading-none text-[#14171c]">Bulk JSON Import</h3>
+                <p className="text-[11px] text-[#8b887b]">
                   Paste up to 250 questions per batch. Duplicates and invalid entries are automatically skipped.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setBulkOpen(false)}
-                className="cursor-pointer rounded-lg px-2 py-1 text-xs font-bold text-slate-500 hover:bg-slate-100"
+                className="cursor-pointer rounded-lg px-2 py-1 text-xs font-bold text-[#8b887b] hover:bg-[#e9e4d6]"
               >
                 Close
               </button>
@@ -681,21 +681,21 @@ export function QuizBankManager() {
               rows={12}
               value={bulkText}
               onChange={(e) => setBulkText(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-950 p-3 font-mono text-xs text-emerald-200 focus:border-[#4B3BA8] focus:outline-none"
+              className="w-full rounded-xl border border-[#d6cfbe] bg-[#0a241c] p-3 font-mono text-xs text-[#c9f04b] focus:border-[#10382b] focus:outline-none"
               spellCheck={false}
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setBulkText(BULK_TEMPLATE)}
-                className="cursor-pointer rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600"
+                className="cursor-pointer rounded-xl border border-[#d6cfbe] px-3 py-2 text-xs font-bold text-[#6b6a60]"
               >
                 Reset sample
               </button>
               <button
                 type="submit"
                 disabled={busy}
-                className="cursor-pointer rounded-xl bg-[#4B3BA8] px-4 py-2 text-xs font-bold text-white hover:bg-[#35297D] disabled:opacity-50"
+                className="cursor-pointer rounded-xl bg-[#10382b] px-4 py-2 text-xs font-bold text-white hover:bg-[#1a5240] disabled:opacity-50"
               >
                 {busy ? "Importing…" : "Import batch"}
               </button>
