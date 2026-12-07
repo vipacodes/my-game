@@ -387,49 +387,57 @@ export async function botStep(roomId: number, force = false): Promise<void> {
       break;
     }
     case "penalty": {
-      const kickIndex = Number(state.kicksLog?.length ?? 0);
-      const kicker = (kickIndex % 2 === 0 ? Number(state.firstShooter) : 1 - Number(state.firstShooter)) as number;
-      const keeper = 1 - kicker;
-      const priorKicks = (state.kicksLog ?? []) as {
-        kicker: number;
-        keeper: number;
-        shot?: { target: { x: number; y: number } };
-        save?: { target: { x: number; y: number } };
-      }[];
+      // Phased shootout: the bot shoots during "aim" and dives during
+      // "flight", reacting to the locked shot exactly like a human keeper —
+      // with a difficulty-based reaction delay and read error.
+      const totalKicks = Number(state.kicksTaken?.[0] ?? 0) + Number(state.kicksTaken?.[1] ?? 0);
+      const first = Number(state.firstShooter ?? 0);
+      const kicker = totalKicks % 2 === 0 ? first : 1 - first;
+      const kickIndex = totalKicks;
+      const clamp01 = (n: number) => Math.max(-0.3, Math.min(1.3, n));
       if (Number(bot.seat) === kicker) {
-        if (state.pending?.shot) return;
-        const lastDive = priorKicks.slice().reverse().find((kick) => Number(kick.keeper) === keeper)?.save?.target;
+        if (state.phase !== "aim" || state.pending?.shot) return;
+        if (!force) await new Promise((resolve) => setTimeout(resolve, diff === "easy" ? 900 : diff === "medium" ? 550 : 250));
         let target: { x: number; y: number };
+        let power: number;
         if (diff === "easy") {
-          target = { x: 0.5, y: 0.62 };
-        } else if (lastDive) {
-          target = { x: Number(lastDive.x) < 0.5 ? 0.88 : 0.12, y: diff === "hard" ? 0.15 : 0.32 };
-        } else if (diff === "hard") {
-          target = kickIndex % 4 < 2 ? { x: 0.08, y: 0.12 } : { x: 0.92, y: 0.12 };
+          target = { x: 0.3 + Math.random() * 0.4, y: 0.35 + Math.random() * 0.4 };
+          power = 0.35 + Math.random() * 0.2;
+        } else if (diff === "medium") {
+          const left = Math.random() < 0.5;
+          target = { x: left ? 0.08 + Math.random() * 0.12 : 0.8 + Math.random() * 0.12, y: Math.random() < 0.5 ? 0.14 + Math.random() * 0.2 : 0.66 + Math.random() * 0.2 };
+          power = 0.55 + Math.random() * 0.2;
         } else {
-          target = Math.random() < 0.5 ? { x: 0.16, y: 0.26 } : { x: 0.84, y: 0.26 };
+          const left = Math.random() < 0.5;
+          target = { x: left ? 0.04 + Math.random() * 0.08 : 0.88 + Math.random() * 0.08, y: Math.random() < 0.6 ? 0.06 + Math.random() * 0.16 : 0.8 + Math.random() * 0.14 };
+          power = 0.8 + Math.random() * 0.18;
         }
-        payload = { type: "shoot", target, power: diff === "easy" ? 0.34 : diff === "medium" ? 0.62 : 0.92, kickIndex };
+        payload = { type: "shoot", target, power, kickIndex };
       } else {
-        if (state.pending?.save) return;
-        // The bot only learns the human's previous resolved shots; it never
-        // reads the current hidden shot intent while choosing where to dive.
-        const lastShot = priorKicks.slice().reverse().find((kick) => Number(kick.kicker) !== Number(bot.seat))?.shot?.target;
+        if (state.phase !== "flight" || state.pending?.save || !state.pending?.shot) return;
+        if (!force) await new Promise((resolve) => setTimeout(resolve, diff === "easy" ? 420 : diff === "medium" ? 200 : 100));
+        const shotTarget = state.pending.shot.target as { x: number; y: number };
         let target: { x: number; y: number };
         let effort: number;
         if (diff === "easy") {
-          target = { x: 0.5, y: 0.52 };
-          effort = 0.32;
-        } else if (lastShot) {
-          const noise = diff === "hard" ? 0 : (Math.random() - 0.5) * 0.28;
+          // Poor read: often guesses the mirror side or stays central.
+          const roll = Math.random();
+          if (roll < 0.45) target = { x: clamp01(1 - Number(shotTarget.x)), y: clamp01(Number(shotTarget.y)) };
+          else if (roll < 0.7) target = { x: 0.5, y: 0.55 };
+          else target = { x: clamp01(Number(shotTarget.x) + (Math.random() - 0.5) * 0.6), y: clamp01(Number(shotTarget.y) + (Math.random() - 0.5) * 0.5) };
+          effort = 0.3 + Math.random() * 0.25;
+        } else if (diff === "medium") {
           target = {
-            x: Math.max(0.04, Math.min(0.96, Number(lastShot.x) + noise)),
-            y: Math.max(0.04, Math.min(0.96, Number(lastShot.y) + noise * 0.5)),
+            x: clamp01(Number(shotTarget.x) + (Math.random() - 0.5) * 0.36),
+            y: clamp01(Number(shotTarget.y) + (Math.random() - 0.5) * 0.3),
           };
-          effort = diff === "hard" ? 0.96 : 0.62;
+          effort = 0.55 + Math.random() * 0.25;
         } else {
-          target = { x: Math.random() < 0.5 ? 0.32 : 0.68, y: 0.38 + Math.random() * 0.25 };
-          effort = 0.58;
+          target = {
+            x: clamp01(Number(shotTarget.x) + (Math.random() - 0.5) * 0.14),
+            y: clamp01(Number(shotTarget.y) + (Math.random() - 0.5) * 0.12),
+          };
+          effort = 0.85 + Math.random() * 0.15;
         }
         payload = { type: "save", target, effort, kickIndex };
       }

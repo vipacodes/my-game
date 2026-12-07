@@ -239,15 +239,23 @@ console.log("\n=== Penalty practice bot ===");
   await rt.joinRoom(roomId, botId);
   await rt.startRoom(roomId, HOST);
   const before = JSON.parse((await rt.getRoom(roomId))!.game_state_json!);
-  await botStep(roomId, true);
-  const after = JSON.parse((await rt.getRoom(roomId))!.game_state_json!);
-  check(
-    "practice bot commits a hidden shot or dive for its assigned role",
-    before.firstShooter === 1 ? !!after.pending.shot : !!after.pending.save
-  );
+  let botActed = false;
+  if (before.firstShooter === 1) {
+    // Bot shoots first.
+    await botStep(roomId, true);
+    const after = JSON.parse((await rt.getRoom(roomId))!.game_state_json!);
+    botActed = !!after.pending?.shot && after.phase === "flight";
+  } else {
+    // Human shoots first; the bot keeper must dive during the flight.
+    await rt.submitAction(roomId, HOST, { type: "shoot", target: { x: 0.3, y: 0.4 }, power: 0.6, kickIndex: 0 });
+    await botStep(roomId, true);
+    const after = JSON.parse((await rt.getRoom(roomId))!.game_state_json!);
+    botActed = !!after.pending?.save;
+  }
+  check("practice bot plays its role in the phased shootout (shot or flight dive)", botActed);
   const view = await rt.roomView(roomId, HOST);
   check("practice bot level is exposed to the human player", view?.practiceDifficulty === "hard");
-  check("practice room view keeps the bot's swipe private until resolution", !JSON.stringify(view).includes('"target"'));
+  check("practice room view never exposes the bot's pending dive intent", !JSON.stringify(view).includes('"effort"'));
 }
 
 // ---------------------------------------------------------------- QUIZ RUNTIME CONCURRENCY + TIMERS
@@ -544,21 +552,35 @@ console.log("\n=== Client view leak guard ===");
     if (slug === "penalty") {
       const room = await rt.getRoom(roomId);
       const state = JSON.parse(room!.game_state_json!);
+      const aimViews = await Promise.all([
+        rt.roomView(roomId, HOST),
+        rt.roomView(roomId, P1),
+        rt.roomView(roomId, P2),
+      ]);
+      check(
+        "penalty: no shot direction exists to leak during the aim phase",
+        aimViews.every((candidate) => !JSON.stringify(candidate).includes('"target"'))
+      );
       const shooterId = state.firstShooter === 0 ? HOST : P1;
-      await rt.submitAction(roomId, shooterId, { type: "shoot", target: { x: 0.12, y: 0.16 }, power: 0.7, kickIndex: state.kicksLog.length });
+      const keeperId = state.firstShooter === 0 ? P1 : HOST;
+      await rt.submitAction(roomId, shooterId, { type: "shoot", target: { x: 0.12, y: 0.16 }, power: 0.7, kickIndex: 0 });
+      await rt.submitAction(roomId, keeperId, { type: "save", target: { x: 0.93, y: 0.87 }, effort: 0.8, kickIndex: 0 });
       const views = await Promise.all([
         rt.roomView(roomId, HOST),
         rt.roomView(roomId, P1),
         rt.roomView(roomId, P2),
       ]);
       check(
-        "penalty: hidden shot direction stays private from both players and spectators",
-        views.every((candidate) => !JSON.stringify(candidate).includes('"target"'))
+        "penalty: the flight is public but the pending dive stays private until resolution",
+        views.every((candidate) => JSON.stringify(candidate).includes('"target":{"x":0.12')) &&
+          views.every((candidate) => !JSON.stringify(candidate).includes("0.93"))
       );
       check(
-        "penalty: sanitized views expose readiness without the direction",
-        [views[0], views[1]].every((candidate) => candidate?.gameState?.mySubmitted === true || candidate?.gameState?.opponentSubmitted === true) &&
-          views[2]?.gameState?.yourSeat === null
+        "penalty: both players see committed state, spectator stays sanitized",
+        views[0]?.gameState?.mySubmitted === true &&
+          views[1]?.gameState?.mySubmitted === true &&
+          views[2]?.gameState?.yourSeat === null &&
+          views[2]?.gameState?.mySubmitted === null
       );
     }
     if (slug === "quiz") {

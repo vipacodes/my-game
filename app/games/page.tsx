@@ -17,7 +17,7 @@ const GAME_BLURB: Record<string, string> = {
   match3: "8×12 score attack on identical seeded boards — cascades, specials & combos; highest score wins.",
   quiz: "3:00 blitz — identical unique questions; first correct answer scores +1.",
   pool: "Standard 8-ball with deterministic physics.",
-  penalty: "Swipe to shoot or dive in a live, hidden-choice penalty shootout.",
+  penalty: "Swipe to shoot, then dive in real time as the ball flies — goals and saves both score points.",
 };
 
 const TILE_FRAME: Record<string, { accent: string; scale: string; tag: string }> = {
@@ -342,9 +342,17 @@ export default async function GamesPage({
                 </p>
               )}
               {hostGame.slug === "penalty" && (
-                <p className="self-end pb-2 text-xs leading-relaxed text-[#6b6a60]">
-                  Three kicks each · 10 seconds per player · one sudden-death pair, then a draw if level. Players swipe to shoot and dive.
-                </p>
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Penalty kicks each</span>
+                  <select name="kicks_per_player" defaultValue="5" className={FIELD}>
+                    <option value="3">3 kicks each — quick shootout</option>
+                    <option value="5">5 kicks each — standard</option>
+                    <option value="10">10 kicks each — long match</option>
+                  </select>
+                  <span className="mt-1 block text-xs leading-relaxed text-[#8b887b]">
+                    Goals and saves both score points · roles alternate every kick · sudden-death pairs if level.
+                  </span>
+                </label>
               )}
 
               <label className="block">

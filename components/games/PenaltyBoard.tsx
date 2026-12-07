@@ -3,94 +3,295 @@
 import { useEffect, useRef, useState } from "react";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { useCountdown } from "./useCountdown";
-import { sfx } from "./sound";
+import { sfx, unlockSound } from "./sound";
+import { PENALTY_REVEAL_MS, penaltyBallAt } from "@/lib/games/penalty";
 
-const WIDTH = 1000;
-const HEIGHT = 760;
-const GOAL = { left: 265, right: 735, top: 110, bottom: 300 };
-const BALL = { x: 500, y: 674 };
-const KEEPER = { x: 500, y: 247 };
+/**
+ * Penalty Duel board.
+ *
+ * Two cameras over one shared, server-locked flight:
+ *  - Striker camera (you shoot, or spectating): behind the striker, curved
+ *    trajectory preview while you drag, release to strike.
+ *  - Keeper camera (you keep): behind the goalkeeper looking down the pitch.
+ *    The ball flies toward you and grows; swipe/drag to dive as it comes.
+ *
+ * The trajectory is animated with the same penaltyBallAt() the server uses to
+ * resolve the kick, so everyone watches the identical flight. Outcomes are
+ * never computed here — the board only renders the server's phase machine.
+ */
 
-type Role = "shooter" | "keeper";
-type Point = { x: number; y: number };
-type Draft = { role: Role; origin: Point; point: Point; kickIndex: number };
-type PenaltyAction =
-  | { type: "shoot"; target: Point; power: number; kickIndex: number }
-  | { type: "save"; target: Point; effort: number; kickIndex: number }
-  | { type: "resign" };
-type Player = { seat: number; userId?: number | string; name?: string; avatarKey?: string | null };
-type Kick = {
-  number: number;
-  kicker: number;
-  keeper: number;
-  suddenDeath: boolean;
-  shot: { target: Point; power: number; timedOut?: boolean };
-  save: { target: Point; effort: number; timedOut?: boolean };
-  outcome: "goal" | "saved" | "miss";
-  reason: string;
-};
+type Pt = { x: number; y: number };
+type PlanePt = { x: number; y: number };
 
-type RoomView = {
-  state: string;
-  yourSeat: number | null;
-  isPractice?: boolean;
-  players?: Player[];
-  gameState?: {
-    kicksPerPlayer: number;
-    turnMs: number;
-    turnMsLeft: number;
-    kickIndex: number;
-    kickNumber: number;
-    suddenDeath: boolean;
-    kicker: number | null;
-    keeper: number | null;
-    myRole: Role | null;
-    mySubmitted: boolean | null;
-    opponentSubmitted: boolean | null;
-    canAct: boolean;
-    scores: [number, number];
-    kicksTaken: [number, number];
-    kicksLog: Kick[];
-    lastKick: Kick | null;
-    result: { winner: number | null; reason: string } | null;
-    yourSeat: number | null;
-  } | null;
-};
+const VB_W = 1000;
+const VB_H = 620;
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
+/* Striker camera geometry (scene units) */
+const GOAL_S = { x0: 170, x1: 830, y0: 64, y1: 330 };
+const SPOT_S: Pt = { x: 500, y: 486 };
+/* Keeper camera geometry */
+const GOAL_K = { x0: 56, x1: 944, y0: 36, y1: 516 };
+const SPOT_K: Pt = { x: 500, y: 162 };
+
+const CROWD = Array.from({ length: 120 }, (_, i) => ({
+  x: (i * 97 + 13) % 1000,
+  y: 5 + ((i * 53) % 50),
+  c: ["#c9f04b", "#f2efe6", "#c2944a", "#8fb8a5", "#e07856", "#f2efe6"][i % 6],
+  r: 1.7 + (i % 3) * 0.8,
+  o: 0.22 + (i % 4) * 0.13,
+}));
+
+const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const easeOut = (t: number) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
+
+function planeToStriker(p: PlanePt): Pt {
+  return { x: GOAL_S.x0 + (GOAL_S.x1 - GOAL_S.x0) * p.x, y: GOAL_S.y0 + (GOAL_S.y1 - GOAL_S.y0) * p.y };
 }
-
-function scenePoint(event: React.PointerEvent<SVGSVGElement>): Point {
-  const rect = event.currentTarget.getBoundingClientRect();
+function planeToKeeper(p: PlanePt): Pt {
+  return { x: GOAL_K.x0 + (GOAL_K.x1 - GOAL_K.x0) * p.x, y: GOAL_K.y0 + (GOAL_K.y1 - GOAL_K.y0) * p.y };
+}
+function strikerToPlane(s: Pt): PlanePt {
   return {
-    x: ((event.clientX - rect.left) / Math.max(1, rect.width)) * WIDTH,
-    y: ((event.clientY - rect.top) / Math.max(1, rect.height)) * HEIGHT,
+    x: clamp((s.x - GOAL_S.x0) / (GOAL_S.x1 - GOAL_S.x0), -0.4, 1.4),
+    y: clamp((s.y - GOAL_S.y0) / (GOAL_S.y1 - GOAL_S.y0), -0.35, 1.35),
+  };
+}
+function keeperToPlane(s: Pt): PlanePt {
+  return {
+    x: clamp((s.x - GOAL_K.x0) / (GOAL_K.x1 - GOAL_K.x0), -0.35, 1.35),
+    y: clamp((s.y - GOAL_K.y0) / (GOAL_K.y1 - GOAL_K.y0), -0.3, 1.3),
   };
 }
 
-function targetPoint(point: Point): Point {
-  return {
-    x: clamp((point.x - GOAL.left) / (GOAL.right - GOAL.left), -1.2, 2.2),
-    y: clamp((point.y - GOAL.top) / (GOAL.bottom - GOAL.top), -1, 3.6),
-  };
+/* ------------------------------------------------------------------ figures */
+
+function KeeperFigure({
+  cx,
+  groundY,
+  scale,
+  diveBlend,
+  diveTarget,
+  kit,
+}: {
+  cx: number;
+  groundY: number;
+  scale: number;
+  diveBlend: number; // 0 ready .. 1 full dive
+  diveTarget: PlanePt; // goal-plane point the keeper is diving toward
+  kit: string;
+}) {
+  const b = clamp(diveBlend, 0, 1);
+  const gx = clamp((diveTarget.x - 0.5) * 2, -1.25, 1.25);
+  const gy = clamp((diveTarget.y - 0.55) * 2, -1.25, 1.25);
+  const gloveC = { x: gx * 60 * b, y: -118 + -gy * 46 * b };
+  const gloveL = { x: lerp(-42, gloveC.x - 13, b), y: lerp(-104, gloveC.y, b) };
+  const gloveR = { x: lerp(42, gloveC.x + 13, b), y: lerp(-104, gloveC.y, b) };
+  const rotate = clamp(gx * 34, -42, 42) * b;
+  const tx = clamp(gx * 88, -105, 105) * b * scale;
+  const ty = clamp(-gy * 34, -46, 30) * b * scale;
+  return (
+    <g transform={`translate(${cx + tx} ${groundY + ty}) rotate(${rotate}) scale(${scale})`}>
+      <g>
+        {b < 0.05 ? (
+          <animateTransform
+            attributeName="transform"
+            type="translate"
+            values="0 0;0 -5;0 0"
+            dur="1.5s"
+            repeatCount="indefinite"
+          />
+        ) : null}
+        {/* legs */}
+        <path d="M-9 -86 L-21 -44 L-27 -6" fill="none" stroke="#14171c" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M9 -86 L21 -44 L27 -6" fill="none" stroke="#14171c" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+        <ellipse cx="-28" cy="-3" rx="11" ry="5" fill="#c9553a" />
+        <ellipse cx="28" cy="-3" rx="11" ry="5" fill="#c9553a" />
+        {/* shorts */}
+        <rect x="-24" y="-98" width="48" height="26" rx="9" fill="#14171c" />
+        {/* torso */}
+        <rect x="-27" y="-158" width="54" height="68" rx="17" fill={kit} />
+        <rect x="-27" y="-126" width="54" height="7" fill="#c9f04b" opacity="0.85" />
+        {/* head */}
+        <circle cx="0" cy="-172" r="13" fill="#d9a066" />
+        <path d="M-13 -174 A13 13 0 0 1 13 -174 L13 -178 A13 13 0 0 0 -13 -178 Z" fill="#20242b" />
+        {/* arms + gloves */}
+        <path d={`M-23 -146 L${gloveL.x} ${gloveL.y}`} stroke={kit} strokeWidth="10" strokeLinecap="round" />
+        <path d={`M23 -146 L${gloveR.x} ${gloveR.y}`} stroke={kit} strokeWidth="10" strokeLinecap="round" />
+        <circle cx={gloveL.x} cy={gloveL.y} r="9.5" fill="#c9f04b" stroke="#14171c" strokeWidth="2.5" />
+        <circle cx={gloveR.x} cy={gloveR.y} r="9.5" fill="#c9f04b" stroke="#14171c" strokeWidth="2.5" />
+      </g>
+    </g>
+  );
 }
 
-function fromTarget(target: Point): Point {
-  return {
-    x: GOAL.left + target.x * (GOAL.right - GOAL.left),
-    y: GOAL.top + target.y * (GOAL.bottom - GOAL.top),
-  };
+function StrikerFigure({
+  cx,
+  groundY,
+  scale,
+  swing,
+  backView,
+}: {
+  cx: number;
+  groundY: number;
+  scale: number;
+  swing: number; // 0..1 kicking leg swing
+  backView: boolean;
+}) {
+  const legAngle = -52 * Math.sin(Math.PI * clamp(swing, 0, 1));
+  return (
+    <g transform={`translate(${cx} ${groundY}) scale(${scale})`}>
+      {/* planted leg */}
+      <path d="M-8 -92 L-13 -46 L-12 -4" fill="none" stroke="#f2efe6" strokeWidth="11" strokeLinecap="round" />
+      <ellipse cx="-11" cy="-2" rx="10" ry="5" fill="#14171c" />
+      {/* kicking leg (pivots at the hip) */}
+      <g transform={`rotate(${legAngle} 10 -92)`}>
+        <path d="M10 -92 L22 -48 L26 -8" fill="none" stroke="#f2efe6" strokeWidth="11" strokeLinecap="round" />
+        <ellipse cx="28" cy="-5" rx="10" ry="5" fill="#14171c" />
+      </g>
+      {/* shorts */}
+      <rect x="-24" y="-104" width="48" height="26" rx="9" fill={backView ? "#1d2f57" : "#14171c"} />
+      {/* torso */}
+      <rect x="-27" y="-166" width="54" height="68" rx="17" fill={backView ? "#f2efe6" : "#10382b"} />
+      {backView ? (
+        <text x="0" y="-118" textAnchor="middle" fontSize="30" fontWeight="800" fill="#1d2f57" fontFamily="Barlow Condensed, sans-serif">
+          9
+        </text>
+      ) : (
+        <rect x="-27" y="-150" width="54" height="6" fill="#c9f04b" opacity="0.8" />
+      )}
+      {/* arms */}
+      <path d="M-25 -156 L-44 -108" stroke={backView ? "#d9a066" : "#10382b"} strokeWidth="10" strokeLinecap="round" />
+      <path d="M25 -156 L42 -112" stroke={backView ? "#d9a066" : "#10382b"} strokeWidth="10" strokeLinecap="round" />
+      {/* head */}
+      <circle cx="0" cy="-180" r="13" fill="#d9a066" />
+      <path d="M-13 -182 A13 13 0 0 1 13 -182 L13 -186 A13 13 0 0 0 -13 -186 Z" fill="#6b4a2b" />
+    </g>
+  );
 }
 
-function scoreName(outcome: Kick["outcome"]): string {
-  return outcome === "goal" ? "GOAL" : outcome === "saved" ? "SAVED" : "MISS";
+function Ball({ x, y, r, spin }: { x: number; y: number; r: number; spin: number }) {
+  const id = "pen-ball-clip";
+  return (
+    <g>
+      <ellipse cx={x} cy={y + r * 0.95} rx={r * 1.05} ry={r * 0.32} fill="#04150d" opacity="0.35" />
+      <clipPath id={id}>
+        <circle cx="0" cy="0" r={r} />
+      </clipPath>
+      <g transform={`translate(${x} ${y}) rotate(${spin})`}>
+        <circle cx="0" cy="0" r={r} fill="#f8f6ee" stroke="#14171c" strokeWidth={Math.max(1.2, r * 0.07)} />
+        <g clipPath={`url(#${id})`} fill="#14171c">
+          <polygon points={`0,${-r * 0.42} ${r * 0.4},${-r * 0.13} ${r * 0.25},${r * 0.34} ${-r * 0.25},${r * 0.34} ${-r * 0.4},${-r * 0.13}`} />
+          <polygon points={`0,${-r * 1.05} ${r * 0.3},${-r * 0.78} 0,${-r * 0.62} ${-r * 0.3},${-r * 0.78}`} />
+          <polygon points={`${r * 0.62},${r * 0.8} ${r * 1.05},${r * 0.45} ${r * 0.78},${r * 0.3} ${r * 0.5},${r * 0.52}`} />
+          <polygon points={`${-r * 0.62},${r * 0.8} ${-r * 1.05},${r * 0.45} ${-r * 0.78},${r * 0.3} ${-r * 0.5},${r * 0.52}`} />
+        </g>
+      </g>
+    </g>
+  );
 }
 
-function playerAt(players: Player[] | undefined, seat: number | null): Player | null {
-  if (seat === null || !players) return null;
-  return players.find((player) => Number(player.seat) === seat) ?? null;
+/* ------------------------------------------------------------------- scenes */
+
+function CrowdBand() {
+  return (
+    <g>
+      <rect x="0" y="0" width={VB_W} height="58" fill="#07231b" />
+      {CROWD.map((c, i) => (
+        <circle key={i} cx={c.x} cy={c.y} r={c.r} fill={c.c} opacity={c.o} />
+      ))}
+      <rect x="0" y="44" width={VB_W} height="22" fill="#10382b" />
+      <text
+        x="500"
+        y="60"
+        textAnchor="middle"
+        fontSize="16"
+        letterSpacing="6"
+        fill="#f2efe6"
+        fontFamily="'Barlow Condensed', sans-serif"
+        fontWeight="700"
+      >
+        ARENAHUB · PENALTY DUEL
+      </text>
+    </g>
+  );
 }
+
+function PitchStrikerCam() {
+  return (
+    <g>
+      <rect x="0" y="66" width={VB_W} height="554" fill="url(#pen-pitch-s)" />
+      {[0, 1, 2, 3, 4, 5].map((i) =>
+        i % 2 === 0 ? (
+          <polygon
+            key={i}
+            points={`${-140 + i * 220} 66, ${60 + i * 220} 66, ${160 + i * 220} 620, ${-60 + i * 220} 620`}
+            fill="#ffffff"
+            opacity="0.05"
+          />
+        ) : null
+      )}
+      {/* box lines converging on the goal */}
+      <path d="M210 620 L252 330 M790 620 L748 330" stroke="#f2efe6" strokeWidth="3" opacity="0.5" fill="none" />
+      <line x1="0" y1="330" x2="1000" y2="330" stroke="#f2efe6" strokeWidth="3" opacity="0.55" />
+      <ellipse cx={SPOT_S.x} cy={SPOT_S.y} rx="26" ry="8" fill="#f2efe6" opacity="0.75" />
+    </g>
+  );
+}
+
+function GoalStrikerCam() {
+  const { x0, x1, y0, y1 } = GOAL_S;
+  return (
+    <g>
+      {/* net depth */}
+      <polygon
+        points={`${x0},${y0} ${x0 - 26},${y0 + 14} ${x0 - 26},${y1} ${x0},${y1}`}
+        fill="url(#pen-net)"
+        opacity="0.5"
+      />
+      <polygon
+        points={`${x1},${y0} ${x1 + 26},${y0 + 14} ${x1 + 26},${y1} ${x1},${y1}`}
+        fill="url(#pen-net)"
+        opacity="0.5"
+      />
+      <rect x={x0 - 26} y={y0 + 14} width={x1 - x0 + 52} height={y1 - y0 - 14} fill="url(#pen-net)" opacity="0.34" />
+      {/* net face */}
+      <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} fill="url(#pen-net)" opacity="0.4" />
+      {/* frame */}
+      <rect x={x0 - 5} y={y0 - 5} width={x1 - x0 + 10} height={y1 - y0 + 5} fill="none" stroke="#f8f6ee" strokeWidth="8" />
+      <rect x={x0 - 5} y={y0 - 5} width={x1 - x0 + 10} height={y1 - y0 + 5} fill="none" stroke="#14171c" strokeWidth="1.4" opacity="0.25" />
+    </g>
+  );
+}
+
+function PitchKeeperCam() {
+  return (
+    <g>
+      <rect x="0" y="66" width={VB_W} height="554" fill="url(#pen-pitch-k)" />
+      {[0, 1, 2, 3, 4, 5].map((i) =>
+        i % 2 === 0 ? (
+          <polygon
+            key={i}
+            points={`${-100 + i * 230} 66, ${110 + i * 230} 66, ${230 + i * 230} 620, ${-40 + i * 230} 620`}
+            fill="#ffffff"
+            opacity="0.05"
+          />
+        ) : null
+      )}
+      <path d="M120 620 L300 516 M880 620 L700 516" stroke="#f2efe6" strokeWidth="3" opacity="0.4" fill="none" />
+      <line x1="210" y1="516" x2="790" y2="516" stroke="#f2efe6" strokeWidth="3" opacity="0.4" />
+      <ellipse cx={SPOT_K.x} cy={SPOT_K.y} rx="14" ry="5" fill="#f2efe6" opacity="0.7" />
+      {/* goal frame edges around the camera */}
+      <rect x={GOAL_K.x0} y={GOAL_K.y0} width={GOAL_K.x1 - GOAL_K.x0} height={GOAL_K.y1 - GOAL_K.y0} fill="url(#pen-net)" opacity="0.1" />
+      <rect x={GOAL_K.x0 - 6} y={GOAL_K.y0 - 4} width={GOAL_K.x1 - GOAL_K.x0 + 12} height={12} fill="#f8f6ee" />
+      <rect x={GOAL_K.x0 - 6} y={GOAL_K.y0 - 4} width={12} height={GOAL_K.y1 - GOAL_K.y0 + 4} fill="#f8f6ee" />
+      <rect x={GOAL_K.x1 - 6} y={GOAL_K.y0 - 4} width={12} height={GOAL_K.y1 - GOAL_K.y0 + 4} fill="#f8f6ee" />
+    </g>
+  );
+}
+
+/* --------------------------------------------------------------------- main */
 
 export function PenaltyBoard({
   view,
@@ -98,411 +299,548 @@ export function PenaltyBoard({
   onAct,
   busy,
 }: {
-  view: RoomView;
-  me: Player | null;
-  onAct: (payload: PenaltyAction) => unknown;
-  busy: boolean;
+  view: any;
+  me: any;
+  onAct: (payload: any) => any;
+  busy?: boolean;
 }) {
-  const game = view.gameState;
+  const gs = view?.gameState;
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const dragRef = useRef<{ pointerId: number; role: Role; startClient: Point; startedAt: number; kickIndex: number } | null>(null);
-  const lastLogLength = useRef(game?.kicksLog?.length ?? 0);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [localNote, setLocalNote] = useState<string | null>(null);
-  const [newKick, setNewKick] = useState<Kick | null>(null);
-  const [kickFlash, setKickFlash] = useState(false);
-  const seat = view.yourSeat === null ? null : Number(view.yourSeat);
-  const shooter = playerAt(view.players, game?.kicker ?? null);
-  const keeper = playerAt(view.players, game?.keeper ?? null);
-  const first = playerAt(view.players, 0) ?? (me && Number(me.seat) === 0 ? me : null);
-  const second = playerAt(view.players, 1) ?? (me && Number(me.seat) === 1 ? me : null);
-  const finished = view.state === "finished";
-  const canSwipe = view.state === "playing" && !!game?.canAct && !busy && seat !== null;
-  const role = game?.myRole ?? null;
-  const token = game?.kickIndex ?? 0;
-  const timerToken = `${token}:${game?.mySubmitted ?? "no-role"}:${game?.opponentSubmitted ?? "no-role"}`;
-  const timeLeft = useCountdown(game?.turnMsLeft, timerToken);
-  const urgent = timeLeft <= 8_000;
+  const [drag, setDrag] = useState<{
+    kind: "shoot" | "save";
+    id: number;
+    start: Pt;
+    cur: Pt;
+  } | null>(null);
+  const [kbAim, setKbAim] = useState<PlanePt>({ x: 0.5, y: 0.45 });
+  const [kbPower, setKbPower] = useState(0.65);
+  const [kbActive, setKbActive] = useState(false);
+  const [myDive, setMyDive] = useState<{ target: PlanePt; at: number } | null>(null);
+  const [flightT, setFlightT] = useState(0);
 
-  const logLength = game?.kicksLog?.length ?? 0;
-  const currentLastKick = game?.lastKick ?? null;
+  const phase: string = gs?.phase ?? "aim";
+  const myRole: string | null = gs?.myRole ?? null;
+  const keeperCam = myRole === "keeper";
+  const kickIndex: number = gs?.kickIndex ?? 0;
+  const flight = phase === "flight" ? gs?.flight : null;
+  const flightKey = flight ? `${kickIndex}:${flight.flightAt}` : null;
+  const lastKick = gs?.lastKick ?? null;
+  const revealRemaining = useCountdown(
+    phase === "reveal" ? gs?.phaseMsLeft : null,
+    `${kickIndex}:${phase}`
+  );
+  const aimRemaining = useCountdown(
+    phase === "aim" ? gs?.phaseMsLeft : null,
+    `${kickIndex}:${phase}`
+  );
+
+  /* Flight animation clock, rebased onto the server's clock via gs.now. */
+  const offsetRef = useRef(0);
   useEffect(() => {
-    if (logLength > lastLogLength.current && currentLastKick) {
-      setNewKick(currentLastKick);
-      setKickFlash(true);
-      sfx.kick();
-      if (currentLastKick.outcome === "goal") sfx.goal();
-      else if (currentLastKick.outcome === "saved") sfx.saveSfx();
-      else sfx.wrong();
-      const timer = window.setTimeout(() => setKickFlash(false), 1450);
-      lastLogLength.current = logLength;
-      return () => window.clearTimeout(timer);
-    }
-    lastLogLength.current = logLength;
-  }, [currentLastKick, logLength]);
-
-  useEffect(() => {
-    // A stale pointer capture must not survive a submitted action, role change, or new kick.
-    dragRef.current = null;
-  }, [canSwipe, role, token]);
-
-  function handlePointerDown(event: React.PointerEvent<SVGSVGElement>) {
-    if (!canSwipe || !role) return;
-    const target = event.target as Element;
-    const marked = target.closest("[data-swipe-origin]")?.getAttribute("data-swipe-origin");
-    if ((role === "shooter" && marked !== "ball") || (role === "keeper" && marked !== "keeper")) return;
-    event.preventDefault();
-    const origin = role === "shooter" ? BALL : KEEPER;
-    const point = scenePoint(event);
-    dragRef.current = {
-      pointerId: event.pointerId,
-      role,
-      startClient: { x: event.clientX, y: event.clientY },
-      startedAt: performance.now(),
-      kickIndex: token,
+    if (!flight || !flightKey) return;
+    offsetRef.current = (gs?.now ?? Date.now()) - Date.now();
+    let raf = 0;
+    const step = () => {
+      const elapsed = Date.now() + offsetRef.current - flight.flightAt;
+      setFlightT(clamp(elapsed / Math.max(1, flight.flightMs), 0, 1));
+      if (elapsed < flight.flightMs + 60) raf = requestAnimationFrame(step);
     };
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      // Pointer capture is best-effort on older mobile browsers.
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flightKey]);
+
+  /* Event sounds, fired once per transition. */
+  const soundedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (phase === "flight" && flightKey && !soundedRef.current.has(`kick:${flightKey}`)) {
+      soundedRef.current.add(`kick:${flightKey}`);
+      try { sfx.kick(); } catch { /* best effort */ }
     }
-    setLocalNote(null);
-    setDraft({ role, origin, point, kickIndex: token });
-    sfx.tap();
+    if (phase === "reveal" && lastKick && !soundedRef.current.has(`res:${lastKick.number}`)) {
+      soundedRef.current.add(`res:${lastKick.number}`);
+      try {
+        if (lastKick.outcome === "goal") sfx.goal();
+        else if (lastKick.outcome === "saved") sfx.saveSfx();
+        else if (lastKick.outcome === "post" || lastKick.outcome === "bar") sfx.pocket();
+        else sfx.swap();
+      } catch { /* best effort */ }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, flightKey, lastKick?.number]);
+
+  /* Clear the local dive prediction when a new kick's aim phase begins. */
+  useEffect(() => {
+    if (phase === "aim") setMyDive(null);
+  }, [phase, kickIndex]);
+
+  if (!gs) {
+    return (
+      <div className="mx-auto grid min-h-64 max-w-3xl place-items-center rounded-2xl border border-[#d6cfbe] bg-[#fffdf8] text-sm text-[#6b6a60]">
+        The teams are walking out…
+      </div>
+    );
   }
 
-  function handlePointerMove(event: React.PointerEvent<SVGSVGElement>) {
-    const active = dragRef.current;
-    if (!active || active.pointerId !== event.pointerId) return;
-    event.preventDefault();
-    setDraft({
-      role: active.role,
-      origin: active.role === "shooter" ? BALL : KEEPER,
-      point: scenePoint(event),
-      kickIndex: active.kickIndex,
-    });
-  }
+  const players = (view.players ?? []) as any[];
+  const playerAt = (seat: number | null) =>
+    seat === null ? null : players.find((p) => Number(p.seat) === seat) ?? null;
+  const kickerP = playerAt(gs.kicker);
+  const keeperP = playerAt(gs.keeper);
+  const points: number[] = gs.points ?? gs.scores ?? [0, 0];
+  const stats = gs.stats ?? [
+    { goals: 0, saves: 0, misses: 0 },
+    { goals: 0, saves: 0, misses: 0 },
+  ];
+  const kicksLog: any[] = gs.kicksLog ?? [];
+  const canShoot = !!gs.canShoot && !busy;
+  const canSave = !!gs.canSave && !busy;
+  const interactive = canShoot || canSave;
 
-  function handlePointerUp(event: React.PointerEvent<SVGSVGElement>) {
-    const active = dragRef.current;
-    if (!active || active.pointerId !== event.pointerId) return;
-    event.preventDefault();
-    dragRef.current = null;
-    setDraft(null);
-    if (!canSwipe || role !== active.role) return;
+  /* ---------------------------------------------------------- ball position */
+  const spot = keeperCam ? SPOT_K : SPOT_S;
+  const spotR = keeperCam ? 7 : 27;
+  const goalR = keeperCam ? 31 : 12.5;
+  const toPlaneScreen = keeperCam ? planeToKeeper : planeToStriker;
 
-    const distance = Math.hypot(event.clientX - active.startClient.x, event.clientY - active.startClient.y);
-    if (distance < 32) {
-      setLocalNote("Swipe farther to make your play.");
-      sfx.invalid();
-      return;
-    }
+  let ball: { x: number; y: number; r: number; spin: number } = { x: spot.x, y: spot.y, r: spotR, spin: 0 };
+  let swing = 0;
 
-    const elapsedMs = Math.max(65, performance.now() - active.startedAt);
-    const speed = distance / elapsedMs; // CSS pixels per millisecond
-    const target = targetPoint(scenePoint(event));
-    if (active.role === "shooter") {
-      const power = clamp(0.18 + speed * 0.68, 0.12, 1);
-      void onAct({ type: "shoot", target, power, kickIndex: active.kickIndex });
+  if (phase === "flight" && flight) {
+    // Shared deterministic flight: penaltyBallAt gives the ball's goal-plane
+    // position; blend spot -> plane point by depth for the camera path.
+    const bp = penaltyBallAt(flight.target, flight.power, flightT);
+    const endNow = toPlaneScreen(bp);
+    const depth = Math.pow(Math.max(0, bp.z), 0.92);
+    ball = {
+      x: lerp(spot.x, endNow.x, depth),
+      y: lerp(spot.y, endNow.y, depth),
+      r: lerp(spotR, goalR, bp.z),
+      spin: flightT * 760 * (flight.power + 0.25) * (flight.target.x >= 0.5 ? 1 : -1),
+    };
+    swing = clamp(flightT * 1.6, 0, 1);
+  } else if (phase === "reveal" && lastKick) {
+    const rp = easeOut(clamp(1 - revealRemaining / PENALTY_REVEAL_MS, 0, 1));
+    const base = toPlaneScreen(lastKick.shot.target);
+    const out = lastKick.outcome as string;
+    let ex = base.x;
+    let ey = base.y;
+    let er = goalR;
+    if (out === "goal") {
+      // In the net (or spinning in off the glove): push on past the line.
+      ex = base.x + (base.x - spot.x) * 0.07 * rp;
+      ey = base.y + (keeperCam ? 26 : 8) * rp;
+      er = goalR * (keeperCam ? 1 + rp * 0.45 : 1 - rp * 0.18);
+    } else if (out === "saved") {
+      const glove = toPlaneScreen(lastKick.save?.target ?? { x: 0.5, y: 0.55 });
+      const dirx = base.x - glove.x >= 0 ? 1 : -1;
+      ex = base.x + dirx * (keeperCam ? 210 : 150) * rp;
+      ey = base.y + (keeperCam ? 150 : 110) * rp;
+      er = goalR * (1 - rp * 0.25);
+    } else if (out === "post") {
+      const dirx = lastKick.shot.target.x < 0.5 ? -1 : 1;
+      ex = base.x + dirx * (keeperCam ? 190 : 140) * rp;
+      ey = base.y + (keeperCam ? 120 : 85) * rp;
+    } else if (out === "bar") {
+      ex = base.x + (lastKick.shot.target.x < 0.5 ? -1 : 1) * 60 * rp;
+      ey = base.y - (keeperCam ? 150 : 105) * rp;
     } else {
-      const effort = clamp(0.18 + speed * 0.68, 0.12, 1);
-      void onAct({ type: "save", target, effort, kickIndex: active.kickIndex });
+      // miss: ball keeps travelling past the goal mouth
+      const dx = base.x - spot.x;
+      const dy = base.y - spot.y;
+      const len = Math.hypot(dx, dy) || 1;
+      ex = base.x + (dx / len) * (keeperCam ? 170 : 120) * rp;
+      ey = base.y + (dy / len) * (keeperCam ? 170 : 120) * rp;
+      er = goalR * (keeperCam ? 1 + rp * 0.3 : 1);
+    }
+    ball = { x: ex, y: ey, r: er, spin: rp * 420 };
+    swing = 1;
+  }
+
+  /* -------------------------------------------------------- keeper posing */
+  let keeperBlend = 0;
+  let keeperTarget: PlanePt = { x: 0.5, y: 0.55 };
+  if (phase === "flight" && drag?.kind === "save") {
+    keeperBlend = 0.55;
+    keeperTarget = keeperToPlane(drag.cur);
+  } else if (phase === "flight" && keeperCam && myDive) {
+    keeperBlend = 1;
+    keeperTarget = myDive.target;
+  } else if (phase === "reveal" && lastKick?.save) {
+    keeperBlend = easeOut(clamp(1 - revealRemaining / (PENALTY_REVEAL_MS * 0.45), 0, 1));
+    keeperTarget = lastKick.save.target;
+  }
+
+  /* ------------------------------------------------------------- pointer */
+  function clientToScene(e: React.PointerEvent): Pt {
+    const el = svgRef.current;
+    if (!el) return { x: 500, y: 310 };
+    const rect = el.getBoundingClientRect();
+    const scale = Math.min(rect.width / VB_W, rect.height / VB_H);
+    const ox = (rect.width - VB_W * scale) / 2;
+    const oy = (rect.height - VB_H * scale) / 2;
+    return {
+      x: clamp((e.clientX - rect.left - ox) / scale, 0, VB_W),
+      y: clamp((e.clientY - rect.top - oy) / scale, 0, VB_H),
+    };
+  }
+
+  const dragPlane: PlanePt | null = drag
+    ? keeperCam
+      ? keeperToPlane(drag.cur)
+      : strikerToPlane(drag.cur)
+    : null;
+  const dragPower = drag
+    ? clamp(Math.hypot(drag.cur.x - SPOT_S.x, drag.cur.y - SPOT_S.y) / 430, 0.05, 1)
+    : 0;
+
+  function onPointerDown(e: React.PointerEvent) {
+    if (!interactive || drag) return;
+    unlockSound();
+    try {
+      (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    } catch {
+      /* synthetic or already-released pointer — drag still tracks via move/up */
+    }
+    setDrag({ kind: canShoot ? "shoot" : "save", id: e.pointerId, start: clientToScene(e), cur: clientToScene(e) });
+  }
+  function onPointerMove(e: React.PointerEvent) {
+    if (!drag || e.pointerId !== drag.id) return;
+    setDrag({ ...drag, cur: clientToScene(e) });
+  }
+  function onPointerUp(e: React.PointerEvent) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const finalPt = clientToScene(e);
+    const plane = keeperCam ? keeperToPlane(finalPt) : strikerToPlane(finalPt);
+    const kind = drag.kind;
+    setDrag(null);
+    if (kind === "shoot") {
+      const power = clamp(Math.hypot(finalPt.x - SPOT_S.x, finalPt.y - SPOT_S.y) / 430, 0.05, 1);
+      if (power < 0.15) return; // tapped without drawing back — ignore as a kick
+      void onAct({ type: "shoot", target: { x: r3(plane.x), y: r3(plane.y) }, power: Math.round(power * 100) / 100, kickIndex });
+    } else {
+      const effort = clamp(Math.hypot(plane.x - 0.5, (plane.y - 0.55) * 1.35) / 0.78, 0.3, 1);
+      setMyDive({ target: plane, at: Date.now() + offsetRef.current });
+      void onAct({ type: "save", target: { x: r3(plane.x), y: r3(plane.y) }, effort: Math.round(effort * 100) / 100, kickIndex });
     }
   }
 
-  function cancelPointer(event: React.PointerEvent<SVGSVGElement>) {
-    if (dragRef.current?.pointerId !== event.pointerId) return;
-    dragRef.current = null;
-    setDraft(null);
+  function onKeyDown(e: React.KeyboardEvent) {
+    const step = e.shiftKey ? 0.02 : 0.06;
+    let handled = true;
+    if (e.key === "ArrowLeft") { setKbAim((a) => ({ ...a, x: clamp(a.x - step, -0.35, 1.35) })); setKbActive(true); }
+    else if (e.key === "ArrowRight") { setKbAim((a) => ({ ...a, x: clamp(a.x + step, -0.35, 1.35) })); setKbActive(true); }
+    else if (e.key === "ArrowUp") {
+      if (e.shiftKey) setKbPower((p) => clamp(p + 0.05, 0.15, 1));
+      else { setKbAim((a) => ({ ...a, y: clamp(a.y - step, -0.3, 1.3) })); setKbActive(true); }
+    }
+    else if (e.key === "ArrowDown") {
+      if (e.shiftKey) setKbPower((p) => clamp(p - 0.05, 0.15, 1));
+      else { setKbAim((a) => ({ ...a, y: clamp(a.y + step, -0.3, 1.3) })); setKbActive(true); }
+    }
+    else if ((e.key === "Enter" || e.key === " ") && interactive && kbActive) {
+      unlockSound();
+      if (canShoot) {
+        void onAct({ type: "shoot", target: { x: r3(kbAim.x), y: r3(kbAim.y) }, power: kbPower, kickIndex });
+      } else if (canSave) {
+        const effort = clamp(Math.hypot(kbAim.x - 0.5, (kbAim.y - 0.55) * 1.35) / 0.78, 0.3, 1);
+        setMyDive({ target: kbAim, at: Date.now() + offsetRef.current });
+        void onAct({ type: "save", target: { x: r3(kbAim.x), y: r3(kbAim.y) }, effort: Math.round(effort * 100) / 100, kickIndex });
+      }
+    } else handled = false;
+    if (handled) e.preventDefault();
   }
 
-  if (!game) {
-    return <div className="mx-auto grid min-h-64 max-w-3xl place-items-center rounded-2xl border border-[#d6cfbe] bg-[#fffdf8] text-sm text-[#6b6a60]">Preparing the pitch…</div>;
+  /* ------------------------------------------------------------ text bits */
+  const oppName = (myRole === "shooter" ? keeperP : kickerP)?.name ?? "your opponent";
+  let instruction = "";
+  if (phase === "aim") {
+    if (myRole === "shooter") instruction = "Your kick — drag from the ball toward your corner, release to shoot.";
+    else if (myRole === "keeper") instruction = `${oppName} is lining up… get set, then dive as the ball flies.`;
+    else instruction = `${kickerP?.name ?? "The striker"} is lining up…`;
+  } else if (phase === "flight") {
+    instruction = myRole === "keeper" ? "Shot away — swipe to dive!" : "Shot away!";
+  } else if (phase === "reveal" && lastKick) {
+    instruction = lastKick.reason;
+  } else if (phase === "finished") {
+    instruction = gs.result?.reason ?? "Full time.";
   }
+  const aimPct = phase === "aim" && gs.turnMs ? clamp((aimRemaining / gs.turnMs) * 100, 0, 100) : 0;
+  const totalKicks = (gs.kicksPerPlayer ?? 5) * 2;
+  const outcomeWord =
+    phase === "reveal" && lastKick
+      ? lastKick.outcome === "goal"
+        ? "GOAL!"
+        : lastKick.outcome === "saved"
+          ? "SAVED!"
+          : lastKick.outcome === "post"
+            ? "OFF THE POST!"
+            : lastKick.outcome === "bar"
+              ? "OFF THE BAR!"
+              : "MISS"
+      : null;
 
-  const scoreRows = [0, 1].map((rowSeat) => ({
-    seat: rowSeat,
-    player: rowSeat === 0 ? first : second,
-    marks: game.kicksLog.filter((kick) => kick.kicker === rowSeat),
-  }));
-  const visibleLastKick = newKick ?? game.lastKick;
-  const resultText = visibleLastKick ? scoreName(visibleLastKick.outcome) : null;
-  const shotScene = visibleLastKick ? fromTarget(visibleLastKick.shot.target) : null;
-  const saveScene = visibleLastKick ? fromTarget(visibleLastKick.save.target) : null;
-  const draftOrigin = draft?.role === "shooter" ? BALL : KEEPER;
-  const draftColour = draft?.role === "shooter" ? "#f8d56a" : "#6fe1fa";
-
-  let instruction = "Watch the duel unfold.";
-  if (view.state === "playing" && seat === null) {
-    instruction = `${shooter?.name ?? "The shooter"} is on the spot · ${keeper?.name ?? "The keeper"} is in goal.`;
-  } else if (view.state === "playing" && game.mySubmitted) {
-    instruction = `Your swipe is locked and stays hidden. The other player now has ${Math.ceil(game.turnMs / 1000)} seconds to respond.`;
-  } else if (view.state === "playing" && game.opponentSubmitted) {
-    instruction = role === "shooter"
-      ? "The keeper has made their read. Pick your shot."
-      : "The shooter is ready. Read the flight and make your dive.";
-  } else if (view.state === "playing" && role === "shooter") {
-    instruction = "Swipe from the ball to the exact point you want it to hit. A faster swipe strikes harder.";
-  } else if (view.state === "playing" && role === "keeper") {
-    instruction = "Read the shot. Swipe from the keeper toward where you think the ball will arrive.";
-  } else if (finished) {
-    instruction = game.result?.reason ?? "The shootout is over.";
-  }
+  const showAimReticle = (canShoot && (drag?.kind === "shoot" || kbActive)) || (canSave && drag?.kind === "save");
+  const aimPlane: PlanePt | null = drag ? dragPlane : kbActive ? kbAim : null;
+  const aimScreen = aimPlane ? toPlaneScreen(aimPlane) : null;
+  const aimInside =
+    aimPlane !== null && aimPlane.x >= 0 && aimPlane.x <= 1 && aimPlane.y >= 0 && aimPlane.y <= 1;
+  const shownPower = drag?.kind === "shoot" ? dragPower : kbPower;
 
   return (
     <div className="mx-auto w-full max-w-[820px] space-y-3">
+      {/* scorebug */}
       <div className="club-card overflow-hidden">
         <div className="flex items-center justify-between gap-2 border-b border-[#d6cfbe] bg-[#f2efe6] px-3 py-3 sm:px-5">
-          <ScorePlayer player={first} name="Player 1" score={game.scores[0]} active={game.kicker === 0 || game.keeper === 0} />
+          <ScoreSide player={players[0]} points={points[0]} stats={stats[0]} align="left" />
           <div className="flex shrink-0 flex-col items-center px-1 text-center">
             <span className="club-kicker">
-              {game.suddenDeath ? "Sudden death" : `Kick ${Math.min(game.kickNumber, game.kicksPerPlayer * 2)} · ${game.kicksPerPlayer} each`}
+              {gs.suddenDeath ? "Sudden death" : phase === "finished" ? "Full time" : "Penalty shootout"}
             </span>
             <span className="mt-1 font-data text-[11px] font-bold tabular-nums text-[#14171c] sm:text-xs">
-              {String(game.scores[0]).padStart(2, "0")} <span className="text-[#6b6a60]">—</span> {String(game.scores[1]).padStart(2, "0")}
+              {String(points[0]).padStart(2, "0")} <span className="text-[#6b6a60]">–</span> {String(points[1]).padStart(2, "0")}
+            </span>
+            <span className="text-[10px] tracking-wide text-[#6b6a60]">
+              Kick {kickIndex + 1} of {totalKicks}{gs.suddenDeath ? "+" : ""}
+              {gs.kicksPerPlayer ? ` · ${gs.kicksPerPlayer} each` : ""}
             </span>
           </div>
-          <ScorePlayer player={second} name="Player 2" score={game.scores[1]} active={game.kicker === 1 || game.keeper === 1} right />
+          <ScoreSide player={players[1]} points={points[1]} stats={stats[1]} align="right" />
         </div>
 
         <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 border-b border-[#d6cfbe] bg-[#f2efe6]/60 px-3 py-2.5 sm:px-5">
-          {scoreRows.map(({ seat: rowSeat, player, marks }) => (
-            <div key={rowSeat} className={rowSeat === 1 ? "col-span-3 grid grid-cols-subgrid items-center gap-3" : "contents"}>
-              <span className={`text-[9px] font-bold tracking-[0.14em] ${rowSeat === 0 ? "text-[#10382b]" : "text-[#1a5240]"}`}>
-                {player?.name ?? `P${rowSeat + 1}`}
-              </span>
-              <div className="flex min-w-0 items-center justify-center gap-1.5">
-                {Array.from({ length: game.kicksPerPlayer }).map((_, i) => {
-                  const attempt = marks[i];
-                  const cls = !attempt
-                    ? "border-[#d6cfbe] bg-[#fffdf8] text-[#8b887b]"
-                    : attempt.outcome === "goal"
-                      ? "border-[#1a5240]/60 bg-[#1a5240]/10 text-[#10382b]"
-                      : attempt.outcome === "saved"
-                        ? "border-[#c2944a]/60 bg-[#f0dfb8] text-[#7a5c1f]"
-                        : "border-[#c9553a]/50 bg-[#c9553a]/10 text-[#8c3520]";
-                  return (
-                    <span key={i} title={attempt ? `${attempt.reason} · kick ${attempt.number}` : `Kick ${i + 1} pending`} className={`grid h-5 w-5 place-items-center rounded-full border text-[8px] font-bold ${cls}`}>
-                      {attempt?.outcome === "goal" ? "G" : attempt?.outcome === "saved" ? "S" : attempt ? "M" : i + 1}
+          {[0, 1].map((seat) => {
+            const isKicker = gs.kicker === seat;
+            const isKeeper = gs.keeper === seat;
+            const marks = kicksLog.filter((k) => k.kicker === seat || k.keeper === seat);
+            return (
+              <div key={seat} className={seat === 1 ? "col-span-3 grid grid-cols-subgrid items-center gap-3" : "contents"}>
+                <span className={`text-[9px] font-bold tracking-[0.14em] ${seat === 0 ? "text-[#10382b]" : "text-[#1a5240]"}`}>
+                  {phase === "finished" ? "FT" : isKicker ? (myRole === "shooter" && seat === mySeatOf(view) ? "YOU SHOOT" : "SHOOTING") : isKeeper ? (myRole === "keeper" && seat === mySeatOf(view) ? "YOU KEEP" : "IN GOAL") : "—"}
+                </span>
+                <div className="flex min-w-0 items-center justify-center gap-1.5">
+                  {marks.map((k: any) => {
+                    const earned = (k.outcome === "goal" && k.kicker === seat) || (k.outcome === "saved" && k.keeper === seat);
+                    const cls = earned
+                      ? k.outcome === "goal"
+                        ? "border-[#10382b] bg-[#c9f04b] text-[#10382b]"
+                        : "border-[#10382b] bg-[#10382b] text-[#c9f04b]"
+                      : "border-[#b8b09c] bg-transparent text-[#8b887b]";
+                    return (
+                      <span
+                        key={k.number}
+                        title={`Kick ${k.number}: ${k.reason}`}
+                        aria-label={`Kick ${k.number}: ${k.reason}`}
+                        className={`grid h-5 w-5 place-items-center rounded-full border text-[8px] font-bold ${cls}`}
+                      >
+                        {k.outcome === "goal" ? "G" : k.outcome === "saved" ? "S" : "·"}
+                      </span>
+                    );
+                  })}
+                  {phase !== "finished" && marks.length < totalKicks ? (
+                    <span className="ml-1 rounded-full border border-[#c2944a]/40 bg-[#f0dfb8] px-2 py-0.5 font-data text-[9px] font-bold text-[#7a5c1f]" aria-hidden>
+                      ball live
                     </span>
-                  );
-                })}
-                {marks.length > game.kicksPerPlayer && (
-                  <span className="ml-1 rounded-full border border-[#c2944a]/40 bg-[#f0dfb8] px-2 py-0.5 font-data text-[9px] font-bold text-[#7a5c1f]">
-                    +{marks.length - game.kicksPerPlayer} SD
-                  </span>
-                )}
+                  ) : null}
+                </div>
+                <span className="text-right font-data text-[10px] tabular-nums text-[#6b6a60]">{marks.length}/{totalKicks}</span>
               </div>
-              <span className="text-right font-data text-[10px] tabular-nums text-[#6b6a60]">{marks.length}/{game.kicksPerPlayer}</span>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
+        {/* scene */}
         <div className="relative bg-[#0a271b]">
           <svg
             ref={svgRef}
-            viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-            className="block h-auto w-full select-none touch-none"
+            viewBox={`0 0 ${VB_W} ${VB_H}`}
+            className="block h-auto w-full touch-none select-none"
             role="img"
-            aria-label="Penalty shootout football pitch and goal. Swipe from the ball to shoot, or from the goalkeeper to dive."
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={cancelPointer}
-            onLostPointerCapture={cancelPointer}
-            onContextMenu={(event) => event.preventDefault()}
+            aria-label={`Penalty shootout. ${instruction}`}
+            tabIndex={interactive ? 0 : -1}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={() => setDrag(null)}
+            onKeyDown={onKeyDown}
+            style={{ cursor: interactive ? "grab" : "default", outline: "none" }}
           >
             <defs>
-              <linearGradient id="penalty-turf" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#1c6241" />
-                <stop offset="0.56" stopColor="#137044" />
-                <stop offset="1" stopColor="#0b5132" />
+              <linearGradient id="pen-pitch-s" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#1a5240" />
+                <stop offset="100%" stopColor="#0d3327" />
               </linearGradient>
-              <linearGradient id="penalty-net" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="#eaf6f0" stopOpacity="0.12" />
-                <stop offset="1" stopColor="#c6d8ce" stopOpacity="0.02" />
+              <linearGradient id="pen-pitch-k" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#1aab7c" />
+                <stop offset="100%" stopColor="#0d3327" />
               </linearGradient>
-              <linearGradient id="penalty-post" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0" stopColor="#b9c8d3" />
-                <stop offset="0.35" stopColor="#ffffff" />
-                <stop offset="0.75" stopColor="#f4f7f8" />
-                <stop offset="1" stopColor="#aab6be" />
-              </linearGradient>
-              <radialGradient id="penalty-light" cx="50%" cy="22%" r="78%">
-                <stop offset="0" stopColor="#e8ffb5" stopOpacity="0.10" />
-                <stop offset="1" stopColor="#03150d" stopOpacity="0.18" />
-              </radialGradient>
-              <pattern id="penalty-net-grid" width="28" height="24" patternUnits="userSpaceOnUse">
-                <path d="M0 0H28M0 0V24" fill="none" stroke="#e9f2ed" strokeOpacity="0.34" strokeWidth="1.2" />
+              <pattern id="pen-net" width="18" height="18" patternUnits="userSpaceOnUse">
+                <path d="M0 18 L18 0 M0 0 L18 18" stroke="#f8f6ee" strokeWidth="1" opacity="0.55" fill="none" />
               </pattern>
-              <clipPath id="penalty-goal-clip">
-                <rect x={GOAL.left} y={GOAL.top} width={GOAL.right - GOAL.left} height={GOAL.bottom - GOAL.top} />
-              </clipPath>
-              <marker id="penalty-arrow-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                <path d="M0 0 10 5 0 10Z" fill="#f8d56a" />
-              </marker>
-              <marker id="penalty-arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                <path d="M0 0 10 5 0 10Z" fill="#6fe1fa" />
-              </marker>
-              <filter id="penalty-shadow" x="-40%" y="-40%" width="180%" height="180%">
-                <feGaussianBlur stdDeviation="9" />
-              </filter>
+              <radialGradient id="pen-glow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.5" />
+                <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+              </radialGradient>
             </defs>
 
-            {/* Stadium night grass and broad-cut mowing stripes. */}
-            <rect width={WIDTH} height={HEIGHT} fill="url(#penalty-turf)" />
-            {Array.from({ length: 7 }).map((_, i) => (
-              <path key={i} d={`M0 ${i * 112}H1000V${(i + 1) * 112}H0Z`} fill={i % 2 ? "#b6f4b1" : "#001b13"} opacity={i % 2 ? "0.025" : "0.035"} />
-            ))}
-            <rect width={WIDTH} height={HEIGHT} fill="url(#penalty-light)" />
-            <path d="M84 0 28 760M916 0l56 760" stroke="#e9f5eb" strokeOpacity="0.20" strokeWidth="3" />
-            <path d="M142 405H858M190 498H810" stroke="#edf7ed" strokeOpacity="0.17" strokeWidth="2" />
-            <path d="M176 391H824V520H176Z" fill="none" stroke="#eff7ef" strokeOpacity="0.42" strokeWidth="3" />
-            <path d="M310 391H690V474H310Z" fill="none" stroke="#eff7ef" strokeOpacity="0.34" strokeWidth="2" />
-            <path d="M425 570A130 105 0 0 0 575 570" fill="none" stroke="#eff7ef" strokeOpacity="0.28" strokeWidth="2" />
-            <circle cx="500" cy="567" r="5" fill="#eff7ef" fillOpacity="0.45" />
-            <ellipse cx="500" cy="674" rx="54" ry="17" fill="#03190f" opacity="0.28" />
+            <CrowdBand />
+            <ellipse cx="120" cy="26" rx="170" ry="60" fill="url(#pen-glow)" />
+            <ellipse cx="880" cy="26" rx="170" ry="60" fill="url(#pen-glow)" />
 
-            {/* Goal net depth, diamond-like side returns, and woven netting. */}
-            <path d="M250 108 220 76H780L750 108V300H250Z" fill="#dbe8e0" fillOpacity="0.055" stroke="#e4eee8" strokeOpacity="0.35" strokeWidth="2" />
-            <path d="M250 108 220 76M750 108 780 76M220 76V276L250 300M780 76V276L750 300" fill="none" stroke="#e5efe9" strokeOpacity="0.45" strokeWidth="2" />
-            <path d="M220 76H780V276L750 300H250L220 276Z" fill="url(#penalty-net)" />
-            <path d="M220 76H780V276L750 300H250L220 276Z" fill="url(#penalty-net-grid)" opacity="0.74" />
-            <path d="M250 300H750" stroke="#f1f6f2" strokeOpacity="0.48" strokeWidth="2" />
-
-            {/* White goal frame. The mouth is left open to continuous, free-form aim. */}
-            <path d="M262 301V107H738V301" fill="none" stroke="#07150f" strokeOpacity="0.4" strokeWidth="18" strokeLinejoin="round" />
-            <path d="M262 301V107H738V301" fill="none" stroke="url(#penalty-post)" strokeWidth="12" strokeLinejoin="round" />
-            <path d="M262 107H738" stroke="#ffffff" strokeWidth="13" strokeLinecap="round" />
-            <path d="M270 116H730M270 116V296M730 116V296" stroke="#e9f2ed" strokeOpacity="0.48" strokeWidth="1.5" />
-
-            {/* Last kick replay: dashed shot track and keeper read, revealed only after both commit. */}
-            {visibleLastKick && shotScene && saveScene && (
-              <g clipPath="url(#penalty-goal-clip)" pointerEvents="none">
-                <path d={`M${BALL.x} ${BALL.y} Q ${500 + (shotScene.x - 500) * 0.12} 475 ${shotScene.x} ${shotScene.y}`} fill="none" stroke={visibleLastKick.outcome === "goal" ? "#c8ff73" : visibleLastKick.outcome === "saved" ? "#66d9f7" : "#fb8e82"} strokeWidth="5" strokeDasharray="12 13" strokeLinecap="round" opacity="0.82" />
-                <path d={`M${KEEPER.x} ${KEEPER.y + 20} Q ${(KEEPER.x + saveScene.x) / 2} ${Math.min(KEEPER.y, saveScene.y) - 12} ${saveScene.x} ${saveScene.y}`} fill="none" stroke="#81dafa" strokeWidth="3" strokeDasharray="4 11" strokeLinecap="round" opacity="0.65" />
-                <circle cx={shotScene.x} cy={shotScene.y} r="17" fill={visibleLastKick.outcome === "goal" ? "#b8ff63" : visibleLastKick.outcome === "saved" ? "#58d6f5" : "#fb887a"} fillOpacity="0.14" stroke={visibleLastKick.outcome === "goal" ? "#c8ff73" : visibleLastKick.outcome === "saved" ? "#66d9f7" : "#fb8e82"} strokeWidth="3" />
-              </g>
+            {keeperCam ? (
+              <>
+                <PitchKeeperCam />
+                <StrikerFigure cx={SPOT_K.x} groundY={SPOT_K.y + 4} scale={0.34} swing={phase === "flight" || phase === "reveal" ? swing : 0} backView={false} />
+              </>
+            ) : (
+              <>
+                <PitchStrikerCam />
+                <GoalStrikerCam />
+                <KeeperFigure
+                  cx={500}
+                  groundY={GOAL_S.y1}
+                  scale={1.15}
+                  diveBlend={keeperBlend}
+                  diveTarget={keeperTarget}
+                  kit="#10382b"
+                />
+                <StrikerFigure cx={445} groundY={622} scale={1.5} swing={phase === "flight" || phase === "reveal" ? swing : 0} backView />
+              </>
             )}
 
-            {/* Active drag guide: free aim, not a set of fixed target zones. */}
-            {draft && canSwipe && draft.role === role && draft.kickIndex === token && (
+            {keeperCam ? (
+              <KeeperFigure
+                cx={500}
+                groundY={642}
+                scale={2.05}
+                diveBlend={keeperBlend}
+                diveTarget={keeperTarget}
+                kit="#14171c"
+              />
+            ) : null}
+
+            {/* aim preview */}
+            {showAimReticle && aimScreen && aimPlane ? (
               <g pointerEvents="none">
                 <path
-                  d={`M${draftOrigin.x} ${draftOrigin.y} Q ${(draftOrigin.x + draft.point.x) / 2 + (draft.role === "shooter" ? -18 : 18)} ${(draftOrigin.y + draft.point.y) / 2} ${draft.point.x} ${draft.point.y}`}
+                  d={`M ${spot.x} ${spot.y} Q ${(spot.x + aimScreen.x) / 2} ${Math.min(spot.y, aimScreen.y) - 120} ${aimScreen.x} ${aimScreen.y}`}
                   fill="none"
-                  stroke={draftColour}
-                  strokeWidth="6"
+                  stroke={aimInside ? "#c9f04b" : "#e07856"}
+                  strokeWidth={keeperCam ? 7 : 5}
                   strokeLinecap="round"
-                  strokeDasharray="11 11"
-                  markerEnd={draft.role === "shooter" ? "url(#penalty-arrow-gold)" : "url(#penalty-arrow-blue)"}
+                  strokeDasharray="1 16"
                   opacity="0.95"
                 />
-                <circle cx={draft.point.x} cy={draft.point.y} r="14" fill={draftColour} fillOpacity="0.18" stroke={draftColour} strokeWidth="3" />
-                <circle cx={draft.point.x} cy={draft.point.y} r="4" fill={draftColour} />
+                <circle cx={aimScreen.x} cy={aimScreen.y} r={keeperCam ? 26 : 18} fill="none" stroke={aimInside ? "#c9f04b" : "#e07856"} strokeWidth="4" />
+                <circle cx={aimScreen.x} cy={aimScreen.y} r="4" fill={aimInside ? "#c9f04b" : "#e07856"} />
               </g>
-            )}
+            ) : null}
 
-            {/* Keeper with gloves; only the keeper's body is a legal dive origin. */}
-            <g data-swipe-origin="keeper" className={canSwipe && role === "keeper" ? "cursor-grab active:cursor-grabbing" : ""}>
-              <ellipse cx={KEEPER.x} cy="307" rx="49" ry="13" fill="#06190f" opacity="0.5" filter="url(#penalty-shadow)" />
-              <circle cx={KEEPER.x} cy="186" r="19" fill="#b9764e" stroke="#472c22" strokeWidth="3" />
-              <path d="M481 183Q481 163 500 164Q520 165 519 185L510 178 500 181 489 177Z" fill="#172127" />
-              <path d="M478 211Q500 199 522 211L534 276Q500 289 466 276Z" fill="#f29c31" stroke="#713e12" strokeWidth="3" />
-              <path d="M482 215 462 222 437 258 421 250 448 211Q460 199 480 203Z" fill="#ed9630" stroke="#713e12" strokeWidth="3" strokeLinejoin="round" />
-              <path d="M518 215 538 222 563 258 579 250 552 211Q540 199 520 203Z" fill="#ed9630" stroke="#713e12" strokeWidth="3" strokeLinejoin="round" />
-              <path d="M422 244Q410 241 405 250L414 263Q425 264 432 255Z" fill="#d8f0b1" stroke="#56733b" strokeWidth="2.5" />
-              <path d="M578 244Q590 241 595 250L586 263Q575 264 568 255Z" fill="#d8f0b1" stroke="#56733b" strokeWidth="2.5" />
-              <path d="M470 273 530 273 535 300 512 306 500 286 488 306 465 300Z" fill="#17222a" stroke="#0a1014" strokeWidth="3" />
-              <path d="M470 299 488 302 480 328 462 327ZM512 302 530 299 538 327 520 328Z" fill="#e9efed" stroke="#7e9188" strokeWidth="2" />
-              <path d="M458 325 482 326 479 335 454 334ZM518 326 542 325 546 334 521 335Z" fill="#242b30" />
-              <path d="M495 218V259M505 218V259" stroke="#ffcf7a" strokeOpacity="0.7" strokeWidth="2" />
-              {canSwipe && role === "keeper" && <circle cx={KEEPER.x} cy="245" r="51" fill="transparent" />}
-            </g>
+            <Ball x={ball.x} y={ball.y} r={ball.r} spin={ball.spin} />
 
-            {/* Ball on the penalty spot. */}
-            <g data-swipe-origin="ball" className={canSwipe && role === "shooter" ? "cursor-grab active:cursor-grabbing" : ""}>
-              {canSwipe && role === "shooter" && <circle cx={BALL.x} cy={BALL.y} r="53" fill="#f8d56a" fillOpacity="0.08" stroke="#f8d56a" strokeOpacity="0.5" strokeWidth="2" strokeDasharray="5 8" />}
-              <circle cx={BALL.x} cy={BALL.y} r="22" fill="#030e09" opacity="0.32" />
-              <circle cx={BALL.x} cy={BALL.y - 6} r="19" fill="#f6f7ef" stroke="#d2ded3" strokeWidth="2" />
-              <path d={`M${BALL.x} ${BALL.y - 19}l8 6-3 9h-10l-3-9z`} fill="#18221f" />
-              <path d={`M${BALL.x - 17} ${BALL.y - 10}l7-4M${BALL.x + 17} ${BALL.y - 10}l-7-4M${BALL.x - 12} ${BALL.y + 8}l7-4M${BALL.x + 12} ${BALL.y + 8}l-7-4`} stroke="#26322d" strokeWidth="2.5" strokeLinecap="round" />
-              {canSwipe && role === "shooter" && <circle cx={BALL.x} cy={BALL.y - 6} r="28" fill="transparent" />}
-            </g>
-
-            {/* Result splash floats above the crossbar after each resolved penalty. */}
-            {kickFlash && visibleLastKick && (
+            {outcomeWord ? (
               <g pointerEvents="none">
-                <rect x="370" y="30" width="260" height="54" rx="16" fill="#07140f" fillOpacity="0.88" stroke={visibleLastKick.outcome === "goal" ? "#b7ed5a" : visibleLastKick.outcome === "saved" ? "#59d3f4" : "#f47c70"} strokeOpacity="0.7" strokeWidth="2" />
-                <text x="500" y="56" textAnchor="middle" dominantBaseline="middle" fill={visibleLastKick.outcome === "goal" ? "#d5ff86" : visibleLastKick.outcome === "saved" ? "#a2edff" : "#ffb2a8"} fontSize="23" fontWeight="900" letterSpacing="3">
-                  {resultText}
-                </text>
-                <text x="500" y="75" textAnchor="middle" fill="#d7e2db" fontSize="10" fontWeight="700" letterSpacing="1.2">
-                  {visibleLastKick.reason.toUpperCase()}
+                <rect x="500" y={keeperCam ? 120 : 96} width="330" height="64" rx="14" transform="translate(-165 0)" fill="#14171c" opacity="0.88" />
+                <text
+                  x="500"
+                  y={(keeperCam ? 120 : 96) + 42}
+                  textAnchor="middle"
+                  fontSize="34"
+                  fontWeight="700"
+                  fill={lastKick.outcome === "goal" ? "#c9f04b" : "#f2efe6"}
+                  fontFamily="'Barlow Condensed', sans-serif"
+                  letterSpacing="3"
+                >
+                  {outcomeWord}
                 </text>
               </g>
-            )}
+            ) : null}
           </svg>
         </div>
 
+        {/* instruction + clocks */}
         <div className="flex flex-col gap-2 border-t border-[#d6cfbe] bg-[#f2efe6] px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div className="flex min-w-0 items-center gap-2">
-            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border text-xs font-bold ${role === "shooter" ? "border-[#1a5240]/40 bg-[#1a5240]/10 text-[#10382b]" : role === "keeper" ? "border-[#c2944a]/40 bg-[#f0dfb8] text-[#7a5c1f]" : "border-[#d6cfbe] bg-[#fffdf8] text-[#6b6a60]"}`}>
-              {role === "shooter" ? "K" : role === "keeper" ? "GK" : "•"}
+            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border text-xs font-bold ${myRole === "shooter" ? "border-[#1a5240]/40 bg-[#1a5240]/10 text-[#10382b]" : myRole === "keeper" ? "border-[#c2944a]/40 bg-[#f0dfb8] text-[#7a5c1f]" : "border-[#d6cfbe] bg-[#fffdf8] text-[#6b6a60]"}`}>
+              {myRole === "shooter" ? "⚽" : myRole === "keeper" ? "🧤" : "·"}
             </span>
             <div className="min-w-0">
               <p className="truncate font-display text-sm text-[#14171c]">
-                {view.state === "playing" && seat !== null
-                  ? role === "shooter" ? "You're shooting" : role === "keeper" ? "You're in goal" : "Spectating"
-                  : finished ? "Full time" : "Penalty shootout"}
+                {phase === "finished"
+                  ? "Full time"
+                  : myRole === "shooter"
+                    ? "You shoot"
+                    : myRole === "keeper"
+                      ? "You keep"
+                      : "Penalty shootout"}
               </p>
-              <p className="mt-0.5 text-[10px] leading-snug text-[#6b6a60]" aria-live="polite">{localNote ?? instruction}</p>
+              <p className="mt-0.5 text-[10px] leading-snug text-[#6b6a60]" aria-live="polite">
+                {instruction}
+              </p>
             </div>
           </div>
-
-          {view.state === "playing" && seat !== null && (
-            <div className={`flex shrink-0 items-center gap-2 self-end rounded-lg border px-2.5 py-1.5 font-data text-xs font-bold tabular-nums sm:self-auto ${urgent ? "border-[#c9553a]/40 bg-[#c9553a]/10 text-[#8c3520]" : "border-[#d6cfbe] bg-[#fffdf8] text-[#14171c]"}`} aria-label={`${Math.ceil(timeLeft / 1000)} seconds left`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${urgent ? "animate-pulse bg-[#c9553a]" : "bg-[#1a5240]"}`} />
-              {Math.ceil(timeLeft / 1000)}s
-            </div>
-          )}
+          <div className="flex shrink-0 items-center gap-2">
+            {canShoot ? (
+              <div className="flex items-center gap-2" aria-label={`Shot power ${Math.round(shownPower * 100)} percent`}>
+                <span className="font-data text-[10px] font-bold tracking-wide text-[#6b6a60]">POWER</span>
+                <span className="h-2.5 w-28 overflow-hidden rounded-full border border-[#d6cfbe] bg-[#fffdf8]">
+                  <span
+                    className="block h-full transition-[width] duration-75"
+                    style={{
+                      width: `${Math.round(clamp(shownPower, 0, 1) * 100)}%`,
+                      background: shownPower > 0.8 ? "#c9553a" : shownPower > 0.5 ? "#c9f04b" : "#10382b",
+                    }}
+                  />
+                </span>
+                <span className="font-data text-xs font-bold tabular-nums text-[#14171c]">{Math.round(shownPower * 100)}%</span>
+              </div>
+            ) : null}
+            {phase === "aim" ? (
+              <div className="flex items-center gap-2" aria-label="Time to take the kick">
+                <span className="font-data text-xs font-bold tabular-nums text-[#14171c]">{Math.ceil(aimRemaining / 1000)}s</span>
+                <span className="h-2.5 w-20 overflow-hidden rounded-full border border-[#d6cfbe] bg-[#fffdf8]">
+                  <span className="block h-full bg-[#10382b]" style={{ width: `${aimPct}%` }} />
+                </span>
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
 
-      <p className="px-1 text-center text-[10px] leading-relaxed text-[#6b6a60]">
-        A quick swipe adds power for the shooter and reach for the keeper. Aim outside the frame to miss. {game.kicksPerPlayer} kicks each · {Math.ceil(game.turnMs / 1000)} seconds per player · one sudden-death pair, then a draw if level.
+      <p className="px-1 text-center text-[11px] leading-relaxed text-[#8b887b]">
+        Drag from the ball to aim and set power, release to shoot · Keepers: drag to dive as the ball flies ·
+        Keyboard: arrow keys aim, Shift+↑/↓ power, Enter strikes or dives
       </p>
     </div>
   );
 }
 
-function ScorePlayer({
+function mySeatOf(view: any): number | null {
+  return view?.yourSeat ?? view?.gameState?.yourSeat ?? null;
+}
+
+function ScoreSide({
   player,
-  name,
-  score,
-  active,
-  right = false,
+  points,
+  stats,
+  align,
 }: {
-  player: Player | null;
-  name: string;
-  score: number;
-  active: boolean;
-  right?: boolean;
+  player: any;
+  points: number;
+  stats: { goals: number; saves: number; misses: number };
+  align: "left" | "right";
 }) {
+  const name = player?.name ?? "Player";
   return (
-    <div className={`flex min-w-0 flex-1 items-center gap-2 ${right ? "flex-row-reverse text-right" : ""}`}>
-      <PlayerAvatar
-        avatarKey={player?.avatarKey}
-        userId={Number(player?.userId ?? 0)}
-        label={`${player?.name ?? name} avatar`}
-        size={35}
-        className={active ? "border-2 border-[#1a5240]" : "border border-[#d6cfbe]"}
-      />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[10px] font-bold text-[#14171c] sm:text-xs">{player?.name ?? name}</p>
-        <p className="text-[8px] font-bold tracking-[0.12em] text-[#8b887b]">{active ? "On this kick" : `Seat ${(player?.seat ?? (right ? 1 : 0)) + 1}`}</p>
-      </div>
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[#d6cfbe] bg-[#f2efe6] font-data text-lg font-bold tabular-nums text-[#14171c] sm:h-9 sm:w-9 sm:text-xl">{score}</span>
+    <div className={`flex min-w-0 items-center gap-2 ${align === "right" ? "flex-row-reverse text-right" : ""}`}>
+      <PlayerAvatar avatarKey={player?.avatarKey} userId={player?.userId} size={34} />
+      <span className="min-w-0">
+        <span className="block max-w-[120px] truncate text-xs font-bold text-[#14171c] sm:max-w-[170px] sm:text-sm">{name}</span>
+        <span className="block text-[10px] tabular-nums text-[#6b6a60]">
+          {stats.goals} scored · {stats.saves} saved · {stats.misses} missed
+        </span>
+      </span>
+      <span className="font-data text-2xl font-bold tabular-nums leading-none text-[#14171c] sm:text-3xl">{points}</span>
     </div>
   );
 }

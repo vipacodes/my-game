@@ -177,6 +177,10 @@ export async function createRoomAction(formData: FormData) {
     const cat = String(formData.get("quiz_category") ?? "").trim().slice(0, 60);
     config.categories = cat ? [cat] : [];
   }
+  if (game === "penalty") {
+    const kicks = num("kicks_per_player", 5);
+    config.kicksPerPlayer = [3, 5, 10].includes(kicks) ? kicks : 5;
+  }
   // pool: no clock setting exists
 
   let roomId: number;

@@ -148,7 +148,7 @@ async function exerciseGame(slug: string, adminId: number, otherId: number) {
     const uid = await userIdInRoom(roomId, seat);
     await submitAction(roomId, uid, { type: "shoot", target: { x: 0.12, y: 0.18 }, power: 0.7, kickIndex: st.kicksLog.length });
     const after = await rawState(roomId);
-    check("penalty: swipe intent is stored privately", after.pending?.shot?.target?.x === 0.12 && after.kicksLog.length === 0);
+    check("penalty: shot is locked and the ball is in flight", after.pending?.shot?.target?.x === 0.12 && after.phase === "flight" && after.kicksLog.length === 0);
   }
 
   // Illegal action must be rejected without corrupting state.
@@ -266,8 +266,17 @@ async function practiceAllGamesTest(adminId: number) {
           }
         }
       } else if (slug === "penalty") {
-        // Either role is a real move: the bot commits one hidden swipe per kick.
-        await botStep(roomId, true);
+        const idx = Number(st.kicksTaken?.[0] ?? 0) + Number(st.kicksTaken?.[1] ?? 0);
+        const kicker = idx % 2 === 0 ? Number(st.firstShooter ?? 0) : 1 - Number(st.firstShooter ?? 0);
+        if (kicker === botSeat) {
+          await botStep(roomId, true); // bot shoots during aim
+        } else if (st.phase === "aim") {
+          // Human shoots first so the bot keeper can dive during flight.
+          await submitAction(roomId, adminId, { type: "shoot", target: { x: 0.3, y: 0.4 }, power: 0.6, kickIndex: idx });
+          await botStep(roomId, true);
+        } else {
+          await botStep(roomId, true);
+        }
       }
       progressed = JSON.stringify(await rawState(roomId)) !== before;
     }

@@ -31,7 +31,7 @@ import {
 } from "../lib/games/match3";
 import { createAttempt, tryMove, hammer, addMoves, hasValidMove, starsFor, levelView } from "../lib/games/match3levels";
 import { pool, poolView, TABLE_W, BALL_R, simulate } from "../lib/games/pool";
-import { penalty, penaltyView, PENALTY_KICKS_PER_PLAYER, PENALTY_TURN_MS } from "../lib/games/penalty";
+import { penalty, penaltyView, PENALTY_KICKS_PER_PLAYER, PENALTY_TURN_MS, penaltyFlightMs, penaltyBallAt } from "../lib/games/penalty";
 import type { Seat } from "../lib/games/types";
 
 let pass = 0;
@@ -803,136 +803,160 @@ console.log("\n=== POOL ===");
 // ----------------------------------------------------------- PENALTY DUEL
 console.log("\n=== PENALTY DUEL ===");
 {
-  const cfg = { kicksPerPlayer: PENALTY_KICKS_PER_PLAYER, turnMs: PENALTY_TURN_MS };
-  const s = penalty.init(2, cfg);
-  const now = Date.now() + 100;
-  const play = (
-    state: ReturnType<typeof penalty.init>,
-    seat: Seat,
-    payload: Record<string, unknown>,
-    at: number,
-  ) => penalty.action(state, seat, actor(seat), { ...payload, kickIndex: state.kicksLog.length }, at);
-  check("three kicks each and a 10-second timer per player", s.config.kicksPerPlayer === 3 && s.config.turnMs === 10_000);
+  const cfg = { kicksPerPlayer: PENALTY_KICKS_PER_PLAYER, turnMs: PENALTY_TURN_MS, suddenDeath: true };
+  const s = penalty.init(2, { ...cfg, kicksPerPlayer: 10 });
+  let clock = Date.now() + 1000;
+  check("five kicks each by default with a 15-second aim clock", penalty.init(2, cfg).config.kicksPerPlayer === 5 && penalty.init(2, cfg).config.turnMs === 15_000);
+  check("host kick counts snap to 3, 5 or 10", penalty.init(2, { ...cfg, kicksPerPlayer: 4 }).config.kicksPerPlayer === 5 && penalty.init(2, { ...cfg, kicksPerPlayer: 9 }).config.kicksPerPlayer === 10);
   check("seed assigns a balanced first shooter", s.firstShooter === 0 && penalty.init(3, cfg).firstShooter === 1);
+  check("flight time shrinks as power rises", penaltyFlightMs(0) === 1500 && penaltyFlightMs(1) === 750);
+  const ballStart = penaltyBallAt({ x: 0.1, y: 0.1 }, 0.8, 0);
+  const ballEnd = penaltyBallAt({ x: 0.1, y: 0.1 }, 0.8, 1);
+  check("shared ball flight runs spot -> target", ballStart.x === 0.5 && ballStart.z === 0 && Math.abs(ballEnd.x - 0.1) < 1e-9 && ballEnd.z === 1 && Math.abs(ballEnd.y - 0.1) < 1e-9);
 
-  play(s, 0, { type: "shoot", target: { x: 0.1, y: 0.1 }, power: 0.75 }, now);
-  check("a swipe is held privately until the keeper commits", s.pending.shot?.target.x === 0.1 && s.kicksLog.length === 0 && s.scores[0] === 0);
-  const shooterView = penaltyView(s, 0, now);
-  const keeperView = penaltyView(s, 1, now);
-  const spectatorView = penaltyView(s, null, now);
-  check("shooter view exposes only that their intent is locked", shooterView.mySubmitted === true && shooterView.opponentSubmitted === false && !JSON.stringify(shooterView).includes('"target"'));
-  check("keeper cannot see the hidden shot direction", keeperView.mySubmitted === false && keeperView.opponentSubmitted === true && !JSON.stringify(keeperView).includes('"target"'));
-  check("spectators also receive a sanitized view", spectatorView.yourSeat === null && !JSON.stringify(spectatorView).includes('"target"'));
-
-  let repeatedShot = false;
+  // Aim phase: nothing exists to leak, and the keeper cannot act early.
+  check("aim views expose no shot target to anyone", !JSON.stringify(penaltyView(s, 0, clock)).includes('"target"') && !JSON.stringify(penaltyView(s, 1, clock)).includes('"target"') && !JSON.stringify(penaltyView(s, null, clock)).includes('"target"'));
+  let earlySaveRejected = false;
   try {
-    play(s, 0, { type: "shoot", target: { x: 0.5, y: 0.5 }, power: 0.5 }, now + 10);
+    penalty.action(s, 1, actor(1), { type: "save", target: { x: 0.5, y: 0.5 }, effort: 0.8, kickIndex: 0 }, clock);
   } catch {
-    repeatedShot = true;
+    earlySaveRejected = true;
   }
-  check("a player cannot change a locked swipe", repeatedShot);
-
-  play(s, 1, { type: "save", target: { x: 0.9, y: 0.9 }, effort: 0.4 }, now + 20);
-  check("a shot outside the keeper's read and reach becomes a goal", s.kicksLog[0]?.outcome === "goal" && s.scores[0] === 1);
-  check("the resolved replay reveals both choices", !!s.kicksLog[0]?.shot?.target && !!s.kicksLog[0]?.save?.target);
-  check("the next kick alternates shooter and keeper roles", penaltyView(s, 1, now + 20).myRole === "shooter" && penaltyView(s, 0, now + 20).myRole === "keeper");
-
-  play(s, 1, { type: "shoot", target: { x: 0.5, y: 0.5 }, power: 0.45 }, now + 30);
-  play(s, 0, { type: "save", target: { x: 0.5, y: 0.5 }, effort: 0.8 }, now + 40);
-  check("keeper who reads the shot saves it", s.kicksLog[1]?.outcome === "saved" && s.scores[1] === 0);
-
-  play(s, 0, { type: "shoot", target: { x: -0.08, y: 0.45 }, power: 0.6 }, now + 50);
-  play(s, 1, { type: "save", target: { x: 0.5, y: 0.52 }, effort: 0.8 }, now + 60);
-  check("swiping beyond the post is adjudicated as a miss", s.kicksLog[2]?.outcome === "miss" && /wide left/i.test(s.kicksLog[2]?.reason ?? ""));
-
-  let wrongRoleRejected = false;
+  check("the keeper cannot dive before the shot is taken", earlySaveRejected);
+  let keeperShotRejected = false;
   try {
-    play(s, 0, { type: "shoot", target: { x: 0.5, y: 0.5 }, power: 0.5 }, now + 70);
+    penalty.action(s, 1, actor(1), { type: "shoot", target: { x: 0.5, y: 0.5 }, power: 0.5, kickIndex: 0 }, clock);
   } catch {
-    wrongRoleRejected = true;
+    keeperShotRejected = true;
   }
-  check("a keeper cannot take the shooter's action", wrongRoleRejected);
+  check("the keeper cannot take the shooter's action", keeperShotRejected);
 
-  let invalidPowerRejected = false;
+  const playKick = (
+    state: ReturnType<typeof penalty.init>,
+    shotTarget: { x: number; y: number },
+    power: number,
+    saveTarget: { x: number; y: number } | null,
+    effort = 0.85,
+    saveDelay = 30,
+  ) => {
+    const idx = state.kicksTaken[0] + state.kicksTaken[1];
+    const kicker = (idx % 2 === 0 ? state.firstShooter : 1 - state.firstShooter) as Seat;
+    const keeper = (1 - kicker) as Seat;
+    penalty.action(state, kicker, actor(kicker), { type: "shoot", target: shotTarget, power, kickIndex: idx }, clock);
+    const flightMs = state.flightMs;
+    if (saveTarget) {
+      penalty.action(state, keeper, actor(keeper), { type: "save", target: saveTarget, effort, kickIndex: idx }, clock + saveDelay);
+    }
+    penalty.tick?.(state, clock + flightMs + 401);
+    const revealEnd = state.deadlineAt;
+    penalty.tick?.(state, revealEnd + 1);
+    clock = revealEnd + 500;
+    return state.kicksLog[state.kicksLog.length - 1];
+  };
+
+  // Flight phase: the locked shot becomes public ball flight for everyone.
+  penalty.action(s, 0, actor(0), { type: "shoot", target: { x: 0.08, y: 0.12 }, power: 0.75, kickIndex: 0 }, clock);
+  check("shooting starts the flight phase", s.phase === "flight" && s.flightAt === clock && s.flightMs === penaltyFlightMs(0.75));
+  const keeperFlightView = penaltyView(s, 1, clock + 40);
+  const spectatorFlightView = penaltyView(s, null, clock + 40);
+  check("the keeper sees the ball in flight and can dive", keeperFlightView.phase === "flight" && keeperFlightView.flight?.target.x === 0.08 && keeperFlightView.canSave === true);
+  check("spectators see the same public flight", spectatorFlightView.flight?.target.x === 0.08 && spectatorFlightView.myRole === null);
+  check("the shooter view never exposes the keeper's pending dive", !("save" in penaltyView(s, 0, clock + 40)) && !JSON.stringify(penaltyView(s, 0, clock + 40)).includes('"effort"'));
+  let secondShotRejected = false;
   try {
-    play(s, 1, { type: "shoot", target: { x: 0.5, y: 0.5 }, power: 1.5 }, now + 70);
+    penalty.action(s, 0, actor(0), { type: "shoot", target: { x: 0.5, y: 0.5 }, power: 0.5, kickIndex: 0 }, clock + 10);
   } catch {
-    invalidPowerRejected = true;
+    secondShotRejected = true;
   }
-  check("out-of-range swipe strength is rejected", invalidPowerRejected);
+  check("a second shot cannot be submitted during flight", secondShotRejected);
 
-  const responseWindow = penalty.init(3, { ...cfg, turnMs: 5_000 });
-  const firstSubmissionAt = responseWindow.deadlineAt - 1_000;
-  play(responseWindow, responseWindow.firstShooter, { type: "shoot", target: { x: 0.4, y: 0.4 }, power: 0.5 }, firstSubmissionAt);
-  check("the second player gets a fresh full response window", responseWindow.deadlineAt === firstSubmissionAt + responseWindow.config.turnMs);
-  penalty.tick?.(responseWindow, responseWindow.deadlineAt + 1);
-  check("a missing response times out only the player who did not swipe", responseWindow.kicksLog[0]?.shot.timedOut !== true && responseWindow.kicksLog[0]?.save.timedOut === true);
+  penalty.action(s, 1, actor(1), { type: "save", target: { x: 0.08, y: 0.12 }, effort: 0.9, kickIndex: 0 }, clock + 30);
+  let secondSaveRejected = false;
+  try {
+    penalty.action(s, 1, actor(1), { type: "save", target: { x: 0.9, y: 0.9 }, effort: 0.9, kickIndex: 0 }, clock + 40);
+  } catch {
+    secondSaveRejected = true;
+  }
+  check("only one dive per kick may be committed", secondSaveRejected);
+  penalty.tick?.(s, clock + s.flightMs + 401);
+  check("a keeper who reads the flight and reaches the ball saves it (+1 keeper point)", s.kicksLog[0]?.outcome === "saved" && s.points[1] === 1 && s.points[0] === 0);
+  const revealEnd0 = s.deadlineAt;
+  penalty.tick?.(s, revealEnd0 + 1);
+  clock = revealEnd0 + 500;
+  check("roles alternate after every kick", penaltyView(s, 1, clock).myRole === "shooter" && penaltyView(s, 0, clock).myRole === "keeper");
 
-  const timed = penalty.init(2, { ...cfg, turnMs: 5_000 });
-  const expiredAt = timed.deadlineAt + 1;
-  penalty.tick?.(timed, expiredAt);
-  check("an expired shooter is charged a miss by the server clock", timed.kicksLog[0]?.shot.timedOut === true && timed.kicksLog[0]?.outcome === "miss");
+  // Wrong-way dive: goal, and the striker banks the point.
+  const goalKick = playKick(s, { x: 0.9, y: 0.85 }, 0.6, { x: 0.08, y: 0.12 }, 0.85);
+  check("diving the wrong way concedes (+1 striker point)", goalKick?.outcome === "goal" && s.points[1] === 2);
 
+  // No dive at all: a central shot is saved by the standing keeper, a corner shot scores.
+  const standingSave = playKick(s, { x: 0.5, y: 0.5 }, 0.4, null);
+  check("a central shot is saved by a keeper who stands his ground", standingSave?.outcome === "saved" && standingSave?.save.timedOut === true && s.points[1] === 3);
+  const cornerNoDive = playKick(s, { x: 0.06, y: 0.1 }, 0.6, null);
+  check("a corner shot beats a keeper who never moves", cornerNoDive?.outcome === "goal" && s.points[1] === 4);
+
+  // Late dive: submitted as the ball arrives, the glove has physically travelled nowhere.
+  const lateKick = playKick(s, { x: 0.1, y: 0.15 }, 0.6, { x: 0.1, y: 0.15 }, 1, penaltyFlightMs(0.6));
+  check("a dive submitted at ball arrival cannot teleport to the corner", lateKick?.outcome === "goal");
+
+  // Fingertips on a rocket: touch is not a save when the ball spins in anyway.
+  const deflected = playKick(s, { x: 0.12, y: 0.2 }, 0.92, { x: 0.25, y: 0.2 }, 0.5, 20);
+  check("a weak fingertip touch on a powerful shot still ends in a goal", deflected?.outcome === "goal" && /deflected in/i.test(deflected?.reason ?? ""));
+
+  // Woodwork and misses score nothing for either player.
+  const postKick = playKick(s, { x: -0.02, y: 0.45 }, 0.6, { x: 0.5, y: 0.55 }, 0.8);
+  check("off the post scores nobody a point", postKick?.outcome === "post");
+  const barKick = playKick(s, { x: 0.5, y: -0.02 }, 0.6, { x: 0.5, y: 0.55 }, 0.8);
+  check("off the crossbar scores nobody a point", barKick?.outcome === "bar");
+  const wideKick = playKick(s, { x: -0.18, y: 0.5 }, 0.5, { x: 0.5, y: 0.55 }, 0.8);
+  check("wide of the post is a miss", wideKick?.outcome === "miss" && /wide left/i.test(wideKick?.reason ?? ""));
+
+  const viewAfter = penaltyView(s, 0, clock);
+  const goalsTotal = s.kicksLog.filter((k) => k.outcome === "goal").length;
+  const savesTotal = s.kicksLog.filter((k) => k.outcome === "saved").length;
+  check("stats split goals, saves and misses per player", viewAfter.stats[0].goals + viewAfter.stats[1].goals === goalsTotal && viewAfter.stats[0].saves + viewAfter.stats[1].saves === savesTotal && viewAfter.stats[0].attempts === s.kicksTaken[0]);
+
+  // Strategy scores both ways over a full regulation.
+  clock = Date.now() + 1000;
+  const sweep = penalty.init(2, { kicksPerPlayer: 3, turnMs: PENALTY_TURN_MS, suddenDeath: true });
+  const sweepGoal = (state: ReturnType<typeof penalty.init>) => {
+    const idx = state.kicksTaken[0] + state.kicksTaken[1];
+    const kicker = (idx % 2 === 0 ? state.firstShooter : 1 - state.firstShooter) as Seat;
+    return kicker === 0
+      ? playKick(state, { x: 0.08, y: 0.12 }, 0.7, { x: 0.92, y: 0.88 }, 0.8)
+      : playKick(state, { x: 0.5, y: 0.5 }, 0.4, { x: 0.5, y: 0.52 }, 0.85);
+  };
+  for (let i = 0; i < 6 && !sweep.result; i++) sweepGoal(sweep);
+  check("a player who scores and saves every kick ends the shootout early", sweep.result?.winner === 0 && sweep.kicksTaken[0] <= 3 && sweep.kicksTaken[1] <= 3, JSON.stringify(sweep.result));
+
+  // Sudden death: pairs only, never a winner while level.
+  clock = Date.now() + 1000;
+  const sudden = penalty.init(2, { kicksPerPlayer: 3, turnMs: PENALTY_TURN_MS, suddenDeath: true });
+  for (let i = 0; i < 6; i++) playKick(sudden, { x: 0.5, y: 0.5 }, 0.4, { x: 0.5, y: 0.52 }, 0.85);
+  check("level after regulation continues with no winner declared", sudden.result === null && penaltyView(sudden, 0, clock).suddenDeath === true);
+  playKick(sudden, { x: 0.08, y: 0.12 }, 0.7, { x: 0.92, y: 0.88 }, 0.8); // seat 0 scores
+  check("sudden death waits for the paired kick before deciding", sudden.result === null);
+  playKick(sudden, { x: 0.08, y: 0.12 }, 0.7, { x: 0.92, y: 0.88 }, 0.8); // seat 1 scores too
+  check("a level sudden-death pair plays on, winner still null", sudden.result === null && sudden.points[0] === sudden.points[1]);
+  playKick(sudden, { x: 0.08, y: 0.12 }, 0.7, { x: 0.92, y: 0.88 }, 0.8); // seat 0 scores
+  playKick(sudden, { x: -0.18, y: 0.5 }, 0.6, { x: 0.5, y: 0.55 }, 0.8); // seat 1 misses
+  check("the second sudden-death pair settles the match", sudden.result?.winner === 0 && /sudden death/i.test(sudden.result?.reason ?? ""));
+
+  // Aim-clock expiry and stale intents.
+  const timed = penalty.init(2, { kicksPerPlayer: 5, turnMs: 5_000, suddenDeath: true });
+  penalty.tick?.(timed, timed.deadlineAt + 1);
+  check("an expired shooter is charged a miss by the server clock", timed.kicksLog[0]?.shot.timedOut === true && timed.kicksLog[0]?.outcome === "miss" && timed.phase === "reveal");
   const nextShooter = (1 - timed.firstShooter) as Seat;
-  let staleSwipeRejected = false;
+  let staleRejected = false;
   try {
-    penalty.action(timed, nextShooter, actor(nextShooter), {
-      type: "shoot", target: { x: 0.4, y: 0.4 }, power: 0.5, kickIndex: 0,
-    }, expiredAt + 1);
+    penalty.action(timed, nextShooter, actor(nextShooter), { type: "shoot", target: { x: 0.4, y: 0.4 }, power: 0.5, kickIndex: 0 }, timed.deadlineAt + 1);
   } catch {
-    staleSwipeRejected = true;
+    staleRejected = true;
   }
-  check("a swipe from an expired kick cannot play into the next kick", staleSwipeRejected && timed.pending.shot === null && timed.kicksLog.length === 1);
-
-  const regulation = penalty.init(2, cfg);
-  let clock = Date.now() + 100;
-  for (let i = 0; i < 12 && !regulation.result; i++) {
-    const kicker = i % 2 === 0 ? regulation.firstShooter : (1 - regulation.firstShooter) as Seat;
-    const keeper = (1 - kicker) as Seat;
-    const target = kicker === 0 ? { x: 0.08, y: 0.12 } : { x: 1.08, y: 0.5 };
-    play(regulation, kicker, { type: "shoot", target, power: 0.8 }, clock);
-    play(regulation, keeper, { type: "save", target: { x: 0.5, y: 0.52 }, effort: 0.3 }, clock + 1);
-    clock += 2;
-  }
-  check("regulation shootout settles once the trailing player cannot catch up", regulation.result?.winner === 0 && regulation.kicksTaken[0] <= cfg.kicksPerPlayer && regulation.kicksTaken[1] <= cfg.kicksPerPlayer, JSON.stringify(regulation.result));
-
-  const sudden = penalty.init(2, cfg);
-  clock = Date.now() + 100;
-  for (let i = 0; i < cfg.kicksPerPlayer * 2; i++) {
-    const kicker = i % 2 === 0 ? sudden.firstShooter : (1 - sudden.firstShooter) as Seat;
-    const keeper = (1 - kicker) as Seat;
-    play(sudden, kicker, { type: "shoot", target: { x: 0.5, y: 0.5 }, power: 0.3 }, clock);
-    play(sudden, keeper, { type: "save", target: { x: 0.5, y: 0.52 }, effort: 1 }, clock + 1);
-    clock += 2;
-  }
-  check("level after three kicks each enters sudden death", sudden.result === null && penaltyView(sudden, 0, clock).suddenDeath);
-  play(sudden, 0, { type: "shoot", target: { x: 0.08, y: 0.12 }, power: 0.8 }, clock);
-  play(sudden, 1, { type: "save", target: { x: 0.5, y: 0.52 }, effort: 0.3 }, clock + 1);
-  check("sudden death waits for the other player to take their paired kick", sudden.result === null);
-  play(sudden, 1, { type: "shoot", target: { x: 1.08, y: 0.5 }, power: 0.6 }, clock + 2);
-  play(sudden, 0, { type: "save", target: { x: 0.5, y: 0.52 }, effort: 0.8 }, clock + 3);
-  check("sudden death settles when the single extra pair separates the score", sudden.result?.winner === 0 && /sudden death/i.test(sudden.result.reason));
-
-  const suddenDraw = penalty.init(4, cfg);
-  clock = Date.now() + 100;
-  for (let i = 0; i < cfg.kicksPerPlayer * 2; i++) {
-    const kicker = i % 2 === 0 ? suddenDraw.firstShooter : (1 - suddenDraw.firstShooter) as Seat;
-    const keeper = (1 - kicker) as Seat;
-    play(suddenDraw, kicker, { type: "shoot", target: { x: 0.5, y: 0.5 }, power: 0.3 }, clock);
-    play(suddenDraw, keeper, { type: "save", target: { x: 0.5, y: 0.52 }, effort: 1 }, clock + 1);
-    clock += 2;
-  }
-  for (let i = cfg.kicksPerPlayer * 2; i < cfg.kicksPerPlayer * 2 + 2; i++) {
-    const kicker = i % 2 === 0 ? suddenDraw.firstShooter : (1 - suddenDraw.firstShooter) as Seat;
-    const keeper = (1 - kicker) as Seat;
-    play(suddenDraw, kicker, { type: "shoot", target: { x: 1.08, y: 0.5 }, power: 0.6 }, clock);
-    play(suddenDraw, keeper, { type: "save", target: { x: 0.5, y: 0.52 }, effort: 0.8 }, clock + 1);
-    clock += 2;
-  }
-  check("a level score after one sudden-death pair is a draw", suddenDraw.result?.winner === null && /one sudden-death pair/i.test(suddenDraw.result.reason));
+  check("a swipe from an expired kick cannot play into the next kick", staleRejected && timed.pending.shot === null && timed.kicksLog.length === 1);
 
   const resign = penalty.init(2, cfg);
-  play(resign, 0, { type: "resign" }, now);
+  penalty.action(resign, 0, actor(0), { type: "resign" }, Date.now() + 100);
   check("resigning ends the match for the other seat", resign.result?.winner === 1);
 }
 

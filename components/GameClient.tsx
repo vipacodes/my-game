@@ -19,7 +19,7 @@ const POLL_MS: Record<string, number> = {
   match3: 1000,
   chess: 900,
   pool: 1200,
-  penalty: 850,
+  penalty: 900,
 };
 
 type View = any;
@@ -263,11 +263,20 @@ export function GameClient({
 
   // Poll while the match is live; keep finished rooms brisk so rematch votes
   // land quickly; keep quiz lobbies faster so both players sync on the 3s start.
+  // Penalty flight is the one genuinely real-time moment in the game: poll
+  // fast while the ball is in the air so the keeper can react to the shot.
   useEffect(() => {
     const st = view?.state;
+    const phase = view?.gameState?.phase;
     const ms =
       st === "playing"
-        ? POLL_MS[view.game] ?? 1500
+        ? view?.game === "penalty"
+          ? phase === "flight"
+            ? 200
+            : phase === "reveal"
+              ? 600
+              : 900
+          : (POLL_MS[view.game] ?? 1500)
         : st === "finished"
           ? 1500
           : view?.game === "quiz"
@@ -275,7 +284,7 @@ export function GameClient({
             : 3500;
     const t = setInterval(refresh, ms);
     return () => clearInterval(t);
-  }, [refresh, view?.state, view?.game]);
+  }, [refresh, view?.state, view?.game, view?.gameState?.phase]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ block: "nearest" });
