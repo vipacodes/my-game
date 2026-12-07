@@ -30,11 +30,15 @@ export interface ChessState {
   /** Which seat plays White - derived from the match seed so colour choice is fair. */
   whiteSeat: Seat;
   lastMove: { from: number; to: number } | null;
+  /** Captured pieces grouped by the side that took them, for material UI. */
+  captures?: { w: string[]; b: string[] };
   lastTick: number;
   result: { winner: Seat | null; reason: string } | null;
   resigned: { seat: Seat; by: number } | null;
   /** Practice-only: per-move snapshots so a player can take moves back. */
   undoStack?: string[];
+  /** Recent position keys for claimable and automatic repetition draws. */
+  positionHistory?: string[];
   /** Monotonic counter bumped on every takeback, so clients can tell an
    *  intentional rewind (moves shrink) from a stale out-of-order view. */
   undoSeq?: number;
@@ -173,7 +177,7 @@ function pseudoMoves(s: ChessState, colour: Colour): Move[] {
         const nc = c + dc;
         if (!inBoard(oneR, nc)) continue;
         const target = b[sq(oneR, nc)];
-        if (target && target[0] !== colour) {
+        if (target && target[0] !== colour && target[1] !== "K") {
           if (oneR === promoRow) {
             for (const promo of ["q", "r", "b", "n"] as const) {
               out.push({ from: i, to: sq(oneR, nc), promotion: promo });
@@ -194,7 +198,7 @@ function pseudoMoves(s: ChessState, colour: Colour): Move[] {
         const nr = r + dr, nc = c + dc;
         if (!inBoard(nr, nc)) continue;
         const t = b[sq(nr, nc)];
-        if (!t || t[0] !== colour) out.push({ from: i, to: sq(nr, nc) });
+        if (!t || (t[0] !== colour && t[1] !== "K")) out.push({ from: i, to: sq(nr, nc) });
       }
       if (type === "K") {
         // Castling
@@ -204,11 +208,11 @@ function pseudoMoves(s: ChessState, colour: Colour): Move[] {
         const canQ = colour === "w" ? rights.wQ : rights.bQ;
         const enemy: Colour = colour === "w" ? "b" : "w";
         if (r === home && c === 4 && !inCheck(b, colour)) {
-          if (canK && !b[sq(home, 5)] && !b[sq(home, 6)]
+          if (canK && b[sq(home, 7)] === colour + "R" && !b[sq(home, 5)] && !b[sq(home, 6)]
             && !attacked(b, home, 5, enemy) && !attacked(b, home, 6, enemy)) {
             out.push({ from: i, to: sq(home, 6), castle: "K" });
           }
-          if (canQ && !b[sq(home, 1)] && !b[sq(home, 2)] && !b[sq(home, 3)]
+          if (canQ && b[sq(home, 0)] === colour + "R" && !b[sq(home, 1)] && !b[sq(home, 2)] && !b[sq(home, 3)]
             && !attacked(b, home, 2, enemy) && !attacked(b, home, 3, enemy)) {
             out.push({ from: i, to: sq(home, 2), castle: "Q" });
           }
@@ -225,7 +229,7 @@ function pseudoMoves(s: ChessState, colour: Colour): Move[] {
         if (!t) {
           out.push({ from: i, to: sq(nr, nc) });
         } else {
-          if (t[0] !== colour) out.push({ from: i, to: sq(nr, nc) });
+          if (t[0] !== colour && t[1] !== "K") out.push({ from: i, to: sq(nr, nc) });
           break;
         }
         nr += dr; nc += dc;
@@ -270,7 +274,9 @@ function applyMove(s: ChessState, m: Move): ChessState {
   if (m.from === 7 || m.to === 7) castling.bK = false;
   if (m.from === 0 || m.to === 0) castling.bQ = false;
 
-  const ep = !s.ep && Math.abs((m.to >> 3) - (m.from >> 3)) === 2 && piece[1] === "P"
+  // A pawn's double-step creates a fresh en-passant target regardless of
+  // whether the previous position had one. Every other move clears it.
+  const ep = piece[1] === "P" && Math.abs((m.to >> 3) - (m.from >> 3)) === 2
     ? (m.from + m.to) / 2
     : -1;
 
@@ -293,17 +299,21 @@ export function legalMoves(s: ChessState, colour: Colour = s.turn): Move[] {
 }
 
 function insufficientMaterial(b: Board): boolean {
-  const pieces = b.filter(Boolean);
-  if (pieces.length === 2) return true; // K vs K
-  if (pieces.length === 3) return pieces.some((p) => p[1] === "B" || p[1] === "N");
-  if (pieces.length === 4) {
-    const bishops = pieces.filter((p) => p[1] === "B");
-    if (bishops.length === 4) {
-      const colours = new Set(
-        bishops.map((p) => ((b.indexOf(p) >> 3) + (b.indexOf(p) & 7)) % 2)
-      );
-      return colours.size === 1;
-    }
+  const pieces = b
+    .map((piece, index) => (piece ? { piece, index } : null))
+    .filter((entry): entry is { piece: string; index: number } => entry !== null);
+  const material = pieces.filter(({ piece }) => piece[1] !== "K");
+  if (material.length === 0) return true; // K vs K
+  if (material.length === 1) return material[0].piece[1] === "B" || material[0].piece[1] === "N";
+
+  // K+B vs K+B is dead only when both bishops are confined to the same
+  // square colour. The old check looked for four bishops on a four-piece
+  // board, which can never happen because the two kings are also present.
+  if (material.length === 2 && material.every(({ piece }) => piece[1] === "B")) {
+    const [first, second] = material;
+    const bothOwnersHaveBishops = first.piece[0] !== second.piece[0];
+    const squareColour = (index: number) => ((index >> 3) + (index & 7)) % 2;
+    return bothOwnersHaveBishops && squareColour(first.index) === squareColour(second.index);
   }
   return false;
 }
@@ -311,10 +321,72 @@ function insufficientMaterial(b: Board): boolean {
 function notation(s: ChessState, m: Move): string {
   const piece = s.board[m.from];
   const type = piece[1];
-  const cap = s.board[m.to] || m.ep ? "x" : "";
-  if (m.castle) return m.castle === "K" ? "O-O" : "O-O-O";
-  const body = `${type === "P" ? "" : type}${cap}${squareName(m.to)}`;
-  return m.promotion ? `${body}=${m.promotion.toUpperCase()}` : body;
+  let san: string;
+
+  if (m.castle) {
+    san = m.castle === "K" ? "O-O" : "O-O-O";
+  } else {
+    const capture = !!s.board[m.to] || !!m.ep;
+    let prefix = type === "P" ? "" : type;
+    if (type === "P" && capture) prefix += "abcdefgh"[m.from & 7];
+
+    if (type !== "P") {
+      const competitors = legalMoves(s, s.turn).filter((other) =>
+        other.from !== m.from &&
+        other.to === m.to &&
+        s.board[other.from]?.[1] === type
+      );
+      if (competitors.length > 0) {
+        const sameFile = competitors.some((other) => (other.from & 7) === (m.from & 7));
+        const sameRank = competitors.some((other) => (other.from >> 3) === (m.from >> 3));
+        if (!sameFile) prefix += "abcdefgh"[m.from & 7];
+        else if (!sameRank) prefix += String(8 - (m.from >> 3));
+        else prefix += squareName(m.from);
+      }
+    }
+
+    san = `${prefix}${capture ? "x" : ""}${squareName(m.to)}`;
+    if (m.promotion) san += `=${m.promotion.toUpperCase()}`;
+  }
+
+  // Castling, like every other move, can give check or checkmate.
+  const next = applyMove(s, m);
+  if (inCheck(next.board, next.turn)) {
+    san += legalMoves(next, next.turn).length === 0 ? "#" : "+";
+  }
+  return san;
+}
+
+/** Fixed-width board encoding keeps empty-square placement in position/cache keys. */
+function boardKey(board: Board): string {
+  return board.map((piece) => piece || "--").join("");
+}
+
+/** FIDE position identity: side to move, board, castling rights and legal EP. */
+function positionKey(s: ChessState): string {
+  const rights = `${s.castling.wK ? "K" : ""}${s.castling.wQ ? "Q" : ""}${s.castling.bK ? "k" : ""}${s.castling.bQ ? "q" : ""}` || "-";
+  const ep = s.ep >= 0 && legalMoves(s, s.turn).some((move) => move.ep) ? s.ep : -1;
+  return `${boardKey(s.board)}|${s.turn}|${rights}|${ep}`;
+}
+
+function positionOccurrences(s: ChessState): number {
+  const key = positionKey(s);
+  const history = s.positionHistory?.length ? s.positionHistory : [key];
+  return history.reduce((count, position) => count + Number(position === key), 0);
+}
+
+/** A player to move may claim on threefold repetition or the 50-move rule. */
+export function canClaimDraw(s: ChessState): boolean {
+  return !s.result && (s.halfmove >= 100 || positionOccurrences(s) >= 3);
+}
+
+function seatForColour(state: ChessState, colour: Colour): Seat {
+  if (colour === "w") return state.whiteSeat;
+  return (state.whiteSeat === 0 ? 1 : 0) as Seat;
+}
+
+function otherSeat(seat: Seat): Seat {
+  return (seat === 0 ? 1 : 0) as Seat;
 }
 
 /** Detect a settled outcome. Mutates `s.result` when found. */
@@ -324,15 +396,20 @@ function detectEnd(s: ChessState): void {
   const moves = legalMoves(s, colour);
   if (moves.length === 0) {
     if (inCheck(s.board, colour)) {
-      const winner: Seat = colour === "w" ? 1 : 0;
+      const winner = otherSeat(seatForColour(s, colour));
       s.result = { winner, reason: `Checkmate - ${colour === "w" ? "Black" : "White"} wins` };
     } else {
       s.result = { winner: null, reason: "Stalemate - draw" };
     }
     return;
   }
-  if (s.halfmove >= 100) {
-    s.result = { winner: null, reason: "Draw - 50-move rule" };
+  // FIDE's 50-move rule is claimable; it becomes automatic after 75 moves.
+  if (s.halfmove >= 150) {
+    s.result = { winner: null, reason: "Draw - 75-move rule" };
+    return;
+  }
+  if (positionOccurrences(s) >= 5) {
+    s.result = { winner: null, reason: "Draw - fivefold repetition" };
     return;
   }
   if (insufficientMaterial(s.board)) {
@@ -354,7 +431,7 @@ export const chess: GameModule<ChessConfig, ChessState> = {
     const ms = Math.max(0, cfg.minutesPerSide) * 60_000;
     // Seed decides who plays White, so neither player can always pick the advantage.
     const whiteSeat: Seat = (seed % 2 === 0 ? 0 : 1) as Seat;
-    return {
+    const state: ChessState = {
       board: startBoard(),
       turn: "w",
       castling: { wK: true, wQ: true, bK: true, bQ: true },
@@ -367,11 +444,15 @@ export const chess: GameModule<ChessConfig, ChessState> = {
       timed: ms > 0,
       whiteSeat,
       lastMove: null,
+      captures: { w: [], b: [] },
       lastTick: Date.now(),
       result: null,
       resigned: null,
       undoStack: [],
+      positionHistory: [],
     };
+    state.positionHistory = [positionKey(state)];
+    return state;
   },
 
   action(state: ChessState, seat: Seat, actor: PlayerInfo, payload: any): void {
@@ -380,8 +461,17 @@ export const chess: GameModule<ChessConfig, ChessState> = {
     if (payload?.type === "resign") {
       state.resigned = { seat, by: actor.userId };
       state.result = {
-        winner: seat === state.whiteSeat ? 1 : 0,
+        winner: otherSeat(seat),
         reason: `${actor.name} resigned`,
+      };
+      return;
+    }
+    if (payload?.type === "claim-draw") {
+      if (state.turn !== colour) throw new Error("Only the player to move may claim a draw.");
+      if (!canClaimDraw(state)) throw new Error("A draw cannot be claimed from this position.");
+      state.result = {
+        winner: null,
+        reason: state.halfmove >= 100 ? "Draw claimed - 50-move rule" : "Draw claimed - threefold repetition",
       };
       return;
     }
@@ -397,8 +487,16 @@ export const chess: GameModule<ChessConfig, ChessState> = {
     );
     if (!match) throw new Error("Illegal move.");
 
+    const piece = state.board[match.from];
     const san = notation(state, match);
     const next = applyMove(state, match);
+    const historyBefore = state.positionHistory?.length ? state.positionHistory.slice() : [positionKey(state)];
+    const capturesBefore = {
+      w: [...(state.captures?.w ?? [])],
+      b: [...(state.captures?.b ?? [])],
+    };
+    const capturedPiece = match.ep ? (colour === "w" ? "bP" : "wP") : state.board[match.to];
+    const irreversible = piece[1] === "P" || !!state.board[match.to] || !!match.ep;
 
     // Snapshot the position BEFORE this move so practice rooms can undo it.
     // Only the fields the takeback restores are kept, and the stack is capped
@@ -416,6 +514,8 @@ export const chess: GameModule<ChessConfig, ChessState> = {
           moves: state.moves,
           whiteSeat: state.whiteSeat,
           lastMove: state.lastMove,
+          captures: capturesBefore,
+          positionHistory: historyBefore,
         })
       );
       if (state.undoStack.length > 240) state.undoStack.shift();
@@ -430,6 +530,11 @@ export const chess: GameModule<ChessConfig, ChessState> = {
     state.fullmove = next.fullmove;
     state.moves.push(san);
     state.lastMove = { from: match.from, to: match.to };
+    if (capturedPiece) capturesBefore[colour].push(capturedPiece);
+    state.captures = capturesBefore;
+    state.positionHistory = irreversible
+      ? [positionKey(state)]
+      : [...historyBefore, positionKey(state)].slice(-512);
 
     // Fischer increment: credited to the player who just moved.
     if (state.timed && state.incrementMs > 0) {
@@ -447,7 +552,7 @@ export const chess: GameModule<ChessConfig, ChessState> = {
     if (elapsed <= 0) return;
     state.clocks[state.turn] = Math.max(0, state.clocks[state.turn] - elapsed);
     if (state.clocks[state.turn] === 0) {
-      const winner: Seat = state.turn === "w" ? 1 : 0;
+      const winner = otherSeat(seatForColour(state, state.turn));
       state.result = { winner, reason: `${state.turn === "w" ? "White" : "Black"} flagged - time out` };
     }
   },
@@ -493,6 +598,8 @@ export function undo(state: ChessState, seat: Seat): void {
     state.moves = prev.moves!;
     state.whiteSeat = prev.whiteSeat!;
     state.lastMove = prev.lastMove ?? null;
+    state.captures = prev.captures ?? { w: [], b: [] };
+    state.positionHistory = prev.positionHistory ?? [positionKey(state)];
     popped++;
     if (state.turn === colour) break;
   }
@@ -512,7 +619,7 @@ function legalForView(state: ChessState): { from: number; to: number }[] {
   // The legal list depends on side to move, board, castling rights and the
   // en-passant target — include them all so a stale cache never hands out a
   // list that offers an illegal move (or hides a legal one).
-  const key = `${state.turn}:${state.board.join("")}:${JSON.stringify(state.castling)}:${state.ep}`;
+    const key = `${state.turn}:${boardKey(state.board)}:${JSON.stringify(state.castling)}:${state.ep}`;
   const hit = legalViewCache.get(key);
   if (hit) return hit;
   const legal = legalMoves(state, state.turn).map((m) => ({ from: m.from, to: m.to }));
@@ -529,12 +636,14 @@ export function chessView(state: ChessState) {
     whiteSeat: state.whiteSeat,
     moves: state.moves,
     lastMove: state.lastMove,
+    captures: state.captures ?? { w: [], b: [] },
     clocks: state.clocks,
     timed: state.timed,
     check: inCheck(state.board, state.turn),
     legalCount: legal.length,
     // Destination squares the side-to-move can play, so the UI can show dots.
     legal,
+    canClaimDraw: canClaimDraw(state),
     // How many moves a practice takeback can rewind (UI shows/hides the button).
     undoCount: state.undoStack?.length ?? 0,
     undoSeq: state.undoSeq ?? 0,

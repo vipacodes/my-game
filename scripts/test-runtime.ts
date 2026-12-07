@@ -119,6 +119,14 @@ for (const slug of ["chess", "match3", "quiz", "pool"]) {
   const live = await rt.roomView(roomId, HOST);
   check(`${slug}: match is live`, live?.state === "playing", live?.state);
   check(`${slug}: game state is served to the client`, !!live?.gameState);
+  if (slug === "chess") {
+    const spectator = await rt.roomView(roomId, null);
+    check(
+      "chess: spectators receive the public legal-move view",
+      spectator?.yourSeat === null && Array.isArray(spectator.gameState?.legal),
+      JSON.stringify({ seat: spectator?.yourSeat, legal: spectator?.gameState?.legal?.length })
+    );
+  }
 
   // Force a conclusion, per game.
   if (slug === "chess" || slug === "pool") {

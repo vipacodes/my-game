@@ -588,7 +588,8 @@ export async function roomView(roomId: number, userId: number | null) {
     }
   }
 
-  const view = mod.view && gameState && seat !== null
+  const publicChessView = room.game === "chess";
+  const view = mod.view && gameState && (seat !== null || publicChessView)
     ? (mod.view as any)(gameState, seat, now)
     : room.game === "quiz" && mod.view && gameState
     ? (mod.view as any)(gameState, null, now) // spectators get the public question, never the answer key

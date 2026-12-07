@@ -20,8 +20,8 @@ const LIGHT_SQ = "linear-gradient(145deg,#fff9ed 0%,#f2e5d0 46%,#dcc39d 100%)"; 
 const DARK_SQ = "linear-gradient(145deg,#354346 0%,#1b2729 48%,#0b1113 100%)"; // deep green-black
 const WOOD_FRAME = "linear-gradient(145deg,#bb8150 0%,#7b4d2b 18%,#3c2415 55%,#87552f 82%,#29190f 100%)";
 
-const START_COUNT: Record<string, number> = { P: 8, N: 2, B: 2, R: 2, Q: 1, K: 1 };
 const PIECE_VALUE: Record<string, number> = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 0 };
+const PIECE_NAMES: Record<string, string> = { P: "pawn", N: "knight", B: "bishop", R: "rook", Q: "queen", K: "king" };
 
 type PendingChessSounds = { count: number; turn: string | null };
 
@@ -57,10 +57,11 @@ function ActionButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex flex-col items-center gap-1.5 disabled:cursor-not-allowed"
+      aria-label={label}
+      className="flex min-w-0 flex-col items-center gap-1 disabled:cursor-not-allowed"
     >
       <span
-        className={`press relative grid h-14 w-14 place-items-center rounded-full sm:h-16 sm:w-16 ${disabled ? "opacity-40" : ""}`}
+        className={`press relative grid h-10 w-10 place-items-center rounded-full sm:h-14 sm:w-14 ${disabled ? "opacity-40" : ""}`}
         style={{
           background: "radial-gradient(120% 120% at 32% 26%, #8a5f34 0%, #5c3d1e 55%, #38240f 100%)",
           boxShadow:
@@ -74,7 +75,7 @@ function ActionButton({
           </span>
         )}
       </span>
-      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-100/80">{label}</span>
+      <span className="text-center text-[9px] font-bold uppercase leading-tight tracking-wider text-amber-100/80 sm:text-[10px]">{label}</span>
     </button>
   );
 }
@@ -112,6 +113,8 @@ export function ChessBoard({
   const [hint, setHint] = useState<{ from: number; to: number } | null>(null);
   const [hintsLeft, setHintsLeft] = useState(5);
   const [showPieces, setShowPieces] = useState(false);
+  const [showMoves, setShowMoves] = useState(false);
+  const movesEndRef = useRef<HTMLDivElement | null>(null);
   // Last slide id: the piece span keeps this key after the slide ends so the
   // span never remounts mid-interaction (a remount read as a twitch).
   const lastSlideId = useRef(0);
@@ -256,6 +259,21 @@ export function ChessBoard({
     setHint(null);
   }, [gs?.undoSeq]);
 
+  useEffect(() => {
+    if (showMoves) movesEndRef.current?.scrollIntoView({ block: "nearest" });
+  }, [showMoves, gs?.moves?.length]);
+
+  useEffect(() => {
+    if (!showMoves && !showPieces) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setShowMoves(false);
+      setShowPieces(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [showMoves, showPieces]);
+
   // Global pointer tracking for drag-to-move.
   useEffect(() => {
     if (!dragActive || !gs) return;
@@ -324,12 +342,15 @@ export function ChessBoard({
   if (!gs) return <p className="py-10 text-center text-sm text-zinc-500">Loading board…</p>;
 
   const board: string[] = gs.board;
-  const mySeat: number = view.yourSeat;
+  const mySeat: number | null = view.yourSeat;
+  const hasSeat = mySeat === 0 || mySeat === 1;
   const whiteSeat: number = gs.whiteSeat;
   const whitePlayer = view.players?.find((player: any) => Number(player.seat) === whiteSeat);
   const blackPlayer = view.players?.find((player: any) => Number(player.seat) !== whiteSeat);
-  const iAmWhite = mySeat === whiteSeat;
-  const myTurn = gs.turn === (iAmWhite ? "w" : "b");
+  // A spectator always gets the standard White-at-bottom orientation and no
+  // move affordances; treating a null seat as Black used to let them send moves.
+  const iAmWhite = hasSeat ? mySeat === whiteSeat : true;
+  const myTurn = hasSeat && gs.turn === (iAmWhite ? "w" : "b");
   const finished = view.state === "finished";
 
   const legalSet = new Set<string>((gs.legal ?? []).map((m: any) => `${m.from}-${m.to}`));
@@ -342,11 +363,25 @@ export function ChessBoard({
     for (let i = 0; i < 64; i++) if (board[i] === side + "K") checkSq = i;
   }
 
-  // Keep each player's pieces oriented from their own side of the board.
+  // Keep each player's pieces oriented from their own side of the board;
+  // unseated viewers use the standard White-at-bottom perspective.
   const whiteDown = iAmWhite;
   const fullscreen = view.state === "playing";
-  const canResign = mySeat !== null && view.state === "playing";
-  const actionCount = (view.isPractice ? 2 : 0) + 2 + (canResign ? 1 : 0);
+  const canResign = hasSeat && view.state === "playing";
+  const moveHistory: string[] = Array.isArray(gs.moves) ? gs.moves : [];
+  const myColour = iAmWhite ? "w" : "b";
+  const opponentColour = iAmWhite ? "b" : "w";
+  const playerFor = (colour: string) => colour === "w" ? whitePlayer : blackPlayer;
+  const colourLabel = (colour: string) => colour === "w" ? "White" : "Black";
+  const seatLabel = (colour: string) => !hasSeat
+    ? colourLabel(colour)
+    : `${colourLabel(colour)} · ${colour === myColour ? "you" : "opponent"}`;
+  const turnStatus = finished
+    ? "Match finished"
+    : !hasSeat
+      ? `${colourLabel(gs.turn)} to move`
+      : myTurn ? "Your move" : "Opponent's move";
+  const actionCount = (view.isPractice && hasSeat ? 2 : 0) + 3 + (canResign ? 1 : 0);
   const order: number[] = [];
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) order.push(whiteDown ? r * 8 + c : (7 - r) * 8 + (7 - c));
 
@@ -426,33 +461,27 @@ export function ChessBoard({
     setDragActive(true);
   }
 
-  // Captured material: pieces missing from each side vs the opening set.
-  const countW: Record<string, number> = { P: 0, N: 0, B: 0, R: 0, Q: 0, K: 0 };
-  const countB: Record<string, number> = { P: 0, N: 0, B: 0, R: 0, Q: 0, K: 0 };
-  for (const pc of board)
-    if (pc) {
-      if (pc[0] === "w") countW[pc[1]] = (countW[pc[1]] ?? 0) + 1;
-      else countB[pc[1]] = (countB[pc[1]] ?? 0) + 1;
-    }
-  const missing = (counts: Record<string, number>) =>
-    Object.keys(START_COUNT)
-      .filter((k) => START_COUNT[k] - (counts[k] ?? 0) > 0)
-      .map((k) => ({ k, n: START_COUNT[k] - (counts[k] ?? 0) }));
-  const byWhite = missing(countB); // black pieces gone = captured BY white
-  const byBlack = missing(countW);
-  const valW = byWhite.reduce((a, x) => a + PIECE_VALUE[x.k] * x.n, 0);
-  const valB = byBlack.reduce((a, x) => a + PIECE_VALUE[x.k] * x.n, 0);
+  // Captures are recorded by the authoritative engine, so promotions and
+  // en-passant captures remain accurate instead of being inferred from counts.
+  const captures = gs.captures ?? { w: [], b: [] };
+  const byWhite: string[] = Array.isArray(captures.w) ? captures.w : [];
+  const byBlack: string[] = Array.isArray(captures.b) ? captures.b : [];
+  const materialValue = (pieces: string[]) => pieces.reduce((total, piece) => total + (PIECE_VALUE[piece[1]] ?? 0), 0);
+  const valW = materialValue(byWhite);
+  const valB = materialValue(byBlack);
+  const myCaptures = iAmWhite ? byWhite : byBlack;
+  const theirCaptures = iAmWhite ? byBlack : byWhite;
+  const myMaterialEdge = iAmWhite ? valW - valB : valB - valW;
+  const theirMaterialEdge = -myMaterialEdge;
 
-  const capturedRow = (label: string, list: { k: string; n: number }[], color: string, diff: number) => (
+  const capturedRow = (label: string, pieces: string[], diff: number) => (
     <div className="flex items-start gap-3">
       <span className="w-24 shrink-0 pt-1 text-[10px] font-black uppercase tracking-wider text-amber-200/70">{label}</span>
       <span className="flex min-h-7 flex-1 flex-wrap items-center gap-0.5">
-        {list.length === 0 && <span className="text-xs text-zinc-600">Nothing yet</span>}
-        {list.flatMap((x) =>
-          Array.from({ length: x.n }, (_, i) => (
-            <PieceSvg key={`${x.k}-${i}`} piece={color + x.k} className="h-7 w-7" />
-          ))
-        )}
+        {pieces.length === 0 && <span className="text-xs text-zinc-600">Nothing yet</span>}
+        {pieces.map((piece, index) => (
+          <PieceSvg key={`${piece}-${index}`} piece={piece} className="h-7 w-7" />
+        ))}
         {diff > 0 && (
           <span className="ml-1 rounded-md bg-emerald-400/15 px-1.5 py-0.5 text-[10px] font-black text-emerald-300 ring-1 ring-emerald-400/40">
             +{diff}
@@ -491,37 +520,43 @@ export function ChessBoard({
           />
         )
       ) : (
-        <div className="flex items-center justify-between gap-3">
-        {gs.timed ? (
-          <Clock label={iAmWhite ? "Black · opponent" : "White · opponent"} avatarKey={iAmWhite ? blackPlayer?.avatarKey : whitePlayer?.avatarKey} userId={iAmWhite ? blackPlayer?.userId : whitePlayer?.userId} ms={gs.clocks[iAmWhite ? "b" : "w"]} active={gs.turn === (iAmWhite ? "b" : "w")} />
-        ) : (
-          <span className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500">Untimed</span>
-        )}
-        <div className="text-center">
-          <p className="text-[11px] uppercase tracking-wider text-zinc-500">
-            {finished ? "Finished" : myTurn ? "Your move" : "Opponent's move"}
-          </p>
-          {gs.check && !finished && <p className="mt-1 animate-pulse text-xs font-bold text-rose-400">Check!</p>}
-          {onUndo && !finished && (
-            <button
-              onClick={() => {
-                sfx.tap();
-                onUndo();
-              }}
-              disabled={busy || (gs.undoCount ?? 0) === 0}
-              title="Take back your last move (practice only)"
-              className="press mt-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold text-amber-300 transition disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              ↩ Undo{gs.undoCount > 0 ? ` (${gs.undoCount})` : ""}
-            </button>
-          )}
+        <div className="flex w-full items-center justify-between gap-2 sm:gap-3">
+          <Clock
+            label={seatLabel(opponentColour)}
+            name={playerFor(opponentColour)?.name ?? "Player"}
+            avatarKey={playerFor(opponentColour)?.avatarKey}
+            userId={playerFor(opponentColour)?.userId}
+            ms={gs.timed ? gs.clocks[opponentColour] : null}
+            active={gs.turn === opponentColour}
+          />
+          <div className="min-w-0 flex-1 text-center" role="status" aria-live="polite" aria-atomic="true">
+            <p className="truncate text-[10px] font-black uppercase tracking-wider text-zinc-300 sm:text-[11px]">
+              {turnStatus}
+            </p>
+            {gs.check && !finished && <p className="mt-1 animate-pulse text-xs font-bold text-rose-400">Check!</p>}
+            {onUndo && !finished && (
+              <button
+                onClick={() => {
+                  sfx.tap();
+                  onUndo();
+                }}
+                disabled={busy || (gs.undoCount ?? 0) === 0}
+                title="Take back your last move (practice only)"
+                className="press mt-1 rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-semibold text-amber-300 transition disabled:cursor-not-allowed disabled:opacity-40 sm:px-3 sm:py-1 sm:text-[11px]"
+              >
+                ↩ Undo{gs.undoCount > 0 ? ` (${gs.undoCount})` : ""}
+              </button>
+            )}
+          </div>
+          <Clock
+            label={seatLabel(myColour)}
+            name={playerFor(myColour)?.name ?? "Player"}
+            avatarKey={playerFor(myColour)?.avatarKey}
+            userId={playerFor(myColour)?.userId}
+            ms={gs.timed ? gs.clocks[myColour] : null}
+            active={gs.turn === myColour}
+          />
         </div>
-        {gs.timed ? (
-          <Clock label={iAmWhite ? "White · you" : "Black · you"} avatarKey={iAmWhite ? whitePlayer?.avatarKey : blackPlayer?.avatarKey} userId={iAmWhite ? whitePlayer?.userId : blackPlayer?.userId} ms={gs.clocks[iAmWhite ? "w" : "b"]} active={gs.turn === (iAmWhite ? "w" : "b")} />
-        ) : (
-          <span className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500">Untimed</span>
-        )}
-      </div>
       )}
 
       {/* The square board expands to the available viewport height on live chess screens. */}
@@ -562,11 +597,13 @@ export function ChessBoard({
               return (
                 <button
                   key={index}
+                  type="button"
                   data-sq={index}
                   onPointerDown={(e) => pointerDown(index, e)}
                   onClick={() => clickSquare(index)}
-                  disabled={finished || busy}
-                  aria-label={`${FILES[c]}${8 - r}${piece ? ` ${piece}` : ""}`}
+                  disabled={finished || busy || !hasSeat}
+                  aria-label={`${FILES[c]}${8 - r}${piece ? `, ${piece[0] === "w" ? "White" : "Black"} ${PIECE_NAMES[piece[1]] ?? "piece"}` : ", empty"}${isSel ? ", selected" : ""}${dot ? ", legal destination" : ""}`}
+                  aria-pressed={isSel}
                   className={`relative grid touch-none place-items-center ${piece || canMove ? "cursor-pointer" : "cursor-default"}`}
                   style={{
                     background: dark ? DARK_SQ : LIGHT_SQ,
@@ -643,10 +680,10 @@ export function ChessBoard({
       {/* Compact live-game controls; the removed Flip control is intentionally absent. */}
       {!finished && (
         <div
-          className={`mx-auto grid w-full shrink-0 gap-1.5 pt-0.5 sm:gap-2 ${fullscreen ? "max-w-[720px]" : "max-w-[540px]"}`}
+          className={`mx-auto grid w-full shrink-0 gap-1 pt-0.5 sm:gap-2 ${fullscreen ? "max-w-[720px]" : "max-w-[540px]"}`}
           style={{ gridTemplateColumns: `repeat(${actionCount}, minmax(0, 1fr))` }}
         >
-          {view.isPractice && (
+          {view.isPractice && hasSeat && (
             <>
               <ActionButton
                 label="Undo"
@@ -686,6 +723,18 @@ export function ChessBoard({
             </svg>
           </ActionButton>
           <ActionButton
+            label="Moves"
+            onClick={() => {
+              sfx.tap();
+              setShowMoves(true);
+            }}
+          >
+            <svg viewBox="0 0 24 24" className="h-6 w-6 text-amber-200" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M8 6h13M8 12h13M8 18h13" />
+              <path d="M3 6h.01M3 12h.01M3 18h.01" />
+            </svg>
+          </ActionButton>
+          <ActionButton
             label="Chat"
             onClick={() => {
               sfx.tap();
@@ -711,6 +760,68 @@ export function ChessBoard({
               </svg>
             </ActionButton>
           )}
+        </div>
+      )}
+
+      {showMoves && (
+        <div
+          className="fixed inset-0 z-[82] grid place-items-center bg-black/75 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="chess-moves-title"
+          onClick={() => setShowMoves(false)}
+        >
+          <section
+            className="flex max-h-[min(78dvh,640px)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-amber-400/25 bg-[#0b1218] shadow-[0_28px_90px_rgba(0,0,0,0.75)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="flex items-center justify-between gap-3 border-b border-white/10 bg-white/[0.03] px-4 py-3">
+              <div>
+                <h2 id="chess-moves-title" className="text-sm font-black uppercase tracking-[0.16em] text-white">Move history</h2>
+                <p className="mt-0.5 text-[10px] text-zinc-500">{moveHistory.length} half-move{moveHistory.length === 1 ? "" : "s"}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMoves(false)}
+                className="grid h-9 w-9 place-items-center rounded-full border border-zinc-700 bg-zinc-900 text-zinc-300 transition hover:border-amber-300/50 hover:text-white"
+                aria-label="Close move history"
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+                  <path d="m6 6 12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </header>
+            <div className="grid grid-cols-[44px_minmax(0,1fr)_minmax(0,1fr)] gap-2 border-b border-white/10 px-4 py-2 text-[9px] font-black uppercase tracking-[0.16em] text-zinc-500">
+              <span>#</span><span>White</span><span>Black</span>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-2" role="list">
+              {moveHistory.length === 0 ? (
+                <p className="px-3 py-8 text-center text-sm text-zinc-500">The first move will appear here.</p>
+              ) : (
+                Array.from({ length: Math.ceil(moveHistory.length / 2) }, (_, row) => {
+                  const whiteIndex = row * 2;
+                  const blackIndex = whiteIndex + 1;
+                  const isLatest = blackIndex >= moveHistory.length - 1;
+                  return (
+                    <div
+                      key={row}
+                      role="listitem"
+                      aria-label={`Move ${row + 1}`}
+                      className={`grid grid-cols-[44px_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 rounded-lg px-3 py-2 text-sm ${
+                        isLatest ? "bg-amber-300/10 text-amber-100" : row % 2 === 0 ? "bg-white/[0.02] text-zinc-200" : "text-zinc-300"
+                      }`}
+                    >
+                      <span className="font-mono text-[10px] text-zinc-500">{row + 1}.</span>
+                      <span className="truncate font-semibold" title={moveHistory[whiteIndex]}>{moveHistory[whiteIndex]}</span>
+                      <span className="truncate font-semibold" title={moveHistory[blackIndex]}>{moveHistory[blackIndex] ?? "—"}</span>
+                    </div>
+                  );
+                })
+              )}
+              <div ref={movesEndRef} />
+            </div>
+            <p className="border-t border-white/10 px-4 py-2 text-[10px] text-zinc-500">Standard algebraic notation · Escape to close</p>
+          </section>
         </div>
       )}
 
@@ -790,16 +901,14 @@ export function ChessBoard({
             </h3>
             <div className="space-y-3 p-4">
               {capturedRow(
-                "Captured by you",
-                iAmWhite ? byWhite : byBlack,
-                iAmWhite ? "b" : "w",
-                iAmWhite ? valW - valB : valB - valW
+                hasSeat ? "Captured by you" : "Captured by White",
+                hasSeat ? myCaptures : byWhite,
+                hasSeat ? myMaterialEdge : valW - valB
               )}
               {capturedRow(
-                "Captured by them",
-                iAmWhite ? byBlack : byWhite,
-                iAmWhite ? "w" : "b",
-                iAmWhite ? valB - valW : valW - valB
+                hasSeat ? "Captured by them" : "Captured by Black",
+                hasSeat ? theirCaptures : byBlack,
+                hasSeat ? theirMaterialEdge : valB - valW
               )}
             </div>
           </section>
@@ -873,20 +982,33 @@ function PracticeHeader({
   );
 }
 
-function Clock({ label, avatarKey, userId, ms, active }: { label: string; avatarKey?: string | null; userId?: number | string | null; ms: number; active: boolean }) {
-  const low = ms < 30_000;
+function Clock({ label, name, avatarKey, userId, ms, active }: {
+  label: string;
+  name: string;
+  avatarKey?: string | null;
+  userId?: number | string | null;
+  ms: number | null;
+  active: boolean;
+}) {
+  const low = ms !== null && ms < 30_000;
   return (
     <div
-      className={`rounded-xl border px-3 py-2 text-center transition-colors ${
+      className={`w-[104px] shrink-0 rounded-xl border px-2 py-1.5 text-center transition-colors sm:w-[140px] sm:px-3 sm:py-2 ${
         active ? "border-amber-400/60 bg-amber-400/10" : "border-zinc-800 bg-zinc-900/50"
       }`}
     >
-      <div className="flex items-center justify-center gap-1.5">
-        <PlayerAvatar avatarKey={avatarKey} userId={userId} label={`${label} avatar`} size={23} />
-        <p className="text-[10px] uppercase tracking-wider text-zinc-500">{label}</p>
+      <div className="flex min-w-0 items-center justify-center gap-1.5">
+        <PlayerAvatar avatarKey={avatarKey} userId={userId} label={`${name} avatar`} size={22} />
+        <div className="min-w-0 text-left">
+          <p className="truncate text-[9px] font-black uppercase tracking-wider text-zinc-400 sm:text-[10px]">{label}</p>
+          <p className="truncate text-[10px] font-semibold text-zinc-200" title={name}>{name}</p>
+        </div>
       </div>
-      <p className={`font-mono text-xl font-bold tabular-nums ${low ? "text-rose-400" : active ? "text-amber-200" : "text-zinc-300"}`}>
-        {fmtClock(ms)}
+      <p
+        aria-label={ms === null ? `${name}, ${label}, untimed` : `${name}, ${label}, ${fmtClock(ms)} remaining`}
+        className={`font-mono text-lg font-bold tabular-nums sm:text-xl ${low && active ? "animate-pulse text-rose-400" : active ? "text-amber-200" : "text-zinc-300"}`}
+      >
+        {ms === null ? <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Untimed</span> : fmtClock(ms)}
       </p>
     </div>
   );

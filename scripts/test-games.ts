@@ -2,7 +2,7 @@
  * Engine smoke tests. Run with:  npx tsx scripts/test-games.ts
  * These verify the server-authoritative logic BEFORE any UI is built on it.
  */
-import { chess, chessView, legalMoves, undo as chessUndo } from "../lib/games/chess";
+import { chess, chessView, legalMoves, canClaimDraw, undo as chessUndo } from "../lib/games/chess";
 import { quiz, quizView, isCorrect, QUIZ_FEEDBACK_MS, type Question } from "../lib/games/quiz";
 import { match3, match3View, findRuns } from "../lib/games/match3";
 import { createAttempt, tryMove, hammer, addMoves, hasValidMove, starsFor, levelView } from "../lib/games/match3levels";
@@ -76,6 +76,200 @@ console.log("\n=== CHESS ===");
 
   const v = chessView(s);
   check("view exposes board + clocks", Array.isArray(v.board) && !!v.clocks);
+}
+
+// ---------------------------------------------------------- CHESS REGRESSIONS
+console.log("\n=== CHESS RULES REGRESSIONS ===");
+{
+  const untimed = { minutesPerSide: 0, incrementSeconds: 0 };
+  const play = (state: ReturnType<typeof chess.init>, from: number, to: number, seat: Seat, promotion?: "q" | "r" | "b" | "n") =>
+    chess.action(state, seat, actor(seat), { from, to, promotion });
+  const emptyPosition = (seed = 2) => {
+    const state = chess.init(seed, untimed);
+    state.board = new Array(64).fill("");
+    state.ep = -1;
+    state.halfmove = 0;
+    state.fullmove = 1;
+    state.moves = [];
+    state.lastMove = null;
+    state.result = null;
+    state.turn = "w";
+    state.castling = { wK: false, wQ: false, bK: false, bQ: false };
+    state.positionHistory = [];
+    return state;
+  };
+
+  // Seat assignment is randomized by seed. Mating the same side must award
+  // the seat that actually owns the winning colour, not a hard-coded seat.
+  const oddMate = chess.init(3, untimed);
+  for (const [from, to, seat] of [
+    [53, 45, 1], [12, 28, 0], [54, 38, 1], [3, 39, 0],
+  ] as const) play(oddMate, from, to, seat);
+  check("checkmate winner maps correctly when White is seat 1", oddMate.result?.winner === 0, JSON.stringify(oddMate.result));
+  check("move history records standard check suffix", oddMate.moves.at(-1) === "Qh4#", oddMate.moves.join(" "));
+
+  const oddTimeout = chess.init(3, { minutesPerSide: 0.05, incrementSeconds: 0 });
+  play(oddTimeout, 52, 36, 1); // White is seat 1; Black is now on the clock.
+  chess.tick?.(oddTimeout, oddTimeout.lastTick + 10_000);
+  check("timeout winner maps correctly when White is seat 1", oddTimeout.result?.winner === 1, JSON.stringify(oddTimeout.result));
+
+  // En-passant rights must be created on every double pawn push and cleared
+  // by the next move. This sequence also checks capture removal on the board.
+  const ep = chess.init(2, untimed);
+  for (const [from, to, seat] of [
+    [52, 36, 0], // e2-e4
+    [8, 16, 1],  // a7-a6 clears the first target
+    [36, 28, 0], // e4-e5
+    [11, 27, 1], // d7-d5 creates d6
+  ] as const) play(ep, from, to, seat);
+  check("double pawn push exposes the en-passant square", ep.ep === 19, String(ep.ep));
+  check("en-passant capture appears in legal moves", legalMoves(ep).some((move) => move.from === 28 && move.to === 19 && move.ep));
+  play(ep, 28, 19, 0);
+  check("en passant moves the pawn and removes the bypassed pawn", ep.board[19] === "wP" && ep.board[27] === "");
+  check("en-passant capture clears the target", ep.ep === -1);
+  check("captured material records the bypassed pawn", ep.captures?.w.at(-1) === "bP");
+  check("pawn capture notation includes its origin file", ep.moves.at(-1) === "exd6", ep.moves.join(" "));
+  chessUndo(ep, 0);
+  check("takeback restores the captured-material panel", ep.captures?.w.length === 0 && ep.board[27] === "bP" && ep.board[28] === "wP");
+
+  // Castling requires the correct rook and every traversed square must be safe.
+  const castle = emptyPosition();
+  castle.board[60] = "wK";
+  castle.board[63] = "wR";
+  castle.board[56] = "wR";
+  castle.board[4] = "bK";
+  castle.board[0] = "bR";
+  castle.board[7] = "bR";
+  castle.castling = { wK: true, wQ: true, bK: true, bQ: true };
+  const castleMoves = legalMoves(castle).filter((move) => move.from === 60 && move.castle);
+  check("both clear, safe castling sides are legal", castleMoves.some((m) => m.castle === "K") && castleMoves.some((m) => m.castle === "Q"));
+  play(castle, 60, 62, 0);
+  check("kingside castling also moves the rook", castle.board[62] === "wK" && castle.board[61] === "wR" && castle.board[63] === "");
+  check("castling notation uses O-O", castle.moves[0] === "O-O", castle.moves[0] ?? "");
+
+  const checkingCastle = emptyPosition();
+  checkingCastle.board[60] = "wK";
+  checkingCastle.board[63] = "wR";
+  checkingCastle.board[5] = "bK";
+  checkingCastle.castling.wK = true;
+  play(checkingCastle, 60, 62, 0);
+  check("castling SAN includes its check suffix", checkingCastle.moves[0] === "O-O+", checkingCastle.moves[0] ?? "");
+
+  const disambiguation = emptyPosition();
+  disambiguation.board[0] = "bK";
+  disambiguation.board[55] = "wK";
+  disambiguation.board[56] = "wR";
+  disambiguation.board[63] = "wR";
+  check("two rooks can legally reach the same destination", legalMoves(disambiguation).filter((move) => move.to === 59).length === 2);
+  play(disambiguation, 56, 59, 0);
+  check("SAN disambiguates same-rank rooks by file", disambiguation.moves[0] === "Rad1", disambiguation.moves[0] ?? "");
+
+  const noRook = emptyPosition();
+  noRook.board[60] = "wK";
+  noRook.board[4] = "bK";
+  noRook.castling.wK = true;
+  check("castling right cannot substitute for a missing rook", !legalMoves(noRook).some((m) => m.from === 60 && m.to === 62));
+
+  const adjacentKings = emptyPosition();
+  adjacentKings.board[60] = "wK";
+  adjacentKings.board[52] = "bK";
+  check("a king may never capture the opposing king", !legalMoves(adjacentKings).some((m) => m.from === 60 && m.to === 52));
+
+  const throughCheck = emptyPosition();
+  throughCheck.board[60] = "wK";
+  throughCheck.board[63] = "wR";
+  throughCheck.board[4] = "bK";
+  throughCheck.board[5] = "bR"; // f8 attacks f1, the king's transit square
+  throughCheck.castling.wK = true;
+  check("king cannot castle through an attacked square", !legalMoves(throughCheck).some((m) => m.from === 60 && m.to === 62));
+
+  // Promotion choices and promotion SAN.
+  const promotion = emptyPosition();
+  promotion.board[60] = "wK";
+  promotion.board[0] = "bK";
+  promotion.board[14] = "wP"; // g7
+  const promotionMoves = legalMoves(promotion).filter((m) => m.from === 14 && m.to === 6);
+  check("promotion offers queen, rook, bishop and knight", promotionMoves.map((m) => m.promotion).sort().join("") === "bnqr");
+  play(promotion, 14, 6, 0, "n");
+  check("underpromotion is applied and recorded", promotion.board[6] === "wN" && promotion.moves[0] === "g8=N", promotion.moves[0] ?? "");
+
+  // A legal queen move into a stalemate position should finish as a draw.
+  const stalemate = emptyPosition();
+  stalemate.board[0] = "bK"; // a8
+  stalemate.board[18] = "wK"; // c6
+  stalemate.board[17] = "wQ"; // b6
+  play(stalemate, 17, 10, 0); // Qc7
+  check("stalemate is a draw, not a win", stalemate.result?.winner === null && /stalemate/i.test(stalemate.result.reason), JSON.stringify(stalemate.result));
+
+  // Threefold repetition is claimable; fivefold repetition is automatic.
+  const repetitionCycle: [number, number, Seat][] = [
+    [62, 45, 0], [6, 21, 1], [45, 62, 0], [21, 6, 1],
+  ];
+  const threefold = chess.init(2, untimed);
+  for (let cycle = 0; cycle < 2; cycle++) for (const [from, to, seat] of repetitionCycle) play(threefold, from, to, seat);
+  check("threefold repetition exposes a draw claim without ending early", canClaimDraw(threefold) && !threefold.result);
+  check("draw-claim availability survives JSON persistence", canClaimDraw(JSON.parse(JSON.stringify(threefold))));
+  let wrongClaimRejected = false;
+  try {
+    chess.action(threefold, 1, actor(1), { type: "claim-draw" });
+  } catch {
+    wrongClaimRejected = true;
+  }
+  check("wrong-side draw claim is rejected", wrongClaimRejected && !threefold.result);
+  chess.action(threefold, 0, actor(0), { type: "claim-draw" }); // White claims the current threefold position
+  check("threefold draw claim settles as a draw", threefold.result?.winner === null && /threefold/i.test(threefold.result.reason), JSON.stringify(threefold.result));
+
+  // Distinct placements can have the same piece sequence when empty squares
+  // are omitted. They must not collide in either repetition or legal caches.
+  const cacheA = emptyPosition();
+  cacheA.board[3] = "bK";
+  cacheA.board[40] = "wR";
+  cacheA.board[63] = "wK";
+  const legalA = chessView(cacheA).legal;
+  const cacheB = emptyPosition();
+  cacheB.board[3] = "bK";
+  cacheB.board[41] = "wR";
+  cacheB.board[63] = "wK";
+  const legalB = chessView(cacheB).legal;
+  check("legal move cache distinguishes different piece placements", legalB.some((move) => move.from === 41 && move.to === 33));
+
+  const collision = emptyPosition();
+  collision.board[3] = "bK";
+  collision.board[40] = "wR";
+  collision.board[63] = "wK";
+  for (const [from, to, seat] of [
+    [40, 42, 0], [3, 4, 1], [42, 41, 0], [4, 3, 1],
+  ] as const) play(collision, from, to, seat);
+  check("different placements cannot fabricate a threefold claim", !canClaimDraw(collision));
+
+  const fivefold = chess.init(2, untimed);
+  for (let cycle = 0; cycle < 4 && !fivefold.result; cycle++) {
+    for (const [from, to, seat] of repetitionCycle) {
+      if (fivefold.result) break;
+      play(fivefold, from, to, seat);
+    }
+  }
+  check("fivefold repetition ends automatically as a draw", fivefold.result?.winner === null && /fivefold/i.test(fivefold.result.reason), JSON.stringify(fivefold.result));
+
+  const fiftyMove = chess.init(2, untimed);
+  fiftyMove.halfmove = 99;
+  play(fiftyMove, 62, 45, 0); // Nf3 reaches 100 halfmoves
+  check("50-move draw is claimable but not automatic", fiftyMove.halfmove === 100 && canClaimDraw(fiftyMove) && !fiftyMove.result);
+  chess.action(fiftyMove, 1, actor(1), { type: "claim-draw" });
+  check("50-move claim settles as a draw", fiftyMove.result?.winner === null && /50-move/i.test(fiftyMove.result.reason), JSON.stringify(fiftyMove.result));
+
+  const seventyFiveMove = chess.init(2, untimed);
+  seventyFiveMove.halfmove = 149;
+  play(seventyFiveMove, 62, 45, 0);
+  check("75-move rule ends automatically at 150 halfmoves", seventyFiveMove.result?.winner === null && /75-move/i.test(seventyFiveMove.result.reason), JSON.stringify(seventyFiveMove.result));
+
+  const sameColourBishops = emptyPosition();
+  sameColourBishops.board[60] = "wK";
+  sameColourBishops.board[4] = "bK";
+  sameColourBishops.board[58] = "wB";
+  sameColourBishops.board[1] = "bB"; // both bishops occupy the same square colour
+  play(sameColourBishops, 58, 49, 0); // Bb2 triggers the dead-position check
+  check("same-colour bishops are recognized as insufficient material", sameColourBishops.result?.winner === null && /insufficient material/i.test(sameColourBishops.result.reason), JSON.stringify(sameColourBishops.result));
 }
 
 // ---------------------------------------------------------------- QUIZ
@@ -598,6 +792,7 @@ console.log("\n=== CHESS UNDO ===");
   check("undo restores the move list", u1.moves.length === 0);
   check("undo hands the turn back", u1.turn === "w");
   check("undo bumps undoSeq", (u1.undoSeq ?? 0) === 1);
+  check("undo restores the repetition history", u1.positionHistory?.length === 1);
   check("view exposes undoCount", chessView(u1).undoCount === 0);
 
   // Pair rewind: white moves, black answers, white undoes BOTH.

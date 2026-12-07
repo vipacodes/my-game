@@ -127,6 +127,10 @@ function chessOptimistic(v: View, payload: any): View {
   const piece = board[from];
   if (!piece) return v;
   const colour = piece[0];
+  const target = board[to];
+  const isEnPassant = piece[1] === "P" && from % 8 !== to % 8 && !target;
+  const epCaptureSq = colour === "w" ? to + 8 : to - 8;
+  const capturedPiece = target || (isEnPassant ? board[epCaptureSq] : "");
   board[from] = "";
   board[to] = payload.promotion ? colour + String(payload.promotion).toUpperCase() : piece;
   // Castling: king hops two files, so the rook jumps too.
@@ -143,13 +147,16 @@ function chessOptimistic(v: View, payload: any): View {
   // White captures onto rank 6, so the black pawn it took sits on rank 5 (one
   // row BELOW the target = +8). Black captures onto rank 3, the white pawn sits
   // one row ABOVE the target (= -8).
-  if (piece[1] === "P" && !board[to] && from % 8 !== to % 8) {
-    const epSq = colour === "w" ? to + 8 : to - 8;
-    if (epSq >= 0 && epSq <= 63 && board[epSq] && board[epSq][0] !== colour) board[epSq] = "";
+  if (isEnPassant && epCaptureSq >= 0 && epCaptureSq <= 63 && board[epCaptureSq] && board[epCaptureSq][0] !== colour) {
+    board[epCaptureSq] = "";
   }
+  const priorCaptures = gs.captures ?? { w: [], b: [] };
+  const captures = capturedPiece
+    ? { ...priorCaptures, [colour]: [...(priorCaptures[colour] ?? []), capturedPiece] }
+    : priorCaptures;
   return {
     ...v,
-    gameState: { ...gs, board, turn: gs.turn === "w" ? "b" : "w", lastMove: { from, to }, legal: [] },
+    gameState: { ...gs, board, captures, turn: gs.turn === "w" ? "b" : "w", lastMove: { from, to }, legal: [] },
   };
 }
 
@@ -413,7 +420,8 @@ export function GameClient({
   const canJoin = state === "lobby" && signedIn && mySeat === null && view.players?.length < view.maxPlayers;
   const immersiveChess = view.game === "chess" && state === "playing";
   const chessState = view.gameState;
-  const practiceTurn = chessState?.turn === (mySeat === chessState?.whiteSeat ? "w" : "b");
+  const hasChessSeat = mySeat === 0 || mySeat === 1;
+  const practiceTurn = hasChessSeat && chessState?.turn === (mySeat === chessState?.whiteSeat ? "w" : "b");
 
   return (
     <div
@@ -433,11 +441,13 @@ export function GameClient({
             </h1>
             <p className="truncate text-[10px] text-zinc-400">
               {view.isPractice
-                ? chessState?.check
-                  ? "Check"
-                  : practiceTurn
-                    ? "Your move"
-                    : "House bot thinking…"
+                ? !hasChessSeat
+                  ? `${chessState?.turn === "w" ? "White" : "Black"} to move`
+                  : chessState?.check
+                    ? "Check"
+                    : practiceTurn
+                      ? "Your move"
+                      : "House bot thinking…"
                 : view.entryFee > 0
                   ? `Live match · ${view.entryFee} entry`
                   : "Live match"}
@@ -466,6 +476,21 @@ export function GameClient({
                 </button>
               ))}
             </div>
+          )}
+          {hasChessSeat && practiceTurn && chessState?.canClaimDraw && (
+            <button
+              type="button"
+              disabled={sending}
+              title="Claim a draw under the 50-move or threefold-repetition rule"
+              aria-label="Claim draw"
+              onClick={() => {
+                sfx.tap();
+                void act({ type: "claim-draw" });
+              }}
+              className="shrink-0 rounded-lg border border-amber-300/40 bg-amber-300/10 px-2 py-1.5 text-[9px] font-black uppercase tracking-wide text-amber-100 transition hover:bg-amber-300/20 disabled:opacity-50 sm:px-3 sm:text-[10px]"
+            >
+              Claim draw
+            </button>
           )}
           <button
             type="button"
