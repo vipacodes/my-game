@@ -1,32 +1,36 @@
 import type { ReactNode } from "react";
 
-/** Shared ArenaHub controls: one ink primary, one lime matchpoint, quiet outlines. */
+/** Shared NUZEK controls: electric-lime primary, cyan join, quiet dark outlines. */
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0F14]";
+const press = "transition-all duration-150 active:translate-y-px active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55";
+
 export const btn = {
   primary:
-    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#14171c] bg-[#14171c] px-4 py-2.5 text-sm font-bold text-[#f2efe6] transition-colors hover:bg-[#20242b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6] active:translate-y-px",
+    `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#B9E62E] bg-[#D7FF3F] px-4 py-2.5 text-sm font-extrabold text-[#0B0F14] hover:bg-[#B9E62E] ${focusRing} ${press}`,
   primarySm:
-    "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#14171c] bg-[#14171c] px-3.5 py-2 text-xs font-bold text-[#f2efe6] transition-colors hover:bg-[#20242b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6] active:translate-y-px",
+    `inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-[#B9E62E] bg-[#D7FF3F] px-3.5 py-2 text-xs font-extrabold text-[#0B0F14] hover:bg-[#B9E62E] ${focusRing} ${press}`,
   matchpoint:
-    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#a9d128] bg-[#c9f04b] px-5 py-2.5 text-sm font-extrabold text-[#14171c] transition-colors hover:bg-[#b2da31] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6] active:translate-y-px",
+    `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#B9E62E] bg-[#D7FF3F] px-5 py-2.5 text-sm font-extrabold text-[#0B0F14] hover:bg-[#B9E62E] ${focusRing} ${press}`,
   coral:
-    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#a9d128] bg-[#c9f04b] px-5 py-2.5 text-sm font-extrabold text-[#14171c] transition-colors hover:bg-[#b2da31] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6] active:translate-y-px",
+    `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#B9E62E] bg-[#D7FF3F] px-5 py-2.5 text-sm font-extrabold text-[#0B0F14] hover:bg-[#B9E62E] ${focusRing} ${press}`,
   ghost:
-    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#b8b09c] bg-transparent px-4 py-2.5 text-sm font-semibold text-[#14171c] transition-colors hover:border-[#14171c] hover:bg-[#14171c]/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6]",
+    `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-white/20 bg-transparent px-4 py-2.5 text-sm font-semibold text-[#F5F7FA] hover:border-white/60 hover:bg-white/[0.06] ${focusRing} ${press}`,
   ghostSm:
-    "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#b8b09c] bg-transparent px-3 py-2 text-xs font-semibold text-[#14171c] transition-colors hover:border-[#14171c] hover:bg-[#14171c]/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6]",
+    `inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-white/20 bg-transparent px-3 py-2 text-xs font-semibold text-[#F5F7FA] hover:border-white/60 hover:bg-white/[0.06] ${focusRing} ${press}`,
   skySm:
-    "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#10382b] bg-[#10382b] px-3.5 py-2 text-xs font-bold text-[#f7f4e9] transition-colors hover:bg-[#1a5240] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6] active:translate-y-px",
+    `inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-[#39D0FF]/50 bg-[#39D0FF]/15 px-3.5 py-2 text-xs font-bold text-[#7FE3FF] hover:bg-[#39D0FF]/25 ${focusRing} ${press}`,
   amberSm:
-    "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#e2cf9f] bg-[#f0dfb8] px-3 py-2 text-xs font-bold text-[#6b4c18] transition-colors hover:bg-[#e9d3a1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6] active:translate-y-px",
+    `inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-amber-200/40 bg-amber-300/10 px-3.5 py-2 text-xs font-bold text-amber-200 hover:bg-amber-300/20 ${focusRing} ${press}`,
 };
 
 const TONE: Record<string, { chip: string; dot: string }> = {
-  emerald: { chip: "bg-[#e7f0d9] text-[#2c5a1f] border-[#c3d6a5]", dot: "bg-[#5a8f35]" },
-  amber: { chip: "bg-[#f4e8c9] text-[#6b4c18] border-[#e2cf9f]", dot: "bg-[#c2944a]" },
-  sky: { chip: "bg-[#dfece4] text-[#1a5240] border-[#b9d2c4]", dot: "bg-[#2b7159]" },
-  indigo: { chip: "bg-[#14171c] text-[#c9f04b] border-[#14171c]", dot: "bg-[#c9f04b]" },
-  rose: { chip: "bg-[#f4ddd6] text-[#8c3520] border-[#e3bfb4]", dot: "bg-[#c9553a]" },
-  zinc: { chip: "bg-[#e9e4d6] text-[#5d5b51] border-[#d6cfbe]", dot: "bg-[#8b887b]" },
+  emerald: { chip: "bg-[#D7FF3F]/10 text-[#D7FF3F] border-[#D7FF3F]/40", dot: "bg-[#D7FF3F]" },
+  amber: { chip: "bg-amber-300/10 text-amber-200 border-amber-200/30", dot: "bg-amber-300" },
+  sky: { chip: "bg-[#39D0FF]/10 text-[#7FE3FF] border-[#39D0FF]/40", dot: "bg-[#39D0FF]" },
+  indigo: { chip: "bg-[#18212C] text-[#D7FF3F] border-white/15", dot: "bg-[#D7FF3F]" },
+  rose: { chip: "bg-rose-500/10 text-rose-300 border-rose-400/40", dot: "bg-[#FF5C5C]" },
+  zinc: { chip: "bg-white/[0.06] text-[#93A1B3] border-white/15", dot: "bg-[#93A1B3]" },
 };
 
 export function DotBadge({
@@ -40,7 +44,7 @@ export function DotBadge({
 }) {
   const t = TONE[tone] ?? TONE.zinc;
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-[3px] text-[11px] font-semibold ${t.chip} ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-[6px] border px-2.5 py-[3px] text-[11px] font-semibold ${t.chip} ${className}`}>
       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${t.dot}`} />
       {children}
     </span>

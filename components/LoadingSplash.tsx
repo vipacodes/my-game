@@ -1,0 +1,62 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { LogoMark } from "@/components/Logo";
+
+/** NUZEK GAMES launch splash: logo + load bar, once per browser session. */
+export function LoadingSplash() {
+  const [show, setShow] = useState(true);
+  const [leaving, setLeaving] = useState(false);
+
+  useEffect(() => {
+    let seen = false;
+    try {
+      seen = window.sessionStorage.getItem("nuzek-splash") === "1";
+    } catch {
+      seen = false;
+    }
+    if (seen) {
+      setShow(false);
+      return;
+    }
+    const t1 = setTimeout(() => setLeaving(true), 1050);
+    const t2 = setTimeout(() => {
+      setShow(false);
+      try {
+        window.sessionStorage.setItem("nuzek-splash", "1");
+      } catch {
+        /* private mode — splash simply shows again next launch */
+      }
+    }, 1400);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, []);
+
+  if (!show) return null;
+
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none fixed inset-0 z-[100] flex flex-col items-center justify-center gap-5 bg-[#0B0F14] transition-opacity duration-300 ${
+        leaving ? "opacity-0" : "opacity-100"
+      }`}
+    >
+      <div className="animate-pulse">
+        <LogoMark size={84} />
+      </div>
+      <div className="text-center leading-none">
+        <p className="font-display text-[30px] font-extrabold italic tracking-tight text-[#F5F7FA]">
+          NUZEK <span className="text-[#D7FF3F]">GAMES</span>
+        </p>
+        <p className="mt-2 font-data text-[11px] font-semibold uppercase tracking-[0.3em] text-[#93A1B3]">
+          Loading arena
+        </p>
+      </div>
+      <div className="h-1 w-44 overflow-hidden rounded-full bg-white/10">
+        <div className="h-full animate-nz-load rounded-full bg-[#D7FF3F]" />
+      </div>
+    </div>
+  );
+}

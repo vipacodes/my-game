@@ -53,10 +53,10 @@ export default async function TournamentPage({
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {sp.error && (
-        <div className="rounded-xl border border-[#e3bfb4] bg-[#f4ddd6] px-4 py-3 text-sm text-[#8c3520]">{String(sp.error)}</div>
+        <div className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{String(sp.error)}</div>
       )}
       {sp.registered && (
-        <div className="rounded-xl border border-[#c3d6a5] bg-[#e7f0d9] px-4 py-3 text-sm text-[#2c5a1f]">
+        <div className="rounded-xl border border-[#D7FF3F]/40 bg-[#D7FF3F]/10 px-4 py-3 text-sm text-[#D7FF3F]">
           You&apos;re in! Entry credits committed. Watch for notifications when the field locks.
         </div>
       )}
@@ -70,8 +70,8 @@ export default async function TournamentPage({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="club-kicker">{t.game_name} · {t.mode || t.format}</p>
-            <h1 className="mt-2 font-display text-[32px] leading-none text-[#14171c] sm:text-[40px]">{t.title}</h1>
-            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#6b6a60]">
+            <h1 className="mt-2 font-display text-[32px] leading-none text-[#F5F7FA] sm:text-[40px]">{t.title}</h1>
+            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#93A1B3]">
               <span className="inline-flex items-center gap-1.5">
                 <PlayerAvatar avatarKey={t.host_avatar_key} userId={Number(t.host_id)} label={`Tournament host ${t.host} avatar`} size={23} />
                 Hosted by @{t.host}
@@ -83,33 +83,33 @@ export default async function TournamentPage({
         </div>
 
         {/* Waiting room */}
-        <div className="mt-6 rounded-xl border border-[#e2dccd] bg-[#f7f4ea] p-4">
-          <div className="flex items-center justify-between text-xs text-[#6b6a60]">
-            <span className="font-bold text-[#14171c]">Waiting room</span>
+        <div className="mt-6 rounded-xl border border-[#e2dccd] bg-[#18212C] p-4">
+          <div className="flex items-center justify-between text-xs text-[#93A1B3]">
+            <span className="font-bold text-[#F5F7FA]">Waiting room</span>
             <span className="font-data font-semibold tabular-nums">
               {regs.length}/{t.capacity} players · minimum {t.min_players}
             </span>
           </div>
-          <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[#e2dccd]">
-            <div className={`h-full rounded-full ${locked ? "bg-[#10382b]" : "bg-[#c9f04b]"}`} style={{ width: `${pct}%` }} />
+          <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[#18212C]">
+            <div className={`h-full rounded-full ${locked ? "bg-[#10382b]" : "bg-[#D7FF3F]"}`} style={{ width: `${pct}%` }} />
           </div>
           <div className="mt-2.5 text-sm">
             {!isPractice && needed > 0 && !locked && (
-              <span className="font-semibold text-[#8a6a2e]">
+              <span className="font-semibold text-amber-200/70">
                 {needed} more player{needed > 1 ? "s" : ""} needed before this event can start.
               </span>
             )}
             {!isPractice && needed <= 0 && locked && (
-              <span className="font-semibold text-[#10382b]">Field locked — minimum reached. Participants notified.</span>
+              <span className="font-semibold text-[#D7FF3F]">Field locked — minimum reached. Participants notified.</span>
             )}
             {isPractice && (
-              <span className="text-[#6b6a60]">Free practice event — Style Points rewards only.</span>
+              <span className="text-[#93A1B3]">Free practice event — Style Points rewards only.</span>
             )}
           </div>
           {regs.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
               {regs.map((r) => (
-                <span key={r.id} className="inline-flex items-center gap-1.5 rounded-lg border border-[#e2dccd] bg-[#fffdf8] py-1 pl-1 pr-2.5 text-xs font-medium text-[#4c4b43]">
+                <span key={r.id} className="inline-flex items-center gap-1.5 rounded-lg border border-[#e2dccd] bg-[#121821] py-1 pl-1 pr-2.5 text-xs font-medium text-[#93A1B3]">
                   <PlayerAvatar avatarKey={r.avatar_key} userId={Number(r.user_id)} label={`${r.display_name || r.username} avatar`} size={25} className="border border-white" />
                   @{r.username}
                 </span>
@@ -123,7 +123,7 @@ export default async function TournamentPage({
           {open &&
             (user ? (
               isRegistered ? (
-                <span className="rounded-lg border border-[#c3d6a5] bg-[#e7f0d9] px-4 py-2 text-sm font-bold text-[#2c5a1f]">
+                <span className="rounded-lg border border-[#D7FF3F]/40 bg-[#D7FF3F]/10 px-4 py-2 text-sm font-bold text-[#D7FF3F]">
                   Registered
                 </span>
               ) : (
@@ -139,17 +139,17 @@ export default async function TournamentPage({
                 Sign in to enter
               </Link>
             ))}
-          <div className="ml-auto rounded-lg border border-[#e2dccd] bg-[#f7f4ea] px-3.5 py-2 text-xs text-[#6b6a60]">
-            <span className="font-bold text-[#14171c]">Invitation link:</span>{" "}
-            <span className="break-all font-medium text-[#10382b]">{inviteUrl}</span>
+          <div className="ml-auto rounded-lg border border-[#e2dccd] bg-[#18212C] px-3.5 py-2 text-xs text-[#93A1B3]">
+            <span className="font-bold text-[#F5F7FA]">Invitation link:</span>{" "}
+            <span className="break-all font-medium text-[#D7FF3F]">{inviteUrl}</span>
           </div>
         </div>
 
         {showRoom && (
           <div className="mt-4 rounded-xl border border-[#b9d2c4] bg-[#dfece4] px-4 py-3 text-sm">
             <span className="font-bold text-[#1a5240]">In-game room details</span>{" "}
-            <span className="text-[#4c4b43]">(visible to registered participants only):</span>
-            <div className="mt-1 font-data font-semibold text-[#14171c]">
+            <span className="text-[#93A1B3]">(visible to registered participants only):</span>
+            <div className="mt-1 font-data font-semibold text-[#F5F7FA]">
               Room: {t.room_code} · Password: {t.room_password}
             </div>
           </div>
@@ -158,15 +158,15 @@ export default async function TournamentPage({
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="club-card p-5">
-          <h2 className="font-display text-[24px] leading-none text-[#14171c]">Prize distribution</h2>
+          <h2 className="font-display text-[24px] leading-none text-[#F5F7FA]">Prize distribution</h2>
           {!isPractice && structure.length > 0 ? (
             <>
-              <p className="mt-1 text-xs text-[#8b887b]">
+              <p className="mt-1 text-xs text-[#93A1B3]">
                 {locked ? "Final — field locked." : "Estimate — recalculates as players join; final when the field locks."}
               </p>
               <table className="mt-3 w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs text-[#8b887b]">
+                  <tr className="text-left text-xs text-[#93A1B3]">
                     <th className="pb-2 font-semibold">Place</th>
                     <th className="pb-2 font-semibold">Share</th>
                     <th className="pb-2 text-right font-semibold">Credits</th>
@@ -175,34 +175,34 @@ export default async function TournamentPage({
                 <tbody>
                   {allocs.map((a) => (
                     <tr key={a.place} className="border-t border-[#e7e1d3]">
-                      <td className="py-2 font-bold text-[#14171c]">#{a.place}</td>
-                      <td className="py-2 text-[#6b6a60]">{a.pct}%</td>
-                      <td className="py-2 text-right font-data font-bold tabular-nums text-[#6b4c18]">{a.amount}</td>
+                      <td className="py-2 font-bold text-[#F5F7FA]">#{a.place}</td>
+                      <td className="py-2 text-[#93A1B3]">{a.pct}%</td>
+                      <td className="py-2 text-right font-data font-bold tabular-nums text-amber-200">{a.amount}</td>
                     </tr>
                   ))}
-                  <tr className="border-t border-[#d6cfbe]">
-                    <td className="py-2 font-bold text-[#14171c]">Pool</td>
-                    <td className="py-2 text-[#6b6a60]">100%</td>
-                    <td className="py-2 text-right font-data font-bold tabular-nums text-[#10382b]">{pool}</td>
+                  <tr className="border-t border-white/10">
+                    <td className="py-2 font-bold text-[#F5F7FA]">Pool</td>
+                    <td className="py-2 text-[#93A1B3]">100%</td>
+                    <td className="py-2 text-right font-data font-bold tabular-nums text-[#D7FF3F]">{pool}</td>
                   </tr>
                 </tbody>
               </table>
             </>
           ) : (
-            <p className="mt-3 text-sm text-[#6b6a60]">
-              Practice event — rewards are <span className="font-semibold text-[#10382b]">Style Points only</span> for cosmetic items.
+            <p className="mt-3 text-sm text-[#93A1B3]">
+              Practice event — rewards are <span className="font-semibold text-[#D7FF3F]">Style Points only</span> for cosmetic items.
             </p>
           )}
         </div>
 
         <div className="club-card p-5">
-          <h2 className="font-display text-[24px] leading-none text-[#14171c]">Rules &amp; notes</h2>
-          <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#6b6a60]">{t.rules || "No extra rules provided."}</p>
-          <div className="mt-4 rounded-lg border border-[#e2dccd] bg-[#f7f4ea] px-3.5 py-2.5 text-xs text-[#6b6a60]">
-            <span className="font-bold text-[#14171c]">Game note:</span> {t.game_note}
+          <h2 className="font-display text-[24px] leading-none text-[#F5F7FA]">Rules &amp; notes</h2>
+          <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#93A1B3]">{t.rules || "No extra rules provided."}</p>
+          <div className="mt-4 rounded-lg border border-[#e2dccd] bg-[#18212C] px-3.5 py-2.5 text-xs text-[#93A1B3]">
+            <span className="font-bold text-[#F5F7FA]">Game note:</span> {t.game_note}
           </div>
-          <div className="mt-2 rounded-lg border border-[#e2dccd] bg-[#f7f4ea] px-3.5 py-2.5 text-xs text-[#6b6a60]">
-            <span className="font-bold text-[#14171c]">Minimum-player rule:</span> no paid event starts with fewer than 2 genuine human
+          <div className="mt-2 rounded-lg border border-[#e2dccd] bg-[#18212C] px-3.5 py-2.5 text-xs text-[#93A1B3]">
+            <span className="font-bold text-[#F5F7FA]">Minimum-player rule:</span> no paid event starts with fewer than 2 genuine human
             players — and this event&apos;s configured minimum of {t.min_players} always applies.
           </div>
         </div>

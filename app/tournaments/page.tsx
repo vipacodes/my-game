@@ -19,8 +19,8 @@ export default async function TournamentsPage() {
       <div className="club-enter club-rule flex flex-wrap items-end justify-between gap-3 pb-4 pt-5">
         <div>
           <p className="club-kicker">The schedule</p>
-          <h1 className="mt-2 font-display text-[40px] leading-none text-[#14171c] sm:text-[52px]">Tournaments</h1>
-          <p className="mt-2 text-sm text-[#6b6a60]">Brackets, leagues and one-night cups across every discipline.</p>
+          <h1 className="mt-2 font-display text-[40px] leading-none text-[#F5F7FA] sm:text-[52px]">Tournaments</h1>
+          <p className="mt-2 text-sm text-[#93A1B3]">Brackets, leagues and one-night cups across every discipline.</p>
         </div>
         <Link href="/create" className={btn.primary}>
           + Host an event
@@ -28,8 +28,8 @@ export default async function TournamentsPage() {
       </div>
 
       {rows.length === 0 && (
-        <div className="rounded-xl border border-dashed border-[#b8b09c] bg-[#fffdf8]/60 p-8 text-center text-sm text-[#6b6a60]">
-          No tournaments yet — host the first event.
+        <div className="rounded-xl border border-dashed border-white/20 bg-[#121821]/60 p-8 text-center text-sm text-[#93A1B3]">
+          No tournaments yet â€” host the first event.
         </div>
       )}
 
@@ -43,54 +43,54 @@ export default async function TournamentsPage() {
             <Link
               key={t.id}
               href={`/tournaments/${t.id}`}
-              className="club-card group overflow-hidden transition-colors hover:border-[#b8b09c]"
+              className="club-card group overflow-hidden transition-colors hover:border-white/20"
             >
-              <div className="flex items-center justify-between gap-2 border-b border-[#d6cfbe] bg-[#e9e4d6]/70 px-4 py-2.5">
-                <span className="truncate text-xs font-bold text-[#10382b]">{t.game_name}</span>
+              <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#121821]/70 px-4 py-2.5">
+                <span className="truncate text-xs font-bold text-[#D7FF3F]">{t.game_name}</span>
                 <StatusBadge state={t.state} />
               </div>
               <div className="p-4">
-                <h2 className="font-display text-[24px] leading-tight text-[#14171c] transition-colors group-hover:text-[#10382b]">
+                <h2 className="font-display text-[24px] leading-tight text-[#F5F7FA] transition-colors group-hover:text-[#D7FF3F]">
                   {t.title}
                 </h2>
-                <p className="mt-1 text-xs text-[#8b887b]">
-                  {t.format === "solo_practice" ? "Practice" : `${t.format} · team of ${t.team_size}`}
+                <p className="mt-1 text-xs text-[#93A1B3]">
+                  {t.format === "solo_practice" ? "Practice" : `${t.format} Â· team of ${t.team_size}`}
                 </p>
-                <div className="mt-1.5 flex items-center gap-1.5 text-xs text-[#6b6a60]">
+                <div className="mt-1.5 flex items-center gap-1.5 text-xs text-[#93A1B3]">
                   <PlayerAvatar avatarKey={t.host_avatar_key} userId={Number(t.host_id)} label={`Tournament host ${t.host} avatar`} size={23} />
                   <span>Hosted by @{t.host}</span>
                 </div>
 
                 <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-lg border border-[#e2dccd] bg-[#f7f4ea] px-2 py-2.5">
-                    <div className="font-data text-[17px] font-bold tabular-nums text-[#14171c]">
+                  <div className="rounded-lg border border-[#e2dccd] bg-[#18212C] px-2 py-2.5">
+                    <div className="font-data text-[17px] font-bold tabular-nums text-[#F5F7FA]">
                       {t.entry_fee === 0 ? "Free" : `${t.entry_fee} cr`}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-[#8b887b]">Entry fee</div>
+                    <div className="mt-0.5 text-[11px] text-[#93A1B3]">Entry fee</div>
                   </div>
-                  <div className="rounded-lg border border-[#e2cf9f] bg-[#f4e8c9] px-2 py-2.5">
-                    <div className="font-data text-[17px] font-bold tabular-nums text-[#6b4c18]">
-                      {t.entry_fee === 0 ? "—" : `${pool}`}
+                  <div className="rounded-lg border border-amber-200/30 bg-amber-300/10 px-2 py-2.5">
+                    <div className="font-data text-[17px] font-bold tabular-nums text-amber-200">
+                      {t.entry_fee === 0 ? "â€”" : `${pool}`}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-[#8a6a2e]">{locked ? "Prize pool" : "Pool so far"}</div>
+                    <div className="mt-0.5 text-[11px] text-amber-200/70">{locked ? "Prize pool" : "Pool so far"}</div>
                   </div>
-                  <div className="rounded-lg border border-[#e2dccd] bg-[#f7f4ea] px-2 py-2.5">
-                    <div className="font-data text-[17px] font-bold tabular-nums text-[#14171c]">
+                  <div className="rounded-lg border border-[#e2dccd] bg-[#18212C] px-2 py-2.5">
+                    <div className="font-data text-[17px] font-bold tabular-nums text-[#F5F7FA]">
                       {t.regs}/{t.capacity}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-[#8b887b]">Players</div>
+                    <div className="mt-0.5 text-[11px] text-[#93A1B3]">Players</div>
                   </div>
                 </div>
 
                 <div className="mt-3 flex items-center justify-between text-xs">
                   {!locked && needed > 0 && t.format !== "solo_practice" ? (
-                    <span className="font-semibold text-[#8a6a2e]">{needed} more players needed</span>
+                    <span className="font-semibold text-amber-200/70">{needed} more players needed</span>
                   ) : locked ? (
-                    <span className="font-semibold text-[#10382b]">Field locked</span>
+                    <span className="font-semibold text-[#D7FF3F]">Field locked</span>
                   ) : (
-                    <span className="text-[#6b6a60]">Open for registration</span>
+                    <span className="text-[#93A1B3]">Open for registration</span>
                   )}
-                  <span className="font-bold text-[#10382b]">Open event</span>
+                  <span className="font-bold text-[#D7FF3F]">Open event</span>
                 </div>
               </div>
             </Link>

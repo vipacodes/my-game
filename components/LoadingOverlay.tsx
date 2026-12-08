@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
  * Full-screen progress overlay shown while a server round-trip is in flight
  * (creating/joining/starting a match, board actions).
  */
-export function LoadingOverlay({ label = "Loading…" }: { label?: string }) {
+export function LoadingOverlay({ label = "Loadingâ€¦" }: { label?: string }) {
   const [pct, setPct] = useState(4);
 
   useEffect(() => {
@@ -24,16 +24,16 @@ export function LoadingOverlay({ label = "Loading…" }: { label?: string }) {
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-[#14171c]/55 backdrop-blur-sm">
-      <div className="w-72 space-y-4 rounded-xl border border-[#d6cfbe] bg-[#fffdf8] p-6 text-center shadow-xl">
+      <div className="w-72 space-y-4 rounded-xl border border-white/10 bg-[#121821] p-6 text-center shadow-xl">
         <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-[#e2dccd] border-t-[#10382b]" />
-        <p className="text-sm font-bold text-[#14171c]">{label}</p>
-        <div className="h-1.5 overflow-hidden rounded-full bg-[#e9e4d6]">
+        <p className="text-sm font-bold text-[#F5F7FA]">{label}</p>
+        <div className="h-1.5 overflow-hidden rounded-full bg-[#121821]">
           <div
             className="h-full rounded-full bg-[#10382b] transition-[width] duration-150 ease-out"
             style={{ width: `${pct}%` }}
           />
         </div>
-        <p className="font-data text-xs tabular-nums text-[#6b6a60]">{pct}%</p>
+        <p className="font-data text-xs tabular-nums text-[#93A1B3]">{pct}%</p>
       </div>
     </div>
   );

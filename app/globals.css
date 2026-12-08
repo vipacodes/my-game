@@ -2,47 +2,47 @@
 
 @theme {
   --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-dm-serif), Georgia, "Times New Roman", serif;
+  --font-display: var(--font-barlow-condensed), "Barlow Condensed", Impact, sans-serif;
   --font-data: var(--font-barlow-condensed), Impact, sans-serif;
 }
 
-/* ─────────────────────────────────────────────────────────────
-   ArenaHub — "Circuit Club"
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+   NUZEK GAMES â€” "Circuit Club"
    A members' games club printed like a tournament programme:
    chalk paper, felt green, ink, brass, and one signal lime.
-   ───────────────────────────────────────────────────────────── */
+   â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 :root {
-  color-scheme: light;
+  color-scheme: dark;
   --font-barlow: "Barlow", ui-sans-serif, system-ui, sans-serif;
   --font-barlow-condensed: "Barlow Condensed", Impact, sans-serif;
   --font-dm-serif: "DM Serif Display", Georgia, "Times New Roman", serif;
 
-  --paper: #f2efe6;
-  --paper-2: #e9e4d6;
-  --paper-3: #ded7c5;
-  --surface: #fffdf8;
+  --paper: #0b0f14;
+  --paper-2: #121821;
+  --paper-3: #18212c;
+  --surface: #121821;
 
-  --ink: #14171c;
-  --ink-2: #20242b;
-  --ink-3: #2c313a;
+  --ink: #f5f7fa;
+  --ink-2: #e8edf3;
+  --ink-3: #c7d0dc;
 
-  --muted: #6b6a60;
-  --muted-2: #8b887b;
+  --muted: #93a1b3;
+  --muted-2: #72808f;
 
-  --line: #d6cfbe;
-  --line-strong: #b8b09c;
+  --line: rgba(255, 255, 255, 0.12);
+  --line-strong: rgba(255, 255, 255, 0.22);
 
-  --pine: #10382b;
-  --pine-2: #1a5240;
+  --pine: #0e2a1f;
+  --pine-2: #174b39;
   --pine-3: #2b7159;
 
-  --lime: #c9f04b;
-  --lime-deep: #b2da31;
-  --brass: #c2944a;
-  --brass-soft: #f0dfb8;
-  --clay: #c9553a;
+  --lime: #d7ff3f;
+  --lime-deep: #b9e62e;
+  --brass: #e8b34b;
+  --brass-soft: rgba(232, 179, 75, 0.14);
+  --clay: #ff5c5c;
 
-  --radius: 14px;
+  --radius: 8px;
 }
 
 html,
@@ -53,15 +53,19 @@ body {
 
 body {
   background-image:
-    radial-gradient(52% 38% at 100% 0%, rgba(194, 148, 74, 0.12), transparent 72%),
-    radial-gradient(46% 34% at 0% 0%, rgba(16, 56, 43, 0.07), transparent 70%);
+    radial-gradient(52% 38% at 100% 0%, rgba(215, 255, 63, 0.05), transparent 72%),
+    radial-gradient(46% 34% at 0% 0%, rgba(57, 208, 255, 0.045), transparent 70%);
   background-repeat: no-repeat;
   background-attachment: fixed;
 }
 
 ::selection {
-  background: rgba(201, 240, 75, 0.6);
-  color: var(--ink);
+  background: rgba(215, 255, 63, 0.35);
+  color: #0b0f14;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
 }
 
 @layer components {
@@ -94,9 +98,7 @@ body {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow:
-    0 1px 0 rgba(20, 23, 28, 0.03),
-    0 24px 48px -44px rgba(20, 23, 28, 0.65);
+  box-shadow: 0 18px 40px -28px rgba(0, 0, 0, 0.8);
 }
 
 /* Dark felt panel for hero moments and closing calls to action. */
@@ -104,9 +106,9 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: calc(var(--radius) + 6px);
   background:
-    radial-gradient(110% 90% at 8% 0%, rgba(201, 240, 75, 0.13), transparent 54%),
-    radial-gradient(90% 90% at 100% 100%, rgba(43, 113, 89, 0.5), transparent 60%),
-    linear-gradient(155deg, #174b39 0%, #10382b 52%, #0a241c 100%);
+    radial-gradient(110% 90% at 8% 0%, rgba(215, 255, 63, 0.1), transparent 54%),
+    radial-gradient(90% 90% at 100% 100%, rgba(57, 208, 255, 0.08), transparent 60%),
+    linear-gradient(155deg, #121821 0%, #0d1218 52%, #0b0f14 100%);
   color: #f7f4e9;
 }
 
@@ -128,7 +130,7 @@ body {
 .club-field {
   width: 100%;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--surface);
   padding: 0.625rem 0.875rem;
   font-size: 0.875rem;
@@ -140,9 +142,9 @@ body {
   color: var(--muted-2);
 }
 .club-field:focus {
-  border-color: var(--pine-2);
-  background: #fff;
-  box-shadow: 0 0 0 3px rgba(26, 82, 64, 0.14);
+  border-color: var(--lime);
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: 0 0 0 3px rgba(215, 255, 63, 0.15);
 }
 
 /* Quiet outline action used beside the solid ink button. */
@@ -153,40 +155,51 @@ body {
   justify-content: center;
   gap: 0.4rem;
   border: 1px solid var(--line-strong);
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
   color: var(--ink);
   font-size: 0.8125rem;
   font-weight: 600;
   padding: 0.5rem 0.9rem;
-  transition: background 120ms ease, border-color 120ms ease;
+  transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;
 }
 .club-ghost:hover {
-  background: rgba(20, 23, 28, 0.05);
+  background: rgba(255, 255, 255, 0.06);
   border-color: var(--ink-3);
 }
+.club-ghost:active {
+  transform: translateY(1px) scale(0.98);
+}
+.club-ghost:disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
 
-/* Solid ink action. The default primary across the app. */
+/* Raised-panel action. Secondary emphasis on dark surfaces. */
 .club-solid {
   display: inline-flex;
   cursor: pointer;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border: 1px solid var(--ink);
-  border-radius: 10px;
-  background: var(--ink);
-  color: var(--paper);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  background: #18212c;
+  color: #f5f7fa;
   font-size: 0.8125rem;
   font-weight: 700;
   padding: 0.55rem 1rem;
-  transition: background 120ms ease, transform 90ms ease;
+  transition: background 140ms ease, transform 120ms ease, filter 120ms ease;
 }
 .club-solid:hover {
-  background: var(--ink-2);
+  background: #1f2a38;
 }
 .club-solid:active {
-  transform: translateY(1px);
+  transform: translateY(1px) scale(0.98);
+}
+.club-solid:disabled {
+  opacity: 0.55;
+  pointer-events: none;
 }
 
 /* Matchpoint action: reserved for the single most important action in view. */
@@ -196,37 +209,41 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border: 1px solid #a9d128;
-  border-radius: 10px;
+  border: 1px solid #b9e62e;
+  border-radius: 8px;
   background: var(--lime);
-  color: var(--ink);
+  color: #0b0f14;
   font-size: 0.8125rem;
   font-weight: 800;
   padding: 0.55rem 1rem;
-  transition: background 120ms ease, transform 90ms ease;
+  transition: background 140ms ease, transform 120ms ease, filter 120ms ease;
 }
 .club-matchpoint:hover {
   background: var(--lime-deep);
 }
 .club-matchpoint:active {
-  transform: translateY(1px);
+  transform: translateY(1px) scale(0.98);
+}
+.club-matchpoint:disabled {
+  opacity: 0.55;
+  pointer-events: none;
 }
 
-/* ── NUZEK dark surfaces (homepage shell + leaderboards) ── */
+/* â”€â”€ NUZEK dark surfaces (homepage shell + leaderboards) â”€â”€ */
 .nz-panel {
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: calc(var(--radius) + 6px);
   background:
-    radial-gradient(110% 90% at 8% 0%, rgba(201, 240, 75, 0.12), transparent 54%),
-    radial-gradient(90% 90% at 100% 100%, rgba(43, 113, 89, 0.38), transparent 60%),
-    linear-gradient(155deg, #131a16 0%, #0b0e0c 55%, #070908 100%);
-  color: #f4f6ee;
+    radial-gradient(110% 90% at 8% 0%, rgba(215, 255, 63, 0.09), transparent 54%),
+    radial-gradient(90% 90% at 100% 100%, rgba(57, 208, 255, 0.07), transparent 60%),
+    linear-gradient(155deg, #121821 0%, #0d1218 55%, #0b0f14 100%);
+  color: #f5f7fa;
 }
 .nz-card {
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--radius);
-  background: linear-gradient(180deg, #151a17, #0f120f);
-  color: #eef2e4;
+  background: linear-gradient(180deg, #121821, #0f141b);
+  color: #e9edf3;
   box-shadow: 0 24px 48px -44px rgba(0, 0, 0, 0.85);
 }
 .nz-rule {
@@ -235,7 +252,7 @@ body {
 .nz-field {
   width: 100%;
   border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 10px;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.06);
   padding: 0.625rem 0.875rem;
   font-size: 0.875rem;
@@ -257,7 +274,7 @@ body {
   justify-content: center;
   gap: 0.4rem;
   border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
   color: #f4f6ee;
   font-size: 0.8125rem;
@@ -271,7 +288,7 @@ body {
 }
 }
 
-/* ── one orchestrated page entrance ─────────────────────────── */
+/* â”€â”€ one orchestrated page entrance â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 @keyframes club-rise {
   from {
     opacity: 0;
@@ -313,10 +330,37 @@ body {
 
 /* Tactile press feedback for tappable UI. */
 @utility press {
-  transition: transform 90ms ease;
+  transition: transform 120ms ease, filter 120ms ease;
   &:active {
-    transform: scale(0.96);
+    transform: translateY(1px) scale(0.97);
   }
+}
+
+/* NUZEK launch/route loading */
+@keyframes nz-load {
+  from {
+    width: 6%;
+  }
+  to {
+    width: 94%;
+  }
+}
+@utility animate-nz-load {
+  animation: nz-load 1.15s cubic-bezier(0.22, 0.8, 0.28, 1) forwards;
+}
+@keyframes nz-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@utility nz-spinner {
+  display: inline-block;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 9999px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-top-color: currentColor;
+  animation: nz-spin 0.7s linear infinite;
 }
 
 @keyframes tp-pop {
@@ -432,7 +476,7 @@ body {
   animation: gr-swap-back var(--swap-back-dur, 240ms) ease-in-out;
 }
 
-/* Matched gem pops in its own colour while gravity starts after POP_LEAD_MS —
+/* Matched gem pops in its own colour while gravity starts after POP_LEAD_MS â€”
    like the reference removing candy immediately while its 0.3s explosion runs. */
 @keyframes gr-gem-pop {
   0% { transform: scale(1); opacity: 1; }

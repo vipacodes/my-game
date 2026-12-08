@@ -17,7 +17,7 @@ import { PENALTY_REVEAL_MS, penaltyBallAt } from "@/lib/games/penalty";
  *
  * The trajectory is animated with the same penaltyBallAt() the server uses to
  * resolve the kick, so everyone watches the identical flight. Outcomes are
- * never computed here — the board only renders the server's phase machine.
+ * never computed here â€” the board only renders the server's phase machine.
  */
 
 type Pt = { x: number; y: number };
@@ -36,7 +36,7 @@ const SPOT_K: Pt = { x: 500, y: 162 };
 const CROWD = Array.from({ length: 120 }, (_, i) => ({
   x: (i * 97 + 13) % 1000,
   y: 5 + ((i * 53) % 50),
-  c: ["#c9f04b", "#f2efe6", "#c2944a", "#8fb8a5", "#e07856", "#f2efe6"][i % 6],
+  c: ["#D7FF3F", "#f2efe6", "#c2944a", "#8fb8a5", "#e07856", "#f2efe6"][i % 6],
   r: 1.7 + (i % 3) * 0.8,
   o: 0.22 + (i % 4) * 0.13,
 }));
@@ -113,15 +113,15 @@ function KeeperFigure({
         <rect x="-24" y="-98" width="48" height="26" rx="9" fill="#14171c" />
         {/* torso */}
         <rect x="-27" y="-158" width="54" height="68" rx="17" fill={kit} />
-        <rect x="-27" y="-126" width="54" height="7" fill="#c9f04b" opacity="0.85" />
+        <rect x="-27" y="-126" width="54" height="7" fill="#D7FF3F" opacity="0.85" />
         {/* head */}
         <circle cx="0" cy="-172" r="13" fill="#d9a066" />
         <path d="M-13 -172 A13 13 0 0 1 13 -172 Z" fill="#20242b" />
         {/* arms + gloves */}
         <path d={`M-23 -146 L${gloveL.x} ${gloveL.y}`} stroke={kit} strokeWidth="10" strokeLinecap="round" />
         <path d={`M23 -146 L${gloveR.x} ${gloveR.y}`} stroke={kit} strokeWidth="10" strokeLinecap="round" />
-        <circle cx={gloveL.x} cy={gloveL.y} r="9.5" fill="#c9f04b" stroke="#14171c" strokeWidth="2.5" />
-        <circle cx={gloveR.x} cy={gloveR.y} r="9.5" fill="#c9f04b" stroke="#14171c" strokeWidth="2.5" />
+        <circle cx={gloveL.x} cy={gloveL.y} r="9.5" fill="#D7FF3F" stroke="#14171c" strokeWidth="2.5" />
+        <circle cx={gloveR.x} cy={gloveR.y} r="9.5" fill="#D7FF3F" stroke="#14171c" strokeWidth="2.5" />
       </g>
     </g>
   );
@@ -160,7 +160,7 @@ function StrikerFigure({
           9
         </text>
       ) : (
-        <rect x="-27" y="-150" width="54" height="6" fill="#c9f04b" opacity="0.8" />
+        <rect x="-27" y="-150" width="54" height="6" fill="#D7FF3F" opacity="0.8" />
       )}
       {/* arms */}
       <path d="M-25 -156 L-44 -108" stroke={backView ? "#d9a066" : "#10382b"} strokeWidth="10" strokeLinecap="round" />
@@ -213,7 +213,7 @@ function CrowdBand() {
         fontFamily="'Barlow Condensed', sans-serif"
         fontWeight="700"
       >
-        ARENAHUB · PENALTY DUEL
+        ARENAHUB Â· PENALTY DUEL
       </text>
     </g>
   );
@@ -395,8 +395,8 @@ export function PenaltyBoard({
 
   if (!gs) {
     return (
-      <div className="mx-auto grid min-h-64 max-w-3xl place-items-center rounded-2xl border border-[#d6cfbe] bg-[#fffdf8] text-sm text-[#6b6a60]">
-        The teams are walking out…
+      <div className="mx-auto grid min-h-64 max-w-3xl place-items-center rounded-2xl border border-white/10 bg-[#121821] text-sm text-[#93A1B3]">
+        The teams are walking outâ€¦
       </div>
     );
   }
@@ -515,7 +515,7 @@ export function PenaltyBoard({
       : strikerToPlane(drag.cur)
     : null;
   // Power comes from how far you pull/flick from where your finger landed:
-  // a short pull places the shot, a long flick rockets it — the aim point
+  // a short pull places the shot, a long flick rockets it â€” the aim point
   // itself stays wherever you release.
   const dragPower = drag
     ? clamp(Math.hypot(drag.cur.x - drag.start.x, drag.cur.y - drag.start.y) / 320, 0.15, 1)
@@ -542,7 +542,7 @@ export function PenaltyBoard({
     try {
       (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
     } catch {
-      /* synthetic or already-released pointer — drag still tracks via move/up */
+      /* synthetic or already-released pointer â€” drag still tracks via move/up */
     }
     const start = clientToScene(e);
     const kind = canShoot || (phase === "ready" && myRole === "shooter") ? "shoot" : phase === "ready" ? "ready" : "save";
@@ -583,7 +583,7 @@ export function PenaltyBoard({
     setDrag(null);
     if (kind === "shoot") {
       const power = clamp(Math.hypot(finalPt.x - drag.start.x, finalPt.y - drag.start.y) / 320, 0.15, 1);
-      if (phase !== "ready" && power < 0.18) return; // tapped without pulling — ignore as a kick
+      if (phase !== "ready" && power < 0.18) return; // tapped without pulling â€” ignore as a kick
       if (phase === "ready") {
         // Countdown release only stores the aim for the coming kick.
         setKbAim({ x: clamp(plane.x, -0.35, 1.35), y: clamp(plane.y, -0.3, 1.3) });
@@ -633,15 +633,15 @@ export function PenaltyBoard({
   const oppName = (myRole === "shooter" ? keeperP : kickerP)?.name ?? "your opponent";
   let instruction = "";
   if (phase === "ready") {
-    if (myRole === "keeper") instruction = "Taking guard — shuffle along your line, then dive as the ball flies.";
-    else if (myRole === "shooter") instruction = "Get set — line up your shot now, strike when the clock starts.";
-    else instruction = `${kickerP?.name ?? "The striker"} is getting set…`;
+    if (myRole === "keeper") instruction = "Taking guard â€” shuffle along your line, then dive as the ball flies.";
+    else if (myRole === "shooter") instruction = "Get set â€” line up your shot now, strike when the clock starts.";
+    else instruction = `${kickerP?.name ?? "The striker"} is getting setâ€¦`;
   } else if (phase === "aim") {
-    if (myRole === "shooter") instruction = "Your kick — drag toward your corner: short pull places it, long flick rockets it. Release to shoot.";
-    else if (myRole === "keeper") instruction = `${oppName} is lining up… get set, then dive as the ball flies.`;
-    else instruction = `${kickerP?.name ?? "The striker"} is lining up…`;
+    if (myRole === "shooter") instruction = "Your kick â€” drag toward your corner: short pull places it, long flick rockets it. Release to shoot.";
+    else if (myRole === "keeper") instruction = `${oppName} is lining upâ€¦ get set, then dive as the ball flies.`;
+    else instruction = `${kickerP?.name ?? "The striker"} is lining upâ€¦`;
   } else if (phase === "flight") {
-    instruction = myRole === "keeper" ? "Shot away — swipe to dive!" : "Shot away!";
+    instruction = myRole === "keeper" ? "Shot away â€” swipe to dive!" : "Shot away!";
   } else if (phase === "reveal" && lastKick) {
     instruction = lastKick.reason;
   } else if (phase === "finished") {
@@ -677,24 +677,24 @@ export function PenaltyBoard({
       <style>{`@keyframes pen-count { 0% { transform: scale(1.7) rotate(-4deg); opacity: 0; } 30% { opacity: 1; } 100% { transform: scale(0.94) rotate(-3deg); opacity: 0.95; } }`}</style>
       {/* scorebug */}
       <div className="club-card overflow-hidden">
-        <div className="flex items-center justify-between gap-2 border-b border-[#d6cfbe] bg-[#f2efe6] px-3 py-3 sm:px-5">
+        <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#0B0F14] px-3 py-3 sm:px-5">
           <ScoreSide player={players[0]} points={points[0]} stats={stats[0]} align="left" />
           <div className="flex shrink-0 flex-col items-center px-1 text-center">
             <span className="club-kicker">
               {gs.suddenDeath ? "Sudden death" : phase === "finished" ? "Full time" : "Penalty shootout"}
             </span>
-            <span className="mt-1 font-data text-[11px] font-bold tabular-nums text-[#14171c] sm:text-xs">
-              {String(points[0]).padStart(2, "0")} <span className="text-[#6b6a60]">–</span> {String(points[1]).padStart(2, "0")}
+            <span className="mt-1 font-data text-[11px] font-bold tabular-nums text-[#F5F7FA] sm:text-xs">
+              {String(points[0]).padStart(2, "0")} <span className="text-[#93A1B3]">â€“</span> {String(points[1]).padStart(2, "0")}
             </span>
-            <span className="text-[10px] tracking-wide text-[#6b6a60]">
+            <span className="text-[10px] tracking-wide text-[#93A1B3]">
               Kick {kickIndex + 1} of {totalKicks}{gs.suddenDeath ? "+" : ""}
-              {gs.kicksPerPlayer ? ` · ${gs.kicksPerPlayer} each` : ""}
+              {gs.kicksPerPlayer ? ` Â· ${gs.kicksPerPlayer} each` : ""}
             </span>
           </div>
           <ScoreSide player={players[1]} points={points[1]} stats={stats[1]} align="right" />
         </div>
 
-        <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 border-b border-[#d6cfbe] bg-[#f2efe6]/60 px-3 py-2.5 sm:px-5">
+        <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 border-b border-white/10 bg-[#0B0F14]/60 px-3 py-2.5 sm:px-5">
           {[0, 1].map((seat) => {
             const isKicker = gs.kicker === seat;
             const isKeeper = gs.keeper === seat;
@@ -702,14 +702,14 @@ export function PenaltyBoard({
             const slots = Math.max(gs.kicksPerPlayer ?? 5, atk.length);
             return (
               <div key={seat} className={seat === 1 ? "col-span-3 grid grid-cols-subgrid items-center gap-3" : "contents"}>
-                <span className={`text-[9px] font-bold tracking-[0.14em] ${seat === 0 ? "text-[#10382b]" : "text-[#1a5240]"}`}>
-                  {phase === "finished" ? "FT" : isKicker ? (myRole === "shooter" && seat === mySeatOf(view) ? "YOU SHOOT" : "SHOOTING") : isKeeper ? (myRole === "keeper" && seat === mySeatOf(view) ? "YOU KEEP" : "IN GOAL") : "—"}
+                <span className={`text-[9px] font-bold tracking-[0.14em] ${seat === 0 ? "text-[#D7FF3F]" : "text-[#1a5240]"}`}>
+                  {phase === "finished" ? "FT" : isKicker ? (myRole === "shooter" && seat === mySeatOf(view) ? "YOU SHOOT" : "SHOOTING") : isKeeper ? (myRole === "keeper" && seat === mySeatOf(view) ? "YOU KEEP" : "IN GOAL") : "â€”"}
                 </span>
                 <div className="flex min-w-0 items-center justify-center gap-1.5" aria-label={`Scoring kicks for ${playerAt(seat)?.name ?? "player"}`}>
                   {Array.from({ length: slots }).map((_, i) => {
                     const k = atk[i];
                     if (!k) {
-                      return <span key={i} className="grid h-5 w-5 place-items-center rounded-full border border-[#b8b09c] bg-transparent" aria-hidden />;
+                      return <span key={i} className="grid h-5 w-5 place-items-center rounded-full border border-white/20 bg-transparent" aria-hidden />;
                     }
                     const scored = k.outcome === "goal";
                     return (
@@ -717,14 +717,14 @@ export function PenaltyBoard({
                         key={k.number}
                         title={`Kick ${k.number}: ${k.reason}`}
                         aria-label={`Kick ${k.number}: ${k.reason}`}
-                        className={`grid h-5 w-5 place-items-center rounded-full border text-[9px] font-bold ${scored ? "border-[#10382b] bg-[#7ac74f] text-[#10382b]" : "border-[#8c3520] bg-[#c9553a] text-white"}`}
+                        className={`grid h-5 w-5 place-items-center rounded-full border text-[9px] font-bold ${scored ? "border-[#10382b] bg-[#7ac74f] text-[#D7FF3F]" : "border-[#8c3520] bg-[#c9553a] text-white"}`}
                       >
-                        {scored ? "✓" : "✕"}
+                        {scored ? "âœ“" : "âœ•"}
                       </span>
                     );
                   })}
                 </div>
-                <span className="text-right font-data text-[10px] tabular-nums text-[#6b6a60]">{atk.length}/{gs.kicksPerPlayer ?? 5}</span>
+                <span className="text-right font-data text-[10px] tabular-nums text-[#93A1B3]">{atk.length}/{gs.kicksPerPlayer ?? 5}</span>
               </div>
             );
           })}
@@ -807,14 +807,14 @@ export function PenaltyBoard({
                 <path
                   d={`M ${spot.x} ${spot.y} Q ${(spot.x + aimScreen.x) / 2} ${Math.min(spot.y, aimScreen.y) - 120} ${aimScreen.x} ${aimScreen.y}`}
                   fill="none"
-                  stroke={aimInside ? "#c9f04b" : "#e07856"}
+                  stroke={aimInside ? "#D7FF3F" : "#e07856"}
                   strokeWidth={keeperCam ? 7 : 5}
                   strokeLinecap="round"
                   strokeDasharray="1 16"
                   opacity="0.95"
                 />
-                <circle cx={aimScreen.x} cy={aimScreen.y} r={keeperCam ? 26 : 18} fill="none" stroke={aimInside ? "#c9f04b" : "#e07856"} strokeWidth="4" />
-                <circle cx={aimScreen.x} cy={aimScreen.y} r="4" fill={aimInside ? "#c9f04b" : "#e07856"} />
+                <circle cx={aimScreen.x} cy={aimScreen.y} r={keeperCam ? 26 : 18} fill="none" stroke={aimInside ? "#D7FF3F" : "#e07856"} strokeWidth="4" />
+                <circle cx={aimScreen.x} cy={aimScreen.y} r="4" fill={aimInside ? "#D7FF3F" : "#e07856"} />
               </g>
             ) : null}
 
@@ -830,7 +830,7 @@ export function PenaltyBoard({
           </svg>
           {phase === "flight" && flight ? (
             <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-[#14171c]/80 px-3 py-1.5 backdrop-blur-[2px]">
-              <span aria-hidden className="text-sm leading-none text-[#c9f04b]">⚡</span>
+              <span aria-hidden className="text-sm leading-none text-[#D7FF3F]">âš¡</span>
               <span className="font-data text-sm font-bold tabular-nums leading-none text-white">
                 {Math.round(55 + flight.power * 75)} km/h
               </span>
@@ -876,13 +876,13 @@ export function PenaltyBoard({
         </div>
 
         {/* instruction + clocks */}
-        <div className="flex flex-col gap-2 border-t border-[#d6cfbe] bg-[#f2efe6] px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="flex flex-col gap-2 border-t border-white/10 bg-[#0B0F14] px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div className="flex min-w-0 items-center gap-2">
-            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border text-xs font-bold ${myRole === "shooter" ? "border-[#1a5240]/40 bg-[#1a5240]/10 text-[#10382b]" : myRole === "keeper" ? "border-[#c2944a]/40 bg-[#f0dfb8] text-[#7a5c1f]" : "border-[#d6cfbe] bg-[#fffdf8] text-[#6b6a60]"}`}>
-              {myRole === "shooter" ? "⚽" : myRole === "keeper" ? "🧤" : "·"}
+            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border text-xs font-bold ${myRole === "shooter" ? "border-[#1a5240]/40 bg-[#1a5240]/10 text-[#D7FF3F]" : myRole === "keeper" ? "border-[#c2944a]/40 bg-amber-200/10 text-[#7a5c1f]" : "border-white/10 bg-[#121821] text-[#93A1B3]"}`}>
+              {myRole === "shooter" ? "âš½" : myRole === "keeper" ? "ðŸ§¤" : "Â·"}
             </span>
             <div className="min-w-0">
-              <p className="truncate font-display text-sm text-[#14171c]">
+              <p className="truncate font-display text-sm text-[#F5F7FA]">
                 {phase === "finished"
                   ? "Full time"
                   : myRole === "shooter"
@@ -891,7 +891,7 @@ export function PenaltyBoard({
                       ? "You keep"
                       : "Penalty shootout"}
               </p>
-              <p className="mt-0.5 text-[10px] leading-snug text-[#6b6a60]" aria-live="polite">
+              <p className="mt-0.5 text-[10px] leading-snug text-[#93A1B3]" aria-live="polite">
                 {instruction}
               </p>
             </div>
@@ -899,23 +899,23 @@ export function PenaltyBoard({
           <div className="flex shrink-0 items-center gap-2">
             {canShoot ? (
               <div className="flex items-center gap-2" aria-label={`Shot power ${Math.round(shownPower * 100)} percent`}>
-                <span className="font-data text-[10px] font-bold tracking-wide text-[#6b6a60]">POWER</span>
-                <span className="h-2.5 w-28 overflow-hidden rounded-full border border-[#d6cfbe] bg-[#fffdf8]">
+                <span className="font-data text-[10px] font-bold tracking-wide text-[#93A1B3]">POWER</span>
+                <span className="h-2.5 w-28 overflow-hidden rounded-full border border-white/10 bg-[#121821]">
                   <span
                     className="block h-full transition-[width] duration-75"
                     style={{
                       width: `${Math.round(clamp(shownPower, 0, 1) * 100)}%`,
-                      background: shownPower > 0.8 ? "#c9553a" : shownPower > 0.5 ? "#c9f04b" : "#10382b",
+                      background: shownPower > 0.8 ? "#c9553a" : shownPower > 0.5 ? "#D7FF3F" : "#10382b",
                     }}
                   />
                 </span>
-                <span className="font-data text-xs font-bold tabular-nums text-[#14171c]">{Math.round(shownPower * 100)}%</span>
+                <span className="font-data text-xs font-bold tabular-nums text-[#F5F7FA]">{Math.round(shownPower * 100)}%</span>
               </div>
             ) : null}
             {phase === "aim" ? (
               <div className="flex items-center gap-2" aria-label="Time to take the kick">
-                <span className="font-data text-xs font-bold tabular-nums text-[#14171c]">{Math.ceil(aimRemaining / 1000)}s</span>
-                <span className="h-2.5 w-20 overflow-hidden rounded-full border border-[#d6cfbe] bg-[#fffdf8]">
+                <span className="font-data text-xs font-bold tabular-nums text-[#F5F7FA]">{Math.ceil(aimRemaining / 1000)}s</span>
+                <span className="h-2.5 w-20 overflow-hidden rounded-full border border-white/10 bg-[#121821]">
                   <span className="block h-full bg-[#10382b]" style={{ width: `${aimPct}%` }} />
                 </span>
               </div>
@@ -924,9 +924,9 @@ export function PenaltyBoard({
         </div>
       </div>
 
-      <p className="px-1 text-center text-[11px] leading-relaxed text-[#8b887b]">
-        Drag toward your corner: short pull = placed shot, long flick = power, release to shoot · Keepers: track the ball and dive with your finger as it flies ·
-        Keyboard: arrow keys aim, Shift+↑/↓ power, Enter strikes or dives
+      <p className="px-1 text-center text-[11px] leading-relaxed text-[#93A1B3]">
+        Drag toward your corner: short pull = placed shot, long flick = power, release to shoot Â· Keepers: track the ball and dive with your finger as it flies Â·
+        Keyboard: arrow keys aim, Shift+â†‘/â†“ power, Enter strikes or dives
       </p>
     </div>
   );
@@ -952,12 +952,12 @@ function ScoreSide({
     <div className={`flex min-w-0 items-center gap-2 ${align === "right" ? "flex-row-reverse text-right" : ""}`}>
       <PlayerAvatar avatarKey={player?.avatarKey} userId={player?.userId} size={34} />
       <span className="min-w-0">
-        <span className="block max-w-[120px] truncate text-xs font-bold text-[#14171c] sm:max-w-[170px] sm:text-sm">{name}</span>
-        <span className="block text-[10px] tabular-nums text-[#6b6a60]">
-          {stats.goals} scored · {stats.saves} saved · {stats.misses} missed
+        <span className="block max-w-[120px] truncate text-xs font-bold text-[#F5F7FA] sm:max-w-[170px] sm:text-sm">{name}</span>
+        <span className="block text-[10px] tabular-nums text-[#93A1B3]">
+          {stats.goals} scored Â· {stats.saves} saved Â· {stats.misses} missed
         </span>
       </span>
-      <span className="font-data text-2xl font-bold tabular-nums leading-none text-[#14171c] sm:text-3xl">{points}</span>
+      <span className="font-data text-2xl font-bold tabular-nums leading-none text-[#F5F7FA] sm:text-3xl">{points}</span>
     </div>
   );
 }

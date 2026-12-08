@@ -36,15 +36,15 @@ function chessViewForward(cur: View, next: View, forceAuthoritative = false): Vi
   const cm = cur.gameState?.moves;
   const nm = next.gameState?.moves;
   if (!Array.isArray(cm) || !Array.isArray(nm)) return next;
-  // A practice takeback legitimately shrinks the move list — detect it by the
+  // A practice takeback legitimately shrinks the move list â€” detect it by the
   // monotonic undo counter instead of the move count.
   if ((next.gameState?.undoSeq ?? 0) > (cur.gameState?.undoSeq ?? 0)) return next;
-  if (nm.length < cm.length) return cur; // stale snapshot — keep the truth
+  if (nm.length < cm.length) return cur; // stale snapshot â€” keep the truth
   if (nm.length === cm.length) {
     // Equal move counts: the optimistic board paints a pending move WITHOUT
     // appending to the list, so a poll that left before the action arrived
     // carries the same count but an older last move. Repainting over it snaps
-    // the piece back — the twitch. Only accept a same-count snapshot whose
+    // the piece back â€” the twitch. Only accept a same-count snapshot whose
     // last move is at least as new as the one on screen.
     const ck = cur.gameState?.lastMove ? `${cur.gameState.lastMove.from}-${cur.gameState.lastMove.to}` : "";
     const nk = next.gameState?.lastMove ? `${next.gameState.lastMove.from}-${next.gameState.lastMove.to}` : "";
@@ -219,7 +219,7 @@ export function GameClient({
    * Monotonic action counter. Every user action bumps it, so any view that
    * was fetched BEFORE the action (a poll in flight, or an out-of-order POST
    * answer) is recognised as stale on arrival and dropped instead of
-   * clobbering the optimistic board — the cause of forward/back/forward
+   * clobbering the optimistic board â€” the cause of forward/back/forward
    * jumps.
    */
   const actionSeq = useRef(0);
@@ -383,7 +383,7 @@ export function GameClient({
       return data;
     } catch (error) {
       const timedOut = error instanceof Error && error.name === "AbortError";
-      setError(timedOut ? "That action took too long. Reconnecting to the match…" : "Network error — please try again.");
+      setError(timedOut ? "That action took too long. Reconnecting to the matchâ€¦" : "Network error â€” please try again.");
       sfx.invalid();
       return null;
     } finally {
@@ -427,7 +427,7 @@ export function GameClient({
 
   /**
    * Practice chess: rewind the last move (and the bot's reply to it). The
-   * server is authoritative — no optimistic transform — but we bump the action
+   * server is authoritative â€” no optimistic transform â€” but we bump the action
    * seq first so an in-flight poll carrying the pre-undo board cannot land
    * after the answer and paint the moved position back over the rewind.
    */
@@ -488,7 +488,7 @@ export function GameClient({
         <header className="flex shrink-0 items-center gap-2 border-b border-white/10 px-1 py-1.5">
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-xs font-black uppercase tracking-[0.12em] text-white">
-              {view.isPractice ? "Chess · Practice" : view.title}
+              {view.isPractice ? "Chess Â· Practice" : view.title}
             </h1>
             <p className="truncate text-[10px] text-zinc-400">
               {view.isPractice
@@ -496,9 +496,9 @@ export function GameClient({
                   ? "Check"
                   : practiceTurn
                     ? "Your move"
-                    : "House bot thinking…"
+                    : "House bot thinkingâ€¦"
                 : view.entryFee > 0
-                  ? `Live match · ${view.entryFee} entry`
+                  ? `Live match Â· ${view.entryFee} entry`
                   : "Live match"}
             </p>
           </div>
@@ -535,7 +535,7 @@ export function GameClient({
               if (next) sfx.tap();
             }}
             className="press grid h-8 w-8 shrink-0 place-items-center rounded-full border border-zinc-700 bg-zinc-900 text-zinc-200"
-            aria-label={soundOn ? "Sound on — tap to mute" : "Sound off — tap to unmute"}
+            aria-label={soundOn ? "Sound on â€” tap to mute" : "Sound off â€” tap to unmute"}
             title={soundOn ? "Sound on" : "Sound off"}
           >
             {soundOn ? (
@@ -563,7 +563,7 @@ export function GameClient({
               {view.isPractice ? <span className="ml-1.5 text-[10px] font-bold text-amber-300">Practice</span> : null}
             </h1>
             <p className="truncate text-[10px] leading-tight text-zinc-500">
-              {view.isPractice ? "House bot" : view.entryFee > 0 ? `Live · ${view.entryFee} entry` : "Live match"} · 8×12
+              {view.isPractice ? "House bot" : view.entryFee > 0 ? `Live Â· ${view.entryFee} entry` : "Live match"} Â· 8Ã—12
               score attack
             </p>
           </div>
@@ -576,7 +576,7 @@ export function GameClient({
               if (v) sfx.tap();
             }}
             className="press grid h-8 w-8 shrink-0 place-items-center rounded-full border border-zinc-700 bg-zinc-900 text-zinc-300"
-            aria-label={soundOn ? "Sound on — tap to mute" : "Sound off — tap to unmute"}
+            aria-label={soundOn ? "Sound on â€” tap to mute" : "Sound off â€” tap to unmute"}
           >
             {soundOn ? (
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -636,8 +636,8 @@ export function GameClient({
           </span>
           <div className="min-w-0 flex-1 basis-[calc(100%-3.75rem)] sm:basis-auto">
             <h1 className="truncate text-lg font-bold text-white">{view.title}</h1>
-            <p className="truncate text-xs text-zinc-500" title={`${view.gameName} · ${view.gameTagline}`}>
-              {view.gameName} · {view.gameTagline}
+            <p className="truncate text-xs text-zinc-500" title={`${view.gameName} Â· ${view.gameTagline}`}>
+              {view.gameName} Â· {view.gameTagline}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -649,7 +649,7 @@ export function GameClient({
                 if (v) sfx.tap();
               }}
               className="press grid h-7 w-7 place-items-center rounded-full border border-zinc-700 bg-zinc-900 text-xs"
-              aria-label={soundOn ? "Sound on — tap to mute" : "Sound off — tap to unmute"}
+              aria-label={soundOn ? "Sound on â€” tap to mute" : "Sound off â€” tap to unmute"}
               title={soundOn ? "Sound on" : "Sound off"}
             >
               {soundOn ? (
@@ -668,14 +668,14 @@ export function GameClient({
             <StatusPill state={state} />
             {view.isPractice ? (
               <span className="rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold text-amber-300">
-                Practice · house bot
+                Practice Â· house bot
               </span>
             ) : view.entryFee > 0 ? (
               <span className="rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1 text-[11px] text-zinc-300">
-                Entry {view.entryFee} ·{" "}
+                Entry {view.entryFee} Â·{" "}
                 {((view.prizeStructure ?? []) as any[])
                   .map((x) => `#${x.place} ${x.pct}%`)
-                  .join(" · ") || "Winner takes all"}
+                  .join(" Â· ") || "Winner takes all"}
               </span>
             ) : (
               <span className="rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1 text-[11px] text-zinc-400">
@@ -699,7 +699,7 @@ export function GameClient({
                 void post({ op: "set-difficulty", difficulty: d });
               }}
             />
-            <span className="text-[11px] text-zinc-500">House-bot level — applies from its next move.</span>
+            <span className="text-[11px] text-zinc-500">House-bot level â€” applies from its next move.</span>
           </div>
         )}
 
@@ -709,7 +709,7 @@ export function GameClient({
               <button
                 onClick={() => {
                   if (view.entryFee > 0) setJoinConfirmOpen(true);
-                  else void post({ op: "join" }, "Joining match…");
+                  else void post({ op: "join" }, "Joining matchâ€¦");
                 }}
                 disabled={sending}
                 className="press rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:opacity-50"
@@ -719,7 +719,7 @@ export function GameClient({
             )}
             {view.canStart && (
               <button
-                onClick={() => post({ op: "start" }, "Starting match…")}
+                onClick={() => post({ op: "start" }, "Starting matchâ€¦")}
                 disabled={sending}
                 className="press rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:opacity-50"
               >
@@ -733,7 +733,7 @@ export function GameClient({
             )}
             {mySeat !== null && !view.canStart && (
               <p className="text-sm text-zinc-400">
-                Waiting for the host to start · {view.players.length}/{view.maxPlayers} players
+                Waiting for the host to start Â· {view.players.length}/{view.maxPlayers} players
               </p>
             )}
             {!signedIn && (
@@ -751,7 +751,7 @@ export function GameClient({
       )}
       {reconnecting && (
         <div className="mx-2 mt-1 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs text-amber-100" role="status">
-          Connection interrupted — reconnecting to the match. Your last board state is preserved.
+          Connection interrupted â€” reconnecting to the match. Your last board state is preserved.
         </div>
       )}
       {immersive && error && (
@@ -885,7 +885,7 @@ export function GameClient({
               onRematch={() => {
                 setChatOpen(false);
                 setResignConfirmOpen(false);
-                void post({ op: "rematch" }, "Rematching…");
+                void post({ op: "rematch" }, "Rematchingâ€¦");
               }}
             />
           )}
@@ -918,8 +918,8 @@ export function GameClient({
                         <span className="block truncate text-sm font-semibold text-zinc-100">{p.name}</span>
                         <span className="block text-[10px] uppercase tracking-wider text-zinc-500">
                           Seat {idx + 1}
-                          {p.userId === me?.userId ? " · you" : ""}
-                          {view.isPractice && p.userId !== me?.userId ? " · house bot" : ""}
+                          {p.userId === me?.userId ? " Â· you" : ""}
+                          {view.isPractice && p.userId !== me?.userId ? " Â· house bot" : ""}
                         </span>
                       </span>
                       {view.winnerUserId === p.userId && (
@@ -933,7 +933,7 @@ export function GameClient({
                     </li>
                   ))}
                   {(!view.players || view.players.length === 0) && (
-                    <li className="px-4 py-3 text-xs text-zinc-500">Waiting for players…</li>
+                    <li className="px-4 py-3 text-xs text-zinc-500">Waiting for playersâ€¦</li>
                   )}
                 </ul>
               </section>
@@ -1052,11 +1052,11 @@ export function GameClient({
                 disabled={sending}
                 onClick={() => {
                   setJoinConfirmOpen(false);
-                  void post({ op: "join", confirmedFee: Number(view.entryFee) }, "Joining match…");
+                  void post({ op: "join", confirmedFee: Number(view.entryFee) }, "Joining matchâ€¦");
                 }}
                 className="press rounded-xl border border-emerald-300/30 bg-emerald-500 px-4 py-3 text-sm font-black text-emerald-950 shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-400 disabled:cursor-wait disabled:opacity-50"
               >
-                Confirm &amp; join · {view.entryFee} credits
+                Confirm &amp; join Â· {view.entryFee} credits
               </button>
             </div>
           </section>
@@ -1167,8 +1167,8 @@ function WaitingRoom({ view }: { view: View }) {
         <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-zinc-400">
           {view.players?.length ?? 0} of {view.maxPlayers} seats filled
           {view.players?.length < Math.min(2, view.maxPlayers)
-            ? " · waiting for players"
-            : " · waiting for the host to start"}
+            ? " Â· waiting for players"
+            : " Â· waiting for the host to start"}
         </p>
         {view.players?.length > 0 && (
           <div className="mx-auto mt-4 flex max-w-sm flex-wrap justify-center gap-2">
@@ -1222,7 +1222,7 @@ function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch:
         onClick={() => setOpen(true)}
         className="press mt-5 w-full rounded-2xl border border-zinc-700 bg-zinc-900/70 px-4 py-3 text-sm font-semibold text-zinc-200"
       >
-        {draw ? "Draw" : iWon ? "Victory" : "Defeat"} — view result
+        {draw ? "Draw" : iWon ? "Victory" : "Defeat"} â€” view result
       </button>
     );
   }
@@ -1263,7 +1263,7 @@ function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch:
           aria-label="Close result"
           className="press absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full text-zinc-500 hover:text-white"
         >
-          ✕
+          âœ•
         </button>
         <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-zinc-500">Match result</p>
         {iWon ? (
@@ -1305,7 +1305,7 @@ function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch:
               disabled
               className="rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-zinc-400"
             >
-              Waiting for opponent… {Math.max(1, Math.ceil((rm!.expiresAt - nowMs) / 1000))}s
+              Waiting for opponentâ€¦ {Math.max(1, Math.ceil((rm!.expiresAt - nowMs) / 1000))}s
             </button>
           ) : (
             <button
@@ -1317,7 +1317,7 @@ function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch:
           )}
           <Link
             href={newGameHref}
-            className="min-w-[112px] rounded-xl border border-[#a9d128] bg-[#c9f04b] px-5 py-2.5 text-center text-sm font-bold text-[#14171c] transition-colors hover:bg-[#b2da31]"
+            className="min-w-[112px] rounded-xl border border-[#a9d128] bg-[#D7FF3F] px-5 py-2.5 text-center text-sm font-bold text-[#F5F7FA] transition-colors hover:bg-[#b2da31]"
           >
             New game
           </Link>
@@ -1330,7 +1330,7 @@ function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch:
         </div>
         {offered && !expired && !waiting && (
           <p className="mt-2 text-center text-xs font-semibold text-amber-300">
-            Opponent wants a rematch — accept within the window.
+            Opponent wants a rematch â€” accept within the window.
           </p>
         )}
       </div>
@@ -1405,7 +1405,7 @@ function ChatPanel({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             maxLength={300}
-            placeholder="Say something…"
+            placeholder="Say somethingâ€¦"
             className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white placeholder-zinc-600 outline-none focus:border-emerald-400/60"
           />
           <button

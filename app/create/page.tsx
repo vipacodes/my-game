@@ -29,12 +29,12 @@ export default async function CreatePage({
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="club-enter club-rule pb-4 pt-5">
         <p className="club-kicker">New event</p>
-        <h1 className="mt-2 font-display text-[40px] leading-none text-[#14171c] sm:text-[50px]">
+        <h1 className="mt-2 font-display text-[40px] leading-none text-[#F5F7FA] sm:text-[50px]">
           Host a tournament
         </h1>
-        <p className="mt-2 text-sm text-[#6b6a60]">
+        <p className="mt-2 text-sm text-[#93A1B3]">
           Schedule a bracket event for players to enter. For instant 1v1 matches, use{" "}
-          <Link href="/games" className="font-bold text-[#10382b] underline decoration-[#b8b09c] underline-offset-4 hover:text-[#1a5240]">
+          <Link href="/games" className="font-bold text-[#D7FF3F] underline decoration-[#b8b09c] underline-offset-4 hover:text-[#1a5240]">
             Games
           </Link>{" "}
           instead.
@@ -42,18 +42,18 @@ export default async function CreatePage({
       </div>
 
       {error && (
-        <div className="rounded-xl border border-[#e3bfb4] bg-[#f4ddd6] px-4 py-3 text-sm text-[#8c3520]">{error}</div>
+        <div className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>
       )}
 
       <form action={createTournamentAction} className="club-card space-y-5 p-6">
         <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Title</span>
+          <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Title</span>
           <input name="title" required placeholder="Friday Night Championship" className={FIELD} />
         </label>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Game</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Game</span>
             <select
               name="game_id"
               required
@@ -70,12 +70,12 @@ export default async function CreatePage({
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Mode</span>
-            <input name="mode" placeholder="Solo · Best of 1" className={FIELD} />
+            <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Mode</span>
+            <input name="mode" placeholder="Solo Â· Best of 1" className={FIELD} />
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Format</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Format</span>
             <select name="format" defaultValue="solo" className={FIELD}>
               <option value="solo_practice">Solo practice (free)</option>
               <option value="solo">Solo</option>
@@ -85,52 +85,52 @@ export default async function CreatePage({
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Team size</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Team size</span>
             <input name="team_size" type="number" min={1} max={6} defaultValue={1} className={FIELD} />
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Capacity</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Capacity</span>
             <input name="capacity" type="number" min={2} max={100} defaultValue={12} className={FIELD} />
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Minimum players</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Minimum players</span>
             <input name="min_players" type="number" min={2} max={100} defaultValue={12} className={FIELD} />
-            <span className="mt-1 block text-xs text-[#8b887b]">
+            <span className="mt-1 block text-xs text-[#93A1B3]">
               Paid events cannot start below this threshold.
             </span>
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Entry fee (credits)</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Entry fee (credits)</span>
             <input name="entry_fee" type="number" min={0} defaultValue={50} className={FIELD} />
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Prize split</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Prize split</span>
             <select name="prize_preset" defaultValue="winner" className={FIELD}>
               <option value="winner">Winner takes all (100%)</option>
-              <option value="top2">Top 2 — 70% / 30%</option>
-              <option value="top3">Top 3 — 50% / 30% / 20%</option>
+              <option value="top2">Top 2 â€” 70% / 30%</option>
+              <option value="top3">Top 3 â€” 50% / 30% / 20%</option>
             </select>
           </label>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Custom room code</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Custom room code</span>
             <input name="room_code" placeholder="PM-4471" className={FIELD} />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Room password</span>
+            <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Room password</span>
             <input name="room_password" placeholder="arena26" className={FIELD} />
-            <span className="mt-1 block text-xs text-[#8b887b]">Revealed to players only when the field locks.</span>
+            <span className="mt-1 block text-xs text-[#93A1B3]">Revealed to players only when the field locks.</span>
           </label>
         </div>
 
         <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold text-[#4c4b43]">Rules</span>
+          <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Rules</span>
           <textarea
             name="rules"
             rows={3}

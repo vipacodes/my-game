@@ -300,12 +300,12 @@ async function initBackend() {
   const slideCount = await pool.query("SELECT COUNT(*)::int AS c FROM public.homepage_slides");
   if (Number(slideCount.rows[0]?.c ?? 0) === 0) {
     const seedSlides: [string, string, string, string, string, string, string, number][] = [
-      ["Puzzle arena · game spotlight", "Play Gem Rush your way", "Join a rival, host a credit-staked room, or practice for free against the house bot.", "/games/match3.jpg", "See Gem Rush options", "/?play=match3#game-card-match3", "fuchsia", 10],
-      ["Strategy arena · game spotlight", "Play Chess your way", "Join a rival, host a credit-staked room, or practice for free against the house bot.", "/games/chess.jpg", "See Chess options", "/?play=chess#game-card-chess", "amber", 20],
-      ["Trivia arena · game spotlight", "Play Quiz Duel your way", "Join a rival, host a credit-staked room, or practice for free against the house bot.", "/games/quiz.jpg", "See Quiz Duel options", "/?play=quiz#game-card-quiz", "sky", 30],
-      ["Billiards arena · game spotlight", "Play 8 Ball Pool your way", "Join a rival, host a credit-staked room, or practice for free against the house bot.", "/games/pool.jpg", "See 8 Ball Pool options", "/?play=pool#game-card-pool", "emerald", 40],
-      ["Sports arena · game spotlight", "Play Penalty Shootout your way", "Join a rival, host a credit-staked room, or practice for free against the house bot.", "/games/penalty.jpg", "See Penalty Shootout options", "/?play=penalty#game-card-penalty", "emerald", 50],
-      ["NUZEK highlight · always free", "Warm up before you put credits in play", "Practice every open game without choosing or spending an entry amount.", "/games/match3.jpg", "Start free practice", "/practice", "emerald", 60],
+      ["Puzzle · 1v1", "Gem Rush", "8x12 score attack — cascades, power-ups, first to target wins.", "/games/match3.jpg", "Play Gem Rush", "/?play=match3#game-card-match3", "fuchsia", 10],
+      ["Strategy · 1v1", "Chess", "Classical chess with clocks and checkmate.", "/games/chess.jpg", "Play Chess", "/?play=chess#game-card-chess", "amber", 20],
+      ["Trivia · 1v1", "Quiz Duel", "Twenty questions each. Answer fast or steal after 8s.", "/games/quiz.jpg", "Play Quiz Duel", "/?play=quiz#game-card-quiz", "sky", 30],
+      ["Billiards · 1v1", "8 Ball Pool", "Standard 8-ball with deterministic physics.", "/games/pool.jpg", "Play 8 Ball Pool", "/?play=pool#game-card-pool", "emerald", 40],
+      ["Sports · 1v1", "Penalty Shootout", "Pick your corner. Beat the keeper — or be the keeper.", "/games/penalty.jpg", "Play Penalty Shootout", "/?play=penalty#game-card-penalty", "emerald", 50],
+      ["Free practice", "Warm up free", "Every game against the house bot. No entry fee.", "/games/match3.jpg", "Practice free", "/practice", "emerald", 60],
     ];
     for (const s of seedSlides) {
       await pool.query(

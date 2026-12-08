@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 const BLURB: Record<string, string> = {
   chess: "Full 1v1 board against the house bot. Undo and move hints included.",
-  match3: "8×12 score attack against the house bot — practise cascades, specials and direct swaps.",
+  match3: "8Ã—12 score attack against the house bot â€” practise cascades, specials and direct swaps.",
   quiz: "3:00 blitz with identical unique questions. First correct answer scores +1; Sudden Death on tie.",
   pool: "Standard 8-ball with deterministic physics and cue spin.",
   penalty: "Swipe to place your shot or dive against the house goalkeeper.",
@@ -26,11 +26,11 @@ export default function PracticePage() {
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
       <div className="club-enter club-rule pb-4 pt-5">
-        <p className="club-kicker">Free play · zero stakes</p>
-        <h1 className="mt-2 font-display text-[40px] leading-none text-[#14171c] sm:text-[50px]">
+        <p className="club-kicker">Free play Â· zero stakes</p>
+        <h1 className="mt-2 font-display text-[40px] leading-none text-[#F5F7FA] sm:text-[50px]">
           Practice against the house bot
         </h1>
-        <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#6b6a60]">
+        <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#93A1B3]">
           Sharpen up across every open game at your own pace with zero entry credits at stake. Chess
           practice includes move hints and undo.
         </p>
@@ -42,7 +42,7 @@ export default function PracticePage() {
           return (
             <div
               key={g.slug}
-              className="club-card flex flex-col gap-3 p-5 transition-colors hover:border-[#b8b09c]"
+              className="club-card flex flex-col gap-3 p-5 transition-colors hover:border-white/20"
             >
               <div className="flex items-center gap-3.5">
                 <span className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-[#10382b] ring-2 ${tile.ring}`}>
@@ -52,9 +52,9 @@ export default function PracticePage() {
                     className={`h-full w-full object-cover ${tile.scale}`}
                   />
                 </span>
-                <h2 className="font-display text-[22px] leading-none text-[#14171c]">{g.name}</h2>
+                <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">{g.name}</h2>
               </div>
-              <p className="text-xs leading-relaxed text-[#6b6a60]">{BLURB[g.slug] ?? ""}</p>
+              <p className="text-xs leading-relaxed text-[#93A1B3]">{BLURB[g.slug] ?? ""}</p>
               <div className="mt-auto pt-2">
                 <PracticeButton
                   game={g.slug}
@@ -68,7 +68,7 @@ export default function PracticePage() {
         })}
       </div>
 
-      <p className="text-center text-xs text-[#8b887b]">
+      <p className="text-center text-xs text-[#93A1B3]">
         Practice rooms never affect credits or player rankings.
       </p>
     </div>

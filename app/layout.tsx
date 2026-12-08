@@ -7,7 +7,6 @@ import "@fontsource/barlow-condensed/500.css";
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/700.css";
 import "@fontsource/barlow-condensed/800.css";
-import "@fontsource/dm-serif-display/400.css";
 import Link from "next/link";
 import "./globals.css";
 import { currentUser } from "@/lib/session";
@@ -16,11 +15,14 @@ import { getUserLevel } from "@/lib/leaderboard";
 import { MobileNav } from "@/components/MobileNav";
 import { HeaderNav } from "@/components/HeaderNav";
 import { BottomNav } from "@/components/BottomNav";
+import { LogoLockup } from "@/components/Logo";
+import { LoadingSplash } from "@/components/LoadingSplash";
 import { avatarKeyForUser } from "@/lib/avatars";
 
 export const metadata: Metadata = {
-  title: "NUZEK — Competitive Game Circuit",
-  description: "Play head-to-head, enter live brackets, climb the global rankings, or sharpen your game in free practice.",
+  title: "NUZEK GAMES — Play. Compete. Win.",
+  description: "Chess, Gem Rush, Quiz Duel, 8 Ball Pool and Penalty Shootout. Head-to-head matches, tournaments and global rankings.",
+  icons: { icon: "/nuzek-logo.svg" },
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -43,24 +45,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
   return (
     <html lang="en">
-      <body className="min-h-screen bg-[#f2efe6] font-sans text-[#14171c] antialiased">
-        <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0b0e0c]/95 backdrop-blur-md">
-          <div className="h-[3px] bg-[#c9f04b]" />
+      <body className="min-h-screen bg-[#0B0F14] font-sans text-[#F5F7FA] antialiased">
+        <LoadingSplash />
+        <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0B0F14]/95 backdrop-blur-md">
+          <div className="h-[3px] bg-[#D7FF3F]" />
           <div className="mx-auto flex h-[64px] max-w-[1440px] items-center gap-3 px-4 sm:gap-6 sm:px-6">
             <Link
               href="/"
-              className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9f04b]"
+              className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F]"
               aria-label="NUZEK home"
             >
-              <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-[#c9f04b] font-display text-[19px] font-black leading-none text-[#14171c]">
-                N
-              </span>
-              <span className="font-display text-[25px] leading-none tracking-[-0.02em] text-[#f7f4e9]">
-                NUZEK
-              </span>
-              <span className="mt-1 hidden font-data text-[10px] font-semibold uppercase tracking-[0.22em] text-[#f7f4e9]/50 sm:inline">
-                Games
-              </span>
+              <LogoLockup markSize={38} />
             </Link>
 
             <MobileNav
@@ -88,8 +83,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
         <footer className="border-t border-white/10 bg-[#0b0e0c] text-[#f7f4e9]/60">
           <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs sm:px-6">
-            <span className="font-display text-base text-[#c9f04b]">NUZEK</span>
-            <span>Head-to-head gaming, tournaments and rankings. Virtual credits only — no cash prizes.</span>
+            <span className="font-display text-base text-[#D7FF3F]">NUZEK</span>
+            <span>Head-to-head gaming, tournaments and rankings. Virtual credits only â€” no cash prizes.</span>
           </div>
         </footer>
 

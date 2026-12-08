@@ -5,7 +5,6 @@ import { GAME_LIST } from "@/lib/games";
 import { listOpenRooms, roomPlayers } from "@/lib/gameRuntime";
 import { getActiveSlides } from "@/lib/slides";
 import { getGlobalLeaderboard } from "@/lib/leaderboard";
-import { GameIcon } from "@/components/GameIcon";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { avatarKeyForUser } from "@/lib/avatars";
 import { DashboardSections, type TourRow } from "@/components/dashboard/DashboardSections";
@@ -33,22 +32,21 @@ const GAME_META: Record<string, { accent: string; scale: string; tag: string }> 
   penalty: { accent: "bg-[#BE543E]", scale: "scale-[1.18]", tag: "Sports" },
 };
 
+const GAME_TAGLINE: Record<string, string> = {
+  chess: "Outthink. Outplay. Win.",
+  match3: "Match. Score. Climb.",
+  quiz: "Know more. Score more.",
+  pool: "Pot. Position. Win.",
+  penalty: "Take the shot. Beat the keeper.",
+};
+
 const GAME_NAME: Record<string, string> = Object.fromEntries(GAME_LIST.map((g) => [g.slug, g.name]));
 
 function fmtDateTime(x: any): string {
   if (x === null || x === undefined || x === "") return "Schedule to be confirmed";
   const d = new Date(x);
   if (Number.isNaN(d.getTime())) return "Schedule to be confirmed";
-  return `${d.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" })} · ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
-}
-
-function timeAgo(x: any): string {
-  const d = new Date(x);
-  if (Number.isNaN(d.getTime())) return "";
-  const now = new Date();
-  return d.toDateString() === now.toDateString()
-    ? `today at ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`
-    : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  return `${d.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" })} Â· ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
 }
 
 export default async function Home({
@@ -136,26 +134,19 @@ export default async function Home({
       })
       .find((t) => t.regs < t.capacity) ?? null;
 
-  const activity = (await all(
-    `SELECT r.game, u.id AS user_id, u.avatar_key, u.display_name AS winner, u.username, r.finished_at
-     FROM game_rooms r JOIN users u ON u.id=r.winner_user_id
-     WHERE r.state='finished' AND r.is_practice=0 AND r.winner_user_id IS NOT NULL
-     ORDER BY r.finished_at DESC LIMIT 6`
-  )) as any[];
-
-  const roster = activity.length === 0
-    ? ((await all(
-        `SELECT id AS user_id, avatar_key, display_name, username FROM users
-         WHERE username NOT LIKE 'guest_%' AND username != 'practice_bot'
-         ORDER BY is_admin DESC, id ASC LIMIT 5`
-      )) as any[])
-    : [];
-
   const openRooms = await listOpenRooms({ state: "lobby" });
   const openRoomCountByGame = new Map<string, number>();
+  const entryRangeByGame = new Map<string, string>();
   for (const room of openRooms) {
     const slug = String(room.game);
     openRoomCountByGame.set(slug, (openRoomCountByGame.get(slug) ?? 0) + 1);
+  }
+  for (const g of GAME_LIST) {
+    const fees = (openRooms as any[]).filter((r) => String(r.game) === g.slug).map((r) => Number(r.entry_fee ?? 0));
+    if (fees.length === 0) continue;
+    const min = Math.min(...fees);
+    const max = Math.max(...fees);
+    entryRangeByGame.set(g.slug, max === 0 ? "Free entry" : min === max ? `${min} cr` : `${min}–${max} cr`);
   }
   const lobbyRows = await Promise.all(
     (openRooms as any[]).slice(0, 6).map(async (r) => ({
@@ -182,9 +173,9 @@ export default async function Home({
   const dbSlides = await getActiveSlides();
   const tourSlides: Slide[] = openRows.map((t) => ({
     key: `tournament-${t.id}`,
-    eyebrow: `Tournament spotlight · ${fmtDateTime(t.starts_at)}`,
+    eyebrow: `Tournament spotlight Â· ${fmtDateTime(t.starts_at)}`,
     title: t.title,
-    sub: `${t.game_name} · ${t.regs} of ${t.capacity} places filled · ${t.entry_fee === 0 ? "free entry" : `${t.entry_fee} virtual credits to enter`}`,
+    sub: `${t.game_name} Â· ${t.regs} of ${t.capacity} places filled Â· ${t.entry_fee === 0 ? "free entry" : `${t.entry_fee} virtual credits to enter`}`,
     ctaHref: `/tournaments/${t.id}`,
     ctaLabel: "View tournament",
     img: t.art,
@@ -194,7 +185,7 @@ export default async function Home({
   }));
   const practicePromo: Slide = {
     key: "free-practice-promo",
-    eyebrow: "NUZEK highlight · always free",
+    eyebrow: "NUZEK highlight Â· always free",
     title: "Warm up before you put credits in play",
     sub: "Practice every open game without choosing or spending an entry amount.",
     ctaHref: "/practice",
@@ -220,16 +211,9 @@ export default async function Home({
   ];
 
   const heroBanner = (
-    <section className="nz-panel relative isolate overflow-hidden p-3 sm:p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-[#c9f04b]" />
-          <p className="text-[11px] font-bold text-[#f7f4e9]">NUZEK match programme</p>
-        </div>
-        <span className="font-data text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f7f4e9]/45">Season 01</span>
-      </div>
+    <section className="nz-panel relative isolate overflow-hidden">
       <BannerCarousel slides={carouselSlides} />
-      <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/15 px-1 pt-4 sm:gap-6">
+      <div className="grid grid-cols-3 gap-2 border-t border-white/15 px-4 py-4 sm:gap-6 sm:px-6">
         <div>
           <span className="block font-data text-[30px] font-bold leading-none tabular-nums text-[#f7f4e9] sm:text-[38px]">{finishedRooms.toLocaleString()}</span>
           <span className="mt-1.5 block text-[10px] text-[#f7f4e9]/55 sm:text-xs">Matches played</span>
@@ -252,7 +236,7 @@ export default async function Home({
         <img src={featured.art} alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0a241c]/90 via-[#0a241c]/10 to-transparent" />
         <div className="absolute left-3 top-3"><Countdown target={featured.starts_at} /></div>
-        <div className="absolute bottom-3 left-4 text-xs font-black uppercase tracking-wider text-[#c9f04b]">{featured.game_name}</div>
+        <div className="absolute bottom-3 left-4 text-xs font-black uppercase tracking-wider text-[#D7FF3F]">{featured.game_name}</div>
       </div>
       <div className="p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -269,11 +253,11 @@ export default async function Home({
             </div>
             <div className="mt-0.5 text-[11px] text-[#f7f4e9]/50">Entry fee</div>
           </div>
-          <div className="rounded-lg border border-[#c9f04b]/30 bg-[#c9f04b]/10 px-2 py-2.5">
-            <div className="font-data text-[17px] font-bold tabular-nums text-[#c9f04b]">
-              {featured.entry_fee === 0 ? "—" : Math.floor(featured.entry_fee * featured.regs * 0.8).toLocaleString()}
+          <div className="rounded-lg border border-[#D7FF3F]/30 bg-[#D7FF3F]/10 px-2 py-2.5">
+            <div className="font-data text-[17px] font-bold tabular-nums text-[#D7FF3F]">
+              {featured.entry_fee === 0 ? "â€”" : Math.floor(featured.entry_fee * featured.regs * 0.8).toLocaleString()}
             </div>
-            <div className="mt-0.5 text-[11px] text-[#c9f04b]/70">Pool so far</div>
+            <div className="mt-0.5 text-[11px] text-[#D7FF3F]/70">Pool so far</div>
           </div>
           <div className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-2.5">
             <div className="font-data text-[17px] font-bold tabular-nums text-[#f7f4e9]">
@@ -283,7 +267,7 @@ export default async function Home({
           </div>
         </div>
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label={`${featured.regs} of ${featured.capacity} places filled`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round((featured.regs / Math.max(1, featured.capacity)) * 100))}>
-          <div className="h-full rounded-full bg-[#c9f04b]" style={{ width: `${Math.min(100, Math.round((featured.regs / Math.max(1, featured.capacity)) * 100))}%` }} />
+          <div className="h-full rounded-full bg-[#D7FF3F]" style={{ width: `${Math.min(100, Math.round((featured.regs / Math.max(1, featured.capacity)) * 100))}%` }} />
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           {featured.avatars.length > 0 ? (
@@ -310,9 +294,9 @@ export default async function Home({
     <section id="games" aria-labelledby="games-heading">
       <div className="nz-rule mb-5 flex flex-wrap items-end justify-between gap-3 pt-5">
         <div>
-          <p className="club-kicker club-kicker--light">Pick your discipline</p>
-          <h2 id="games-heading" className="mt-2 font-display text-[34px] leading-none text-[#f7f4e9] sm:text-[42px]">Choose a game</h2>
-          <p className="mt-2 text-sm text-[#f7f4e9]/60">Tap a cover or Play to reveal join, host and free practice.</p>
+          <p className="club-kicker club-kicker--light">Games</p>
+          <h2 id="games-heading" className="mt-2 font-display text-[34px] font-extrabold italic uppercase leading-none text-[#F5F7FA] sm:text-[42px]">Play now</h2>
+          <p className="mt-2 text-sm text-[#F5F7FA]/60">Host a room, join a lobby, or warm up free.</p>
         </div>
         <Link href="/games" className="nz-ghost">
           All game rooms
@@ -333,6 +317,8 @@ export default async function Home({
               scale={tile.scale}
               tag={tile.tag}
               openRooms={openRoomCountByGame.get(g.slug) ?? 0}
+              tagline={GAME_TAGLINE[g.slug]}
+              entryRange={entryRangeByGame.get(g.slug) ?? null}
               practiceAction={createPracticeAction}
               initialOpen={selected}
               unavailable={g.unavailable ?? null}
@@ -343,7 +329,6 @@ export default async function Home({
     </section>
   );
 
-  const activityOrRoster = activity.length > 0 ? activity : roster;
   const displayName = user ? playerName : "Guest player";
   const topGlobal = globalTop.slice(0, 5);
 
@@ -371,14 +356,14 @@ export default async function Home({
           {wallet ? (
             <Link
               href="/wallet"
-              className="flex shrink-0 items-center gap-3 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-3 transition-colors hover:bg-white/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9f04b]"
+              className="flex shrink-0 items-center gap-3 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-3 transition-colors hover:bg-white/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F]"
             >
-              <span className="grid h-10 w-10 place-items-center rounded-lg bg-[#c9f04b] font-data text-base font-bold text-[#14171c]">cr</span>
+              <span className="grid h-10 w-10 place-items-center rounded-lg bg-[#D7FF3F] font-data text-base font-bold text-[#F5F7FA]">cr</span>
               <span>
                 <span className="block text-[11px] font-semibold text-[#f7f4e9]/55">Entry credits</span>
                 <span className="block font-data text-[24px] font-bold leading-none tabular-nums text-[#f7f4e9]">{Number(wallet.entry_credits).toLocaleString()}</span>
               </span>
-              <span className="ml-1 border-l border-white/15 pl-3 text-xs font-bold text-[#c9f04b]">Ledger</span>
+              <span className="ml-1 border-l border-white/15 pl-3 text-xs font-bold text-[#D7FF3F]">Ledger</span>
             </Link>
           ) : (
             <Link href="/login" className="nz-ghost self-start sm:self-auto">
@@ -403,7 +388,7 @@ export default async function Home({
               <h2 id="leaderboard-heading" className="mt-2 font-display text-[34px] leading-none text-[#f7f4e9] sm:text-[42px]">
                 Leaderboard
               </h2>
-              <p className="mt-2 text-sm text-[#f7f4e9]/60">Earned from verified matches only — wins, level and hours you can audit.</p>
+              <p className="mt-2 text-sm text-[#f7f4e9]/60">Earned from verified matches only â€” wins, level and hours you can audit.</p>
             </div>
             <Link href="/leaderboard" className="nz-ghost">
               Full rankings
@@ -419,7 +404,7 @@ export default async function Home({
                   avatarKey: r.avatarKey,
                   userId: r.userId,
                   points: r.points,
-                  sub: `Level ${r.level} · ${r.hours.toFixed(1)}h`,
+                  sub: `Level ${r.level} Â· ${r.hours.toFixed(1)}h`,
                 }))}
               />
               <div className="nz-card overflow-hidden">
@@ -428,7 +413,7 @@ export default async function Home({
                     <li key={r.userId}>
                       <Link
                         href={`/players/${encodeURIComponent(r.username)}`}
-                        className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#c9f04b]"
+                        className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D7FF3F]"
                       >
                         <span className="w-8 shrink-0 font-data text-lg font-black tabular-nums text-[#f7f4e9]/60">{i + 1}</span>
                         <PlayerAvatar avatarKey={r.avatarKey} userId={r.userId} label={`${r.name} avatar`} size={34} className="shrink-0 border border-white/15" />
@@ -436,7 +421,7 @@ export default async function Home({
                           <span className="block truncate text-sm font-bold text-[#f7f4e9]">{r.name}</span>
                           <span className="block text-[11px] tabular-nums text-[#f7f4e9]/50">@{r.username}</span>
                         </span>
-                        <span className="hidden rounded-md border border-[#c9f04b]/40 bg-[#c9f04b]/10 px-2 py-0.5 font-data text-sm font-bold tabular-nums text-[#c9f04b] sm:inline-block">Lv {r.level}</span>
+                        <span className="hidden rounded-md border border-[#D7FF3F]/40 bg-[#D7FF3F]/10 px-2 py-0.5 font-data text-sm font-bold tabular-nums text-[#D7FF3F] sm:inline-block">Lv {r.level}</span>
                         <span className="font-data text-base font-bold tabular-nums text-[#f7f4e9]">{r.points.toLocaleString()} pts</span>
                         <span className="w-12 shrink-0 text-right">
                           <Movement movement={r.movement} />
@@ -451,7 +436,7 @@ export default async function Home({
             <div className="nz-card px-5 py-8 text-center">
               <p className="font-display text-[22px] text-[#f7f4e9]">Rankings open with your first verified match</p>
               <p className="mx-auto mt-2 max-w-md text-sm text-[#f7f4e9]/60">
-                Every finished credit match earns points toward the global board. Practice never counts — real rivals do.
+                Every finished credit match earns points toward the global board. Practice never counts â€” real rivals do.
               </p>
               <Link href="/games" className="club-matchpoint mt-4 min-h-11 px-4 text-sm">
                 Find a match
@@ -460,60 +445,24 @@ export default async function Home({
           )}
         </section>
 
-        <section className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
-          <div className="nz-card p-4 sm:p-5">
-            <div className="nz-rule mb-4 flex items-end justify-between gap-3 pt-4">
-              <div>
-                <p className="club-kicker club-kicker--light">Around the arena</p>
-                <h2 className="mt-2 font-display text-[28px] leading-none text-[#f7f4e9] sm:text-[32px]">{activity.length > 0 ? "Recent winners" : "Player roster"}</h2>
-              </div>
-              <span className="text-xs text-[#f7f4e9]/45">{activity.length > 0 ? "Latest results" : "Community"}</span>
-            </div>
-            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-              {activityOrRoster.slice(0, 4).map((item: any, i: number) => {
-                const label = String(item.winner ?? item.display_name ?? item.username ?? "Player");
-                const userId = Number(item.user_id ?? 0);
-                const avatarKey = avatarKeyForUser(item.avatar_key, userId);
-                return (
-                  <li key={item.username ?? `${item.game ?? "player"}-${i}`} className="flex min-w-0 items-center gap-3 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5">
-                    <span className="relative shrink-0">
-                      <PlayerAvatar avatarKey={avatarKey} userId={userId} label={`${label} avatar`} size={38} />
-                      {activity.length > 0 && (
-                        <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full border border-[#151a17] bg-[#c9f04b] text-[#14171c] shadow-sm">
-                          <GameIcon slug={String(item.game)} className="h-2.5 w-2.5" />
-                        </span>
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-bold text-[#f7f4e9]">{label}</span>
-                      <span className="block truncate text-xs text-[#f7f4e9]/55">
-                        {activity.length > 0 ? `Won ${GAME_NAME[String(item.game)] ?? String(item.game)} · ${timeAgo(item.finished_at)}` : `@${String(item.username ?? "player")}`}
-                      </span>
-                    </span>
-                    {activity.length > 0 && <span className="h-2 w-2 shrink-0 rounded-full bg-[#c9f04b]" title="Result recorded" />}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-
+        <section>
           <div className="nz-panel p-4 sm:p-5">
             <div className="border-b border-white/15 pb-3">
               <p className="club-kicker club-kicker--light">Quick match</p>
-              <h2 className="mt-2 font-display text-[28px] leading-none text-[#f7f4e9] sm:text-[32px]">Challenge someone now</h2>
-              <p className="mt-1.5 text-xs text-[#f7f4e9]/55">Host a room in the game you pick — rivals join from the challenge board.</p>
+              <h2 className="mt-2 font-display text-[28px] font-extrabold italic uppercase leading-none text-[#F5F7FA] sm:text-[32px]">Host a match</h2>
+              <p className="mt-1.5 text-xs text-[#f7f4e9]/55">Host a room in the game you pick â€” rivals join from the challenge board.</p>
             </div>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
               {GAME_LIST.filter((g) => !g.unavailable).map((g) => (
-                <Link key={g.slug} href={`/games?host=${encodeURIComponent(g.slug)}#host`} className="group flex items-center gap-3 rounded-lg border border-white/12 bg-white/5 p-3 transition-colors hover:border-[#c9f04b]/60 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9f04b]">
+                <Link key={g.slug} href={`/games?host=${encodeURIComponent(g.slug)}#host`} className="group flex items-center gap-3 rounded-lg border border-white/12 bg-white/5 p-3 transition-colors hover:border-[#D7FF3F]/60 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F]">
                   <span className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-[#0a241c]">
                     <img src={GAME_ART[g.slug]} alt="" className={`h-full w-full object-cover ${GAME_META[g.slug]?.scale ?? ""}`} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-display text-[19px] leading-none text-[#f7f4e9]">{g.name}</span>
-                    <span className="mt-1 block truncate text-[11px] text-[#f7f4e9]/55">Host a room · pick your fee</span>
+                    <span className="mt-1 block truncate text-[11px] text-[#f7f4e9]/55">Host a room Â· pick your fee</span>
                   </span>
-                  <span className="text-[#c9f04b] transition-transform group-hover:translate-x-0.5" aria-hidden>›</span>
+                  <span className="text-[#D7FF3F] transition-transform group-hover:translate-x-0.5" aria-hidden>â€º</span>
                 </Link>
               ))}
             </div>

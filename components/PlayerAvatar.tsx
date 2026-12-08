@@ -18,7 +18,7 @@ export function PlayerAvatar({
 
   return (
     <span
-      className={`relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full border border-white/80 bg-[#e9e4d6] shadow-[inset_0_1px_2px_rgba(255,255,255,0.9),0_3px_9px_rgba(20,25,48,0.2)] ${className}`}
+      className={`relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full border border-white/80 bg-[#121821] shadow-[inset_0_1px_2px_rgba(255,255,255,0.9),0_3px_9px_rgba(20,25,48,0.2)] ${className}`}
       style={{ width: size, height: size }}
       role={label ? "img" : undefined}
       aria-label={label}

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { logout } from "@/app/actions";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { LogoLockup } from "@/components/Logo";
 
 /** Compact menu for narrow screens. */
 const LINKS: [string, string, React.ReactNode][] = [
@@ -38,11 +39,11 @@ export function MobileNav({
 
   const accountAction = signedIn ? (
     <div className="space-y-2.5">
-      <Link href="/profile" className="flex items-center gap-3 rounded-xl border border-[#d6cfbe] bg-[#fffdf8] p-3 transition hover:border-[#b8b09c]">
+      <Link href="/profile" className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#121821] p-3 transition hover:border-white/20">
         <PlayerAvatar avatarKey={avatarKey} label={`${username} avatar`} size={42} />
         <span className="min-w-0">
-          <span className="block truncate text-sm font-bold text-[#14171c]">@{username}</span>
-          <span className="block text-[11px] text-[#8b887b]">Profile and mascot avatar</span>
+          <span className="block truncate text-sm font-bold text-[#F5F7FA]">@{username}</span>
+          <span className="block text-[11px] text-[#93A1B3]">Profile and mascot avatar</span>
         </span>
       </Link>
       {guest ? (
@@ -51,7 +52,7 @@ export function MobileNav({
         </Link>
       ) : (
         <form action={logout}>
-          <button className="w-full cursor-pointer rounded-lg border border-[#d6cfbe] px-3 py-2.5 text-sm font-semibold text-[#4c4b43] hover:bg-[#14171c]/[0.05]">
+          <button className="w-full cursor-pointer rounded-lg border border-white/10 px-3 py-2.5 text-sm font-semibold text-[#93A1B3] hover:bg-[#14171c]/[0.05]">
             Sign out
           </button>
         </form>
@@ -70,7 +71,7 @@ export function MobileNav({
         aria-label="Open menu"
         aria-expanded={open}
         onClick={() => setOpen(true)}
-        className="ml-auto grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-[#d5f26e] bg-[#d5f26e] text-[#14171c] shadow-[0_3px_12px_rgba(16,56,43,0.16)] transition duration-150 hover:-translate-y-px hover:border-[#c2e65a] hover:bg-[#c2e65a] hover:shadow-[0_5px_16px_rgba(16,56,43,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f2efe6] focus-visible:ring-offset-2 focus-visible:ring-offset-[#10382b] active:translate-y-0 active:scale-95 md:hidden"
+        className="ml-auto grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-[#d5f26e] bg-[#d5f26e] text-[#F5F7FA] shadow-[0_3px_12px_rgba(16,56,43,0.16)] transition duration-150 hover:-translate-y-px hover:border-[#c2e65a] hover:bg-[#c2e65a] hover:shadow-[0_5px_16px_rgba(16,56,43,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f2efe6] focus-visible:ring-offset-2 focus-visible:ring-offset-[#10382b] active:translate-y-0 active:scale-95 md:hidden"
       >
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
           <path d="M4 7h16M4 12h16M4 17h16" />
@@ -83,14 +84,14 @@ export function MobileNav({
           <div className="absolute right-0 top-0 isolate flex h-full w-[min(22rem,90vw)] flex-col border-l border-[#275242] bg-[#10382b] p-5 text-[#f2efe6] shadow-[-20px_0_60px_rgba(20,23,28,0.38)] sm:p-6">
             <div className="mb-6 flex items-center justify-between border-b border-white/15 pb-5">
               <div>
-                <span className="block font-display text-[25px] font-bold leading-none tracking-wide text-[#f2efe6]">NU<span className="text-[#d5f26e]">ZEK</span></span>
+                <LogoLockup markSize={34} />
                 <span className="mt-1.5 block text-[10px] font-bold uppercase tracking-[0.18em] text-[#c6d1c8]">Navigation</span>
               </div>
               <button
                 type="button"
                 aria-label="Close menu"
                 onClick={() => setOpen(false)}
-                className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-white/20 bg-[#fffdf8] text-[#4c4b43] shadow-sm transition-colors hover:border-[#d5f26e] hover:bg-white hover:text-[#14171c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d5f26e]"
+                className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-white/20 bg-[#121821] text-[#93A1B3] shadow-sm transition-colors hover:border-[#d5f26e] hover:bg-white hover:text-[#F5F7FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d5f26e]"
               >
                 <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
                   <path d="m6 6 12 12M18 6 6 18" />
@@ -108,17 +109,17 @@ export function MobileNav({
                     onClick={() => setOpen(false)}
                     className={`group flex min-h-[54px] items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d5f26e] ${
                       active
-                        ? "border-[#d5f26e] bg-[#d5f26e] text-[#14171c] shadow-[0_4px_14px_rgba(213,242,110,0.2)]"
-                        : "border-[#d6cfbe] bg-[#fffdf8] text-[#4c4b43] shadow-sm hover:border-[#d5f26e] hover:bg-white hover:text-[#14171c]"
+                        ? "border-[#d5f26e] bg-[#d5f26e] text-[#F5F7FA] shadow-[0_4px_14px_rgba(213,242,110,0.2)]"
+                        : "border-white/10 bg-[#121821] text-[#93A1B3] shadow-sm hover:border-[#d5f26e] hover:bg-white hover:text-[#F5F7FA]"
                     }`}
                   >
-                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${active ? "bg-white/65 text-[#10382b]" : "bg-[#f2efe6] text-[#777467] group-hover:bg-[#f2efe6] group-hover:text-[#10382b]"}`}>
+                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${active ? "bg-white/65 text-[#D7FF3F]" : "bg-[#0B0F14] text-[#777467] group-hover:bg-[#0B0F14] group-hover:text-[#D7FF3F]"}`}>
                       <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                         {icon}
                       </svg>
                     </span>
                     <span className="flex-1">{label}</span>
-                    <svg viewBox="0 0 20 20" className={`h-4 w-4 ${active ? "text-[#10382b]" : "text-[#aaa697] group-hover:text-[#10382b]"}`} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <svg viewBox="0 0 20 20" className={`h-4 w-4 ${active ? "text-[#D7FF3F]" : "text-[#aaa697] group-hover:text-[#D7FF3F]"}`} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                       <path d="m7.5 4.5 5.5 5.5-5.5 5.5" />
                     </svg>
                   </Link>

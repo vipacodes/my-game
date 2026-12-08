@@ -127,22 +127,22 @@ export function SlidesManager() {
 
   return (
     <div className="space-y-4">
-      <ol className="divide-y divide-[#e7e1d3] rounded-xl border border-[#d6cfbe] bg-[#fffdf8]">
+      <ol className="divide-y divide-white/[0.06] rounded-xl border border-white/10 bg-[#121821]">
         {items.length === 0 && (
-          <li className="px-4 py-6 text-center text-sm text-[#6b6a60]">No homepage slides yet.</li>
+          <li className="px-4 py-6 text-center text-sm text-[#93A1B3]">No homepage slides yet.</li>
         )}
         {items.map((s, i) => (
           <li key={s.id} className="flex flex-wrap items-center gap-2 px-4 py-3">
-            <span className="w-6 shrink-0 text-center font-data text-sm font-bold tabular-nums text-[#8b887b]">{i + 1}</span>
+            <span className="w-6 shrink-0 text-center font-data text-sm font-bold tabular-nums text-[#93A1B3]">{i + 1}</span>
             <span className="min-w-[180px] flex-1">
-              <span className="block truncate text-sm font-bold text-[#14171c]">{s.title}</span>
-              <span className="block truncate text-xs text-[#6b6a60]">
-                {s.eyebrow || "—"} · {s.isActive ? "Active" : "Hidden"} · {s.tone}
-                {s.imageUrl ? ` · ${s.imageUrl}` : ""}
+              <span className="block truncate text-sm font-bold text-[#F5F7FA]">{s.title}</span>
+              <span className="block truncate text-xs text-[#93A1B3]">
+                {s.eyebrow || "â€”"} Â· {s.isActive ? "Active" : "Hidden"} Â· {s.tone}
+                {s.imageUrl ? ` Â· ${s.imageUrl}` : ""}
               </span>
             </span>
-            <button type="button" disabled={busy || i === 0} onClick={() => act({ op: "move", id: s.id, dir: -1 })} className="club-ghost px-2 py-1.5 text-xs disabled:opacity-40" aria-label={`Move ${s.title} up`}>↑</button>
-            <button type="button" disabled={busy || i === items.length - 1} onClick={() => act({ op: "move", id: s.id, dir: 1 })} className="club-ghost px-2 py-1.5 text-xs disabled:opacity-40" aria-label={`Move ${s.title} down`}>↓</button>
+            <button type="button" disabled={busy || i === 0} onClick={() => act({ op: "move", id: s.id, dir: -1 })} className="club-ghost px-2 py-1.5 text-xs disabled:opacity-40" aria-label={`Move ${s.title} up`}>â†‘</button>
+            <button type="button" disabled={busy || i === items.length - 1} onClick={() => act({ op: "move", id: s.id, dir: 1 })} className="club-ghost px-2 py-1.5 text-xs disabled:opacity-40" aria-label={`Move ${s.title} down`}>â†“</button>
             <button type="button" disabled={busy} onClick={() => act({ op: "toggle", id: s.id, active: !s.isActive })} className="club-ghost px-3 py-1.5 text-xs">
               {s.isActive ? "Deactivate" : "Activate"}
             </button>
@@ -153,7 +153,7 @@ export function SlidesManager() {
               onClick={() => {
                 if (window.confirm(`Delete slide "${s.title}"?`)) act({ op: "delete", id: s.id });
               }}
-              className="rounded-lg border border-[#e3bfb4] px-3 py-1.5 text-xs font-semibold text-[#8c3520] transition-colors hover:bg-[#f4ddd6]"
+              className="rounded-lg border border-rose-400/40 px-3 py-1.5 text-xs font-semibold text-rose-300 transition-colors hover:bg-rose-500/10"
             >
               Delete
             </button>
@@ -162,34 +162,34 @@ export function SlidesManager() {
       </ol>
 
       {error && (
-        <p role="alert" className="rounded-xl border border-[#e3bfb4] bg-[#f4ddd6] px-4 py-3 text-sm font-semibold text-[#8c3520]">
+        <p role="alert" className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-300">
           {error}
         </p>
       )}
 
-      <form onSubmit={submit} className="rounded-xl border border-[#d6cfbe] bg-[#fffdf8] p-4">
-        <h3 className="font-display text-[20px] leading-none text-[#14171c]">
+      <form onSubmit={submit} className="rounded-xl border border-white/10 bg-[#121821] p-4">
+        <h3 className="font-display text-[20px] leading-none text-[#F5F7FA]">
           {editingId ? `Edit slide #${editingId}` : "New slide"}
         </h3>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="block">
-            <span className="mb-1 block text-xs font-bold text-[#4c4b43]">Headline *</span>
-            <input required value={form.title} onChange={set("title")} className="club-field" placeholder="e.g. Sunday Blitz — Gem Rush ladder" />
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Headline *</span>
+            <input required value={form.title} onChange={set("title")} className="club-field" placeholder="e.g. Sunday Blitz â€” Gem Rush ladder" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-bold text-[#4c4b43]">Eyebrow</span>
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Eyebrow</span>
             <input value={form.eyebrow} onChange={set("eyebrow")} className="club-field" placeholder="e.g. Tournament announcement" />
           </label>
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-xs font-bold text-[#4c4b43]">Description</span>
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Description</span>
             <input value={form.sub} onChange={set("sub")} className="club-field" placeholder="Short supporting line (real details only)" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-bold text-[#4c4b43]">Artwork path or URL</span>
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Artwork path or URL</span>
             <input value={form.imageUrl} onChange={set("imageUrl")} className="club-field" placeholder="/games/match3.jpg" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-bold text-[#4c4b43]">Tone</span>
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Tone</span>
             <select value={form.tone} onChange={set("tone")} className="club-field">
               {TONES.map((t) => (
                 <option key={t} value={t}>{t}</option>
@@ -197,29 +197,29 @@ export function SlidesManager() {
             </select>
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-bold text-[#4c4b43]">Button label</span>
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Button label</span>
             <input value={form.ctaLabel} onChange={set("ctaLabel")} className="club-field" placeholder="Join now" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-bold text-[#4c4b43]">Button link</span>
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Button link</span>
             <input value={form.ctaHref} onChange={set("ctaHref")} className="club-field" placeholder="/tournaments/12" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-bold text-[#4c4b43]">Show from (optional)</span>
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Show from (optional)</span>
             <input type="datetime-local" value={form.startsAt} onChange={set("startsAt")} className="club-field" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-bold text-[#4c4b43]">Hide after (optional, shows countdown)</span>
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Hide after (optional, shows countdown)</span>
             <input type="datetime-local" value={form.endsAt} onChange={set("endsAt")} className="club-field" />
           </label>
-          <label className="flex items-center gap-2 text-sm font-semibold text-[#4c4b43]">
+          <label className="flex items-center gap-2 text-sm font-semibold text-[#93A1B3]">
             <input type="checkbox" checked={form.isActive} onChange={set("isActive")} className="h-4 w-4" />
             Active on homepage
           </label>
         </div>
         <div className="mt-4 flex gap-2">
           <button type="submit" disabled={busy || !form.title.trim()} className="club-solid px-4 py-2 text-sm disabled:opacity-50">
-            {busy ? "Saving…" : editingId ? "Save changes" : "Add slide"}
+            {busy ? "Savingâ€¦" : editingId ? "Save changes" : "Add slide"}
           </button>
           {editingId && (
             <button

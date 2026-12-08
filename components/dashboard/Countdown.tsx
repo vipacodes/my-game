@@ -23,7 +23,7 @@ export function Countdown({ target }: { target: string | null }) {
   }
   if (ms <= 0) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-md bg-[#c9f04b] px-2.5 py-1 text-[11px] font-extrabold text-[#14171c]">
+      <span className="inline-flex items-center gap-1.5 rounded-md bg-[#D7FF3F] px-2.5 py-1 text-[11px] font-extrabold text-[#F5F7FA]">
         <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-[#14171c]" />
         Live now
       </span>
@@ -36,7 +36,7 @@ export function Countdown({ target }: { target: string | null }) {
   const s = total % 60;
   const core = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0a241c]/90 px-2.5 py-1 font-data text-[11px] font-semibold tabular-nums text-[#c9f04b]">
+    <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0a241c]/90 px-2.5 py-1 font-data text-[11px] font-semibold tabular-nums text-[#D7FF3F]">
       <svg viewBox="0 0 24 24" className="h-3 w-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
         <circle cx="12" cy="12" r="9" />
         <path d="M12 7v5l3 2" strokeLinecap="round" />
