@@ -131,8 +131,8 @@ const SPECIAL_NAMES: Record<string, string> = {
   prop: "Propeller",
 };
 
-const TILE_A = "rgba(255,255,255,0.055)";
-const TILE_B = "rgba(255,255,255,0.015)";
+const TILE_A = "rgba(255,255,255,0.032)";
+const TILE_B = "rgba(255,255,255,0.006)";
 const TONES: Record<Tone, string> = {
   combo: "text-amber-200",
   cascade: "text-emerald-200",
@@ -374,7 +374,7 @@ const CellView = memo(function CellView({
         background: (r + c) % 2 === 0 ? TILE_A : TILE_B,
         backgroundClip: "content-box",
         borderRadius: "24%",
-        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.10)",
+        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.045)",
       }}
     >
       {selected && (

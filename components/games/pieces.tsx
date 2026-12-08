@@ -201,7 +201,7 @@ export function GemSvg({ c, special, className }: { c: number; special?: string 
       {special ? (
         <SpecialArt kind={special} colour={i} />
       ) : (
-        <g transform={`rotate(${tilt} 24 24)`}>
+        <g transform={`translate(24 24) rotate(${tilt}) scale(1.14 0.84) translate(-24 -24)`}>
           <path d={BEAN_PATH} fill={`url(#grGem${i})`} stroke={pal.rim} strokeWidth="1.7" strokeLinejoin="round" />
           <ellipse cx="17.5" cy="13.5" rx="7.5" ry="4" fill="url(#grSheen)" transform="rotate(-24 17.5 13.5)" />
           <circle cx="29.5" cy="11.8" r="1.6" fill="#fff" opacity="0.95" />
