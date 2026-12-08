@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { AVATARS, avatarKeyForUser } from "@/lib/avatars";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { GameIcon } from "@/components/GameIcon";
+import { getPlayerStats } from "@/lib/leaderboard";
+import { badgesFor } from "@/lib/leaderboardMath";
 import { setAvatarAction } from "@/app/actions";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +21,14 @@ export default async function ProfilePage({
   const selected = avatarKeyForUser(user.avatar_key, user.id);
   const selectedAvatar = AVATARS.find((avatar) => avatar.key === selected)!;
   const displayName = String(user.display_name ?? user.username ?? "Player");
+  const rankStats = await getPlayerStats(Number(user.id));
+  const myGlobal = rankStats.global;
+  const myBadges = badgesFor({
+    wins: myGlobal?.wins ?? 0,
+    matches: myGlobal?.matches ?? 0,
+    gamesPlayed: myGlobal?.gamesPlayed ?? 0,
+    level: myGlobal?.level ?? 1,
+  });
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -44,6 +55,79 @@ export default async function ProfilePage({
             Back to arena
           </Link>
         </div>
+      </section>
+
+      <section aria-labelledby="my-rankings-heading" className="nz-card p-5 sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="club-kicker club-kicker--light">Your rankings</p>
+            <h2 id="my-rankings-heading" className="mt-2 font-display text-[28px] leading-none text-[#f7f4e9] sm:text-[32px]">
+              Competitive record
+            </h2>
+          </div>
+          <Link href="/leaderboard" className="nz-ghost text-xs">
+            Full rankings
+          </Link>
+        </div>
+
+        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {[
+            ["Global rank", myGlobal ? `#${myGlobal.rank}` : "—"],
+            ["Overall level", myGlobal ? `Lv ${myGlobal.level}` : "Lv 1"],
+            ["Verified hours", myGlobal ? `${myGlobal.hours.toFixed(1)}h` : "0.0h"],
+            ["Games played", myGlobal ? String(myGlobal.gamesPlayed) : "0"],
+            ["Verified points", myGlobal ? myGlobal.points.toLocaleString() : "0"],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5 text-center">
+              <div className="font-data text-xl font-black tabular-nums text-[#c9f04b]">{value}</div>
+              <div className="mt-0.5 text-[10px] font-semibold text-[#f7f4e9]/50">{label}</div>
+            </div>
+          ))}
+        </div>
+
+        {myBadges.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Your achievements">
+            {myBadges.map((b) => (
+              <span key={b} className="rounded-full border border-[#c9f04b]/50 bg-[#c9f04b]/10 px-2.5 py-1 text-[11px] font-bold text-[#c9f04b]">
+                {b}
+              </span>
+            ))}
+          </div>
+        )}
+
+        <ul className="mt-4 divide-y divide-white/[0.06] rounded-lg border border-white/10">
+          {rankStats.perGame.map(({ slug, name, row }) => (
+            <li key={slug}>
+              <Link
+                href={`/leaderboard?game=${encodeURIComponent(slug)}`}
+                className="flex items-center gap-3 px-3.5 py-2.5 transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#c9f04b]"
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-[#c9f04b]">
+                  <GameIcon slug={slug} className="h-4.5 w-4.5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold text-[#f7f4e9]">{name}</span>
+                  <span className="block text-xs tabular-nums text-[#f7f4e9]/50">
+                    {row ? `${row.points.toLocaleString()} pts · ${row.wins}W / ${row.matches}M` : "No verified matches yet"}
+                  </span>
+                </span>
+                {row ? (
+                  <span className="shrink-0 text-right">
+                    <span className="rounded-md border border-[#c9f04b]/40 bg-[#c9f04b]/10 px-2 py-0.5 font-data text-sm font-bold tabular-nums text-[#c9f04b]">
+                      Lv {row.level}
+                    </span>
+                    <span className="block text-[11px] font-semibold tabular-nums text-[#f7f4e9]/50">Rank #{row.rank}</span>
+                  </span>
+                ) : (
+                  <span className="shrink-0 text-xs font-semibold text-[#f7f4e9]/40">Unranked</span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-xs text-[#f7f4e9]/45">
+          Earned from finished credit matches only. Practice rooms never affect rankings.
+        </p>
       </section>
 
       {params.saved && (

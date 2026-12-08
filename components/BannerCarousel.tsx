@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { Countdown } from "./dashboard/Countdown";
 
 export type Slide = {
   key: string;
@@ -13,6 +14,8 @@ export type Slide = {
   img?: string;
   tone?: "emerald" | "fuchsia" | "sky" | "amber" | "zinc";
   sponsored?: boolean;
+  countdownTo?: string | null;
+  countdownLabel?: string;
 };
 
 const BG: Record<string, string> = {
@@ -23,13 +26,17 @@ const BG: Record<string, string> = {
   zinc: "from-[#2b3038] via-[#20242b] to-[#14171c]",
 };
 
-/** Swipeable, manually controlled feature rail. Never advances without user input. */
+/** Auto-rotating promo rail: advances every 5.5s, pauses 8s after any
+ *  interaction, while the tab is hidden, or when reduced motion is preferred.
+ *  Swipe/drag and manual controls always work. */
 export function BannerCarousel({ slides }: { slides: Slide[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; left: number } | null>(null);
+  const interactRef = useRef(0);
   const [idx, setIdx] = useState(0);
 
-  const go = (i: number) => {
+  const go = (i: number, manual = false) => {
+    if (manual) interactRef.current = Date.now();
     const el = ref.current;
     if (!el || el.clientWidth === 0 || slides.length === 0) return;
     const next = ((i % slides.length) + slides.length) % slides.length;
@@ -37,6 +44,20 @@ export function BannerCarousel({ slides }: { slides: Slide[] }) {
     el.scrollTo({ left: next * el.clientWidth, behavior: reduceMotion ? "auto" : "smooth" });
     setIdx(next);
   };
+
+  useEffect(() => {
+    if (slides.length <= 1) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => {
+      if (document.hidden) return;
+      if (Date.now() - interactRef.current < 8000) return;
+      const el = ref.current;
+      if (!el || el.clientWidth === 0) return;
+      go(Math.round(el.scrollLeft / el.clientWidth) + 1);
+    }, 5500);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slides.length]);
 
   const onScroll = () => {
     const el = ref.current;
@@ -48,6 +69,7 @@ export function BannerCarousel({ slides }: { slides: Slide[] }) {
     const el = ref.current;
     const target = e.target as HTMLElement;
     if (!el || target.closest("a, button")) return;
+    interactRef.current = Date.now();
     drag.current = { x: e.clientX, left: el.scrollLeft };
     el.style.scrollSnapType = "none";
   };
@@ -63,7 +85,7 @@ export function BannerCarousel({ slides }: { slides: Slide[] }) {
     if (!el || !drag.current) return;
     drag.current = null;
     el.style.scrollSnapType = "";
-    go(Math.round(el.scrollLeft / el.clientWidth));
+    go(Math.round(el.scrollLeft / el.clientWidth), true);
   };
 
   if (slides.length === 0) return null;
@@ -110,6 +132,12 @@ export function BannerCarousel({ slides }: { slides: Slide[] }) {
               <p className="text-[11px] font-bold tracking-[0.02em] text-[#c9f04b]">{s.eyebrow}</p>
               <h2 className="font-display text-[28px] leading-[1.02] text-[#f7f4e9] sm:text-[36px]">{s.title}</h2>
               <p className="max-w-md text-sm leading-relaxed text-[#e7e2d2]/70">{s.sub}</p>
+              {s.countdownTo && (
+                <div className="flex items-center gap-2 text-[11px] font-bold text-[#c9f04b]">
+                  <span>{s.countdownLabel ?? "Starts in"}</span>
+                  <Countdown target={s.countdownTo} />
+                </div>
+              )}
               <div className="mt-1">
                 {s.ctaHref && s.ctaLabel ? (
                   <Link href={s.ctaHref} className="club-matchpoint" draggable={false}>
@@ -131,8 +159,8 @@ export function BannerCarousel({ slides }: { slides: Slide[] }) {
           <button
             type="button"
             aria-label="Previous featured item"
-            onClick={() => go(idx - 1)}
-            className="grid h-10 w-10 place-items-center rounded-lg text-lg text-[#8b887b] transition-colors hover:bg-[#e9e4d6] hover:text-[#14171c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b]"
+            onClick={() => go(idx - 1, true)}
+            className="grid h-10 w-10 place-items-center rounded-lg text-lg text-[#f7f4e9]/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9f04b]"
           >
             ‹
           </button>
@@ -142,17 +170,17 @@ export function BannerCarousel({ slides }: { slides: Slide[] }) {
               type="button"
               aria-label={`Show featured item ${i + 1} of ${slides.length}`}
               aria-current={i === idx ? "true" : undefined}
-              onClick={() => go(i)}
-              className="grid h-10 w-7 place-items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b]"
+              onClick={() => go(i, true)}
+              className="grid h-10 w-7 place-items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9f04b]"
             >
-              <span className={`h-1.5 rounded-full transition-[width,background-color] ${i === idx ? "w-5 bg-[#10382b]" : "w-1.5 bg-[#c4bda9]"}`} />
+              <span className={`h-1.5 rounded-full transition-[width,background-color] ${i === idx ? "w-5 bg-[#c9f04b]" : "w-1.5 bg-white/35"}`} />
             </button>
           ))}
           <button
             type="button"
             aria-label="Next featured item"
-            onClick={() => go(idx + 1)}
-            className="grid h-10 w-10 place-items-center rounded-lg text-lg text-[#8b887b] transition-colors hover:bg-[#e9e4d6] hover:text-[#14171c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b]"
+            onClick={() => go(idx + 1, true)}
+            className="grid h-10 w-10 place-items-center rounded-lg text-lg text-[#f7f4e9]/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9f04b]"
           >
             ›
           </button>

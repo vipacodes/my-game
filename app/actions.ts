@@ -255,6 +255,42 @@ export async function adminSettleRoomAction(formData: FormData) {
   redirect("/admin");
 }
 
+/**
+ * Audited ranking correction: adds a reasoned points adjustment that the
+ * leaderboard engine applies openly. Nothing is changed silently — every
+ * adjustment is stored with author, reason and timestamp.
+ */
+export async function adminAdjustPointsAction(formData: FormData) {
+  const admin = await requireAdmin();
+  const username = String(formData.get("username") || "").trim().toLowerCase();
+  const gameRaw = String(formData.get("game") || "").trim();
+  const delta = Math.round(Number(formData.get("points_delta")));
+  const reason = String(formData.get("reason") || "").trim().slice(0, 280);
+  try {
+    if (!username) throw new Error("Player username is required.");
+    if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 100000)
+      throw new Error("Enter a non-zero points adjustment (max 100000).");
+    if (!reason) throw new Error("A reason is required — adjustments are audited.");
+    const known = ["chess", "match3", "quiz", "pool", "penalty"];
+    const game = gameRaw === "" || gameRaw === "global" ? null : gameRaw;
+    if (game && !known.includes(game)) throw new Error("Unknown game.");
+    const target = await get<any>("SELECT id FROM users WHERE username=$1", [username]);
+    if (!target) throw new Error(`No player named @${username}.`);
+    await run(
+      "INSERT INTO ranking_adjustments (user_id, game, points_delta, reason, created_by) VALUES ($1,$2,$3,$4,$5)",
+      [Number(target.id), game, delta, reason, Number(admin.id)]
+    );
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/admin?error=${encodeURIComponent(e?.message || "Adjustment failed")}`);
+    return;
+  }
+  revalidatePath("/admin");
+  revalidatePath("/leaderboard");
+  revalidatePath("/");
+  redirect("/admin?saved=adjustment");
+}
+
 async function requireAdmin() {
   const user = await currentUser();
   if (!user || Number(user.is_admin) !== 1) redirect("/?error=admin+only");

@@ -398,7 +398,7 @@ function startAim(state: PenaltyState, nowMs: number): void {
 
 export const penalty: GameModule<PenaltyConfig, PenaltyState> = {
   slug: "penalty",
-  name: "Penalty Duel",
+  name: "Penalty Shootout",
   tagline: "Swipe to shoot. Dive to save. Win the shootout.",
   maxPlayers: 2,
   defaults: DEFAULT_CONFIG,

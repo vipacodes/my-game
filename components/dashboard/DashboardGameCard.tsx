@@ -19,8 +19,8 @@ function ModeLink({
 }) {
   const tone =
     variant === "join"
-      ? "border-[#10382b] bg-[#10382b] text-[#f7f4e9] hover:bg-[#1a5240]"
-      : "border-[#e2cf9f] bg-[#f0dfb8] text-[#6b4c18] hover:bg-[#e9d3a1]";
+      ? "border-[#c9f04b]/60 bg-[#c9f04b]/15 text-[#c9f04b] hover:bg-[#c9f04b]/25"
+      : "border-amber-200/40 bg-amber-200/10 text-amber-100 hover:bg-amber-200/20";
   return (
     <Link
       href={href}
@@ -67,7 +67,7 @@ export function DashboardGameCard({
       <article
         id={`game-card-${game}`}
         aria-label={`${name} — coming soon`}
-        className="club-card overflow-hidden opacity-90"
+        className="nz-card overflow-hidden opacity-90"
       >
         <div className="relative block aspect-[4/3] w-full overflow-hidden bg-[#10382b]">
           <img src={image} alt="" draggable={false} className={`h-full w-full object-cover opacity-80 ${scale}`} />
@@ -79,14 +79,14 @@ export function DashboardGameCard({
             <span className="font-display text-[26px] leading-none text-[#f7f4e9] drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
               {name}
             </span>
-            <span className="rounded-md border border-[#d6cfbe] bg-[#f2efe6] px-2 py-1 text-[9px] font-black uppercase tracking-[0.08em] text-[#14171c]">
+            <span className="rounded-md border border-white/25 bg-[#14171c]/70 px-2 py-1 text-[9px] font-black uppercase tracking-[0.08em] text-[#f7f4e9]">
               Soon
             </span>
           </span>
         </div>
         <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-          <span className="min-w-0 truncate text-[11px] font-semibold text-[#6b6a60]">1v1</span>
-          <span className="min-w-[78px] rounded-lg border border-dashed border-[#b8b09c] px-3 py-1.5 text-center text-[11px] font-bold text-[#8b887b]">
+          <span className="min-w-0 truncate text-[11px] font-semibold text-[#f7f4e9]/60">1v1</span>
+          <span className="min-w-[78px] rounded-lg border border-dashed border-white/25 px-3 py-1.5 text-center text-[11px] font-bold text-[#f7f4e9]/50">
             Coming soon
           </span>
         </div>
@@ -97,7 +97,7 @@ export function DashboardGameCard({
   return (
     <article
       id={`game-card-${game}`}
-      className="club-card group overflow-hidden transition-colors hover:border-[#b8b09c]"
+      className="nz-card group overflow-hidden transition-colors hover:border-[#c9f04b]/50"
     >
       <button
         type="button"
@@ -133,21 +133,21 @@ export function DashboardGameCard({
       </button>
 
       <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-        <span className="min-w-0 truncate text-[11px] font-semibold text-[#6b6a60]">1v1 match</span>
+        <span className="min-w-0 truncate text-[11px] font-semibold text-[#f7f4e9]/60">1v1 match</span>
         <button
           type="button"
           onClick={toggle}
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
-          className="club-solid min-w-[78px] px-4 text-sm"
+          className="club-matchpoint min-w-[78px] px-4 text-sm"
         >
           Play
         </button>
       </div>
 
       {open && (
-        <div id={panelId} className="animate-pop border-t border-[#d6cfbe] bg-[#f2efe6]/55 px-3 pb-3 pt-2.5">
-          <p className="mb-2 text-[11px] font-semibold text-[#6b6a60]">Choose how to play</p>
+        <div id={panelId} className="animate-pop border-t border-white/10 bg-white/[0.04] px-3 pb-3 pt-2.5">
+          <p className="mb-2 text-[11px] font-semibold text-[#f7f4e9]/60">Choose how to play</p>
           <div className="grid grid-cols-3 gap-1.5">
             <ModeLink href={`/games?join=${encodeURIComponent(game)}#open`} variant="join" title="Join" detail={joinDetail} />
             <ModeLink href={`/games?host=${encodeURIComponent(game)}#host`} variant="host" title="Host" detail="Choose fee" />
@@ -161,7 +161,7 @@ export function DashboardGameCard({
               <span className="mt-0.5 text-[9px] font-semibold opacity-80">Free · 0 credits</span>
             </PracticeButton>
           </div>
-          <p className="mt-2 text-center text-[10px] leading-snug text-[#8b887b]">
+          <p className="mt-2 text-center text-[10px] leading-snug text-[#f7f4e9]/45">
             Join uses the room&apos;s displayed entry amount. Practice never spends credits.
           </p>
         </div>

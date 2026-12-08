@@ -4,6 +4,15 @@
  */
 import { chess, chessView, legalMoves, undo as chessUndo } from "../lib/games/chess";
 import {
+  pointsFor,
+  levelForPoints,
+  clampMatchMinutes,
+  hoursFromMinutes,
+  winRate,
+  periodWindow,
+  badgesFor,
+} from "../lib/leaderboardMath";
+import {
   quiz,
   quizView,
   isCorrect,
@@ -2194,6 +2203,37 @@ console.log("\n=== MATCH-3 LEVELS ===");
     }
     check("level fuzz: no corruption across random play", fuzzErr === 0, `${fuzzErr} errors over ${fuzzMoves} moves`);
   }
+}
+
+// ---------------------------------------------------------------- LEADERBOARD MATH
+console.log("\n=== LEADERBOARD MATH ===");
+{
+  check("points: 1 win = 100", pointsFor(1, 1) === 110);
+  check("points: 3W/10M = 400", pointsFor(3, 10) === 400);
+  check("points: negatives clamp to 0 inputs", pointsFor(-1, -5) === 0);
+  check("level: 0 pts = Lv1", levelForPoints(0) === 1);
+  check("level: 99 pts = Lv1", levelForPoints(99) === 1);
+  check("level: 100 pts = Lv2", levelForPoints(100) === 2);
+  check("level: 400 pts = Lv3", levelForPoints(400) === 3);
+  check("level: 10000 pts = Lv11", levelForPoints(10000) === 11);
+  check("match minutes clamp at 120", clampMatchMinutes(999) === 120);
+  check("match minutes clamp at 0", clampMatchMinutes(-5) === 0 && clampMatchMinutes(NaN) === 0);
+  check("hours: 90 min = 1.5h", hoursFromMinutes(90) === 1.5);
+  check("winRate: 3/10 = 30", winRate(3, 10) === 30 && winRate(0, 0) === 0);
+  const DAY = 86400000;
+  const asOf = 1_800_000_000_000;
+  const wk = periodWindow("week", asOf);
+  check("week window is 7d with 7d previous", wk.to - (wk.from ?? 0) === 7 * DAY && wk.prevTo === wk.from && wk.to - wk.prevTo === 7 * DAY);
+  const mo = periodWindow("month", asOf);
+  check("month window is 30d", mo.to - (mo.from ?? 0) === 30 * DAY && mo.prevTo === mo.from);
+  const all = periodWindow("all", asOf);
+  check("all-time window open-ended, prev ends 7d ago", all.from === null && all.prevFrom === null && all.prevTo === asOf - 7 * DAY);
+  check("badges: rookie has none", badgesFor({ wins: 0, matches: 0, gamesPlayed: 0, level: 1 }).length === 0);
+  check(
+    "badges: earned from stats only",
+    badgesFor({ wins: 25, matches: 50, gamesPlayed: 3, level: 10 }).join(",") ===
+      "First victory,10 wins,25 wins,50 matches,All-rounder,Level 5,Level 10"
+  );
 }
 
 console.log(`\n================ ${pass} passed, ${fail} failed ================\n`);

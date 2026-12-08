@@ -1,11 +1,14 @@
 import { redirect } from "next/navigation";
 import { all } from "@/lib/db";
 import { currentUser } from "@/lib/session";
-import { adminFinalize, adminSettle, adminMarkPaid, adminSettleRoomAction } from "../actions";
+import { adminFinalize, adminSettle, adminMarkPaid, adminSettleRoomAction, adminAdjustPointsAction } from "../actions";
 import { listOpenRooms, roomPlayers } from "@/lib/gameRuntime";
+import { getGlobalLeaderboard } from "@/lib/leaderboard";
+import { GAME_LIST } from "@/lib/games";
 import { GameIcon } from "@/components/GameIcon";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { QuizBankManager } from "@/components/admin/QuizBankManager";
+import { SlidesManager } from "@/components/admin/SlidesManager";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +21,7 @@ export default async function AdminPage({
   if (!user || Number(user.is_admin) !== 1) redirect("/?error=admin+only");
   const sp = await searchParams;
   const error = sp.error ? String(sp.error) : null;
+  const saved = sp.saved ? String(sp.saved) : null;
 
   const tournaments = (await all(
     `SELECT t.*, u.id AS host_id, u.avatar_key AS host_avatar_key, u.username AS host FROM tournaments t JOIN users u ON u.id=t.host_id
@@ -42,6 +46,20 @@ export default async function AdminPage({
     seatedByRoom.set(Number(r.id), (await roomPlayers(Number(r.id))).length);
   }
 
+  const topGlobal = (await getGlobalLeaderboard("all")).rows.slice(0, 15);
+  let adjustments: any[] = [];
+  try {
+    adjustments = (await all(
+      `SELECT a.*, u.username AS target_name, c.username AS creator_name
+       FROM ranking_adjustments a
+       JOIN users u ON u.id = a.user_id
+       LEFT JOIN users c ON c.id = a.created_by
+       ORDER BY a.id DESC LIMIT 20`
+    )) as any[];
+  } catch {
+    adjustments = [];
+  }
+
   return (
     <div className="mx-auto max-w-6xl space-y-8">
       <div className="club-rule pb-4 pt-5">
@@ -54,6 +72,12 @@ export default async function AdminPage({
 
       {error && (
         <div className="rounded-xl border border-[#e3bfb4] bg-[#f4ddd6] px-4 py-3 text-sm text-[#8c3520]">{error}</div>
+      )}
+
+      {saved && (
+        <div role="status" className="rounded-xl border border-[#c3d6a5] bg-[#e7f0d9] px-4 py-3 text-sm font-semibold text-[#2c5a1f]">
+          Saved{saved === "adjustment" ? " — ranking adjustment recorded with audit trail." : "."}
+        </div>
       )}
 
       {/* Game room settlement */}
@@ -192,6 +216,80 @@ export default async function AdminPage({
           </ul>
         </section>
       )}
+
+      {/* Homepage promo slides */}
+      <section className="club-card p-5">
+        <div className="club-rule mb-4 pb-3">
+          <h2 className="font-display text-[22px] leading-none text-[#14171c]">Homepage slides</h2>
+          <p className="mt-1 text-xs text-[#6b6a60]">
+            Promotional carousel shown at the top of the homepage. Real announcements only — no invented prizes.
+          </p>
+        </div>
+        <SlidesManager />
+      </section>
+
+      {/* Leaderboard inspection + audited adjustments */}
+      <section className="club-card overflow-hidden">
+        <div className="club-rule px-5 py-4">
+          <h2 className="font-display text-[22px] leading-none text-[#14171c]">Global rankings (live)</h2>
+          <p className="mt-1 text-xs text-[#6b6a60]">
+            Verified points from finished matches. Corrections below are stored with author and reason — nothing is changed silently.
+          </p>
+        </div>
+        {topGlobal.length === 0 ? (
+          <p className="px-5 py-8 text-center text-sm text-[#6b6a60]">No verified ranked players yet.</p>
+        ) : (
+          <ul className="divide-y divide-[#e7e1d3]">
+            {topGlobal.map((r, i) => (
+              <li key={r.userId} className="flex flex-wrap items-center gap-3 px-5 py-2.5 text-sm">
+                <span className="w-7 shrink-0 font-data text-base font-black tabular-nums text-[#8b887b]">{i + 1}</span>
+                <PlayerAvatar avatarKey={r.avatarKey} userId={r.userId} label={`${r.name} avatar`} size={30} />
+                <span className="min-w-[140px] flex-1">
+                  <span className="block truncate font-bold text-[#14171c]">{r.name}</span>
+                  <span className="block text-xs tabular-nums text-[#6b6a60]">@{r.username}</span>
+                </span>
+                <span className="tabular-nums text-[#4c4b43]">{r.points.toLocaleString()} pts</span>
+                <span className="tabular-nums text-[#4c4b43]">Lv {r.level}</span>
+                <span className="tabular-nums text-[#6b6a60]">{r.wins}W/{r.matches}M</span>
+                <span className="tabular-nums text-[#6b6a60]">{r.hours.toFixed(1)}h</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="border-t border-[#d6cfbe] px-5 py-4">
+          <h3 className="text-sm font-bold text-[#14171c]">Record a points adjustment</h3>
+          <p className="mt-1 text-xs text-[#6b6a60]">
+            Use only to correct verified data errors. Every adjustment is public in this audit list with its reason.
+          </p>
+          <form action={adminAdjustPointsAction} className="mt-3 grid gap-2 sm:grid-cols-[1fr_180px_140px_1fr_auto]">
+            <input required name="username" placeholder="Player username (no @)" className="club-field" autoComplete="off" />
+            <select name="game" className="club-field" defaultValue="">
+              <option value="">Global only</option>
+              {GAME_LIST.map((g) => (
+                <option key={g.slug} value={g.slug}>{g.name}</option>
+              ))}
+            </select>
+            <input required name="points_delta" type="number" step="1" placeholder="± points" className="club-field" />
+            <input required name="reason" placeholder="Reason (required, audited)" className="club-field" maxLength={280} />
+            <button type="submit" className="club-solid px-4 py-2 text-sm">Record</button>
+          </form>
+
+          {adjustments.length > 0 && (
+            <ul className="mt-4 space-y-1.5 text-xs text-[#4c4b43]">
+              {adjustments.map((a) => (
+                <li key={a.id} className="rounded-lg border border-[#e7e1d3] bg-[#fffdf8] px-3 py-2">
+                  <span className={`font-data font-black tabular-nums ${Number(a.points_delta) >= 0 ? "text-[#2c5a1f]" : "text-[#8c3520]"}`}>
+                    {Number(a.points_delta) >= 0 ? "+" : ""}{Number(a.points_delta).toLocaleString()} pts
+                  </span>{" "}
+                  @{a.target_name} · {a.game ?? "Global"} — “{a.reason}” · by @{a.creator_name ?? "admin"} ·{" "}
+                  {new Date(a.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
 
       <QuizBankManager />
     </div>

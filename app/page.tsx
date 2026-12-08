@@ -3,12 +3,16 @@ import { all, get } from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { GAME_LIST } from "@/lib/games";
 import { listOpenRooms, roomPlayers } from "@/lib/gameRuntime";
+import { getActiveSlides } from "@/lib/slides";
+import { getGlobalLeaderboard } from "@/lib/leaderboard";
 import { GameIcon } from "@/components/GameIcon";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { avatarKeyForUser } from "@/lib/avatars";
-import { DashboardSections } from "@/components/dashboard/DashboardSections";
+import { DashboardSections, type TourRow } from "@/components/dashboard/DashboardSections";
+import { Countdown } from "@/components/dashboard/Countdown";
 import { DashboardGameCard } from "@/components/dashboard/DashboardGameCard";
 import { BannerCarousel, type Slide } from "@/components/BannerCarousel";
+import { Movement, Podium } from "@/components/leaderboard/LeaderboardBoard";
 import { createPracticeAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -62,18 +66,27 @@ export default async function Home({
   );
   const players = Number((await get<any>("SELECT COUNT(*) c FROM users"))?.c ?? 0);
 
-  const openT = (await all(
-    `SELECT t.id, t.title, t.state, t.entry_fee, t.capacity, t.min_players, t.starts_at, t.reg_deadline,
+  // Tournament discovery categories (real rows only).
+  const tourSelect = `SELECT t.id, t.title, t.state, t.entry_fee, t.capacity, t.min_players, t.starts_at, t.reg_deadline,
         g.slug, g.name AS game_name,
         (SELECT COUNT(*) FROM registrations r WHERE r.tournament_id=t.id) AS regs
-     FROM tournaments t JOIN games g ON g.id=t.game_id
-     WHERE t.state IN ('registration_open','gathering_players','ready')
-     ORDER BY t.starts_at ASC NULLS LAST, t.id DESC LIMIT 6`
-  )) as any[];
+     FROM tournaments t JOIN games g ON g.id=t.game_id`;
+  const fetchTours = async (where: string, limit = 6): Promise<any[]> =>
+    (await all(
+      `${tourSelect} WHERE ${where} ORDER BY t.starts_at ASC NULLS LAST, t.id DESC LIMIT ${limit}`
+    )) as any[];
 
+  const [openT, liveT, upcomingT, completedT] = await Promise.all([
+    fetchTours(`t.state IN ('registration_open','gathering_players','ready')`),
+    fetchTours(`t.state IN ('in_progress','awaiting_results')`),
+    fetchTours(`t.state IN ('registration_open','gathering_players','ready') AND t.starts_at > now()`),
+    fetchTours(`t.state IN ('finished','completed')`),
+  ]);
+
+  const allTourRows = [...openT, ...liveT, ...upcomingT, ...completedT];
   const avatarsByTour = new Map<number, { userId: number; name: string; avatarKey: string }[]>();
-  if (openT.length) {
-    const ids = openT.map((t) => Number(t.id));
+  if (allTourRows.length) {
+    const ids = [...new Set(allTourRows.map((t) => Number(t.id)))];
     const regs = (await all(
       `SELECT r.tournament_id, u.id AS user_id, u.display_name, u.username, u.avatar_key
        FROM registrations r JOIN users u ON u.id=r.user_id
@@ -91,6 +104,37 @@ export default async function Home({
       });
     }
   }
+
+  const toTourRow = (t: any): TourRow => ({
+    id: Number(t.id),
+    title: String(t.title),
+    game: String(t.slug),
+    game_name: String(t.game_name),
+    entry_fee: Number(t.entry_fee),
+    capacity: Number(t.capacity),
+    starts_at: t.starts_at ?? t.reg_deadline ?? null,
+    regs: Number(avatarsByTour.get(Number(t.id))?.length ?? t.regs ?? 0),
+    avatars: avatarsByTour.get(Number(t.id)) ?? [],
+    art: GAME_ART[String(t.slug)] ?? "/games/chess.jpg",
+  });
+
+  const openRows = openT.map(toTourRow);
+  const tourCats = {
+    live: liveT.map(toTourRow),
+    upcoming: upcomingT.map(toTourRow),
+    open: openRows,
+    completed: completedT.map(toTourRow),
+  };
+
+  // Featured tournament: soonest open/upcoming event with a seat to claim.
+  const featured =
+    [...tourCats.upcoming, ...tourCats.open]
+      .sort((a, b) => {
+        const ta = a.starts_at ? new Date(a.starts_at).getTime() : Number.POSITIVE_INFINITY;
+        const tb = b.starts_at ? new Date(b.starts_at).getTime() : Number.POSITIVE_INFINITY;
+        return ta - tb;
+      })
+      .find((t) => t.regs < t.capacity) ?? null;
 
   const activity = (await all(
     `SELECT r.game, u.id AS user_id, u.avatar_key, u.display_name AS winner, u.username, r.finished_at
@@ -129,97 +173,58 @@ export default async function Home({
     ? await get<any>("SELECT entry_credits, pending_credits FROM wallets WHERE user_id=$1", [user.id])
     : null;
 
-  const tourRows = openT.map((t) => ({
-    id: Number(t.id),
-    title: String(t.title),
-    game: String(t.slug),
-    game_name: String(t.game_name),
-    entry_fee: Number(t.entry_fee),
-    capacity: Number(t.capacity),
-    starts_at: t.starts_at ?? t.reg_deadline ?? null,
-    regs: Number(avatarsByTour.get(Number(t.id))?.length ?? t.regs ?? 0),
-    avatars: avatarsByTour.get(Number(t.id)) ?? [],
-    art: GAME_ART[String(t.slug)] ?? "/games/chess.jpg",
-  }));
+  const { rows: globalTop } = await getGlobalLeaderboard("all");
 
   const playerName = String(user?.display_name ?? user?.username ?? "Player");
 
+  // Admin-managed slides first, then live tournament spotlights (real rows),
+  // then the always-free practice promo if an admin slide doesn't cover it.
+  const dbSlides = await getActiveSlides();
+  const tourSlides: Slide[] = openRows.map((t) => ({
+    key: `tournament-${t.id}`,
+    eyebrow: `Tournament spotlight · ${fmtDateTime(t.starts_at)}`,
+    title: t.title,
+    sub: `${t.game_name} · ${t.regs} of ${t.capacity} places filled · ${t.entry_fee === 0 ? "free entry" : `${t.entry_fee} virtual credits to enter`}`,
+    ctaHref: `/tournaments/${t.id}`,
+    ctaLabel: "View tournament",
+    img: t.art,
+    tone: "amber",
+    countdownTo: t.starts_at,
+    countdownLabel: "Starts in",
+  }));
+  const practicePromo: Slide = {
+    key: "free-practice-promo",
+    eyebrow: "NUZEK highlight · always free",
+    title: "Warm up before you put credits in play",
+    sub: "Practice every open game without choosing or spending an entry amount.",
+    ctaHref: "/practice",
+    ctaLabel: "Start free practice",
+    img: GAME_ART.match3,
+    tone: "emerald",
+  };
   const carouselSlides: Slide[] = [
-    ...GAME_LIST.map((g): Slide => {
-      const tile = GAME_META[g.slug] ?? { tag: "Head-to-head", accent: "", scale: "" };
-      const tone: Slide["tone"] = g.slug === "chess"
-        ? "amber"
-        : g.slug === "match3"
-          ? "fuchsia"
-          : g.slug === "quiz"
-            ? "sky"
-            : g.slug === "pool"
-              ? "emerald"
-              : g.slug === "penalty"
-                ? "emerald"
-                : "zinc";
-      if (g.unavailable) {
-        return {
-          key: `game-${g.slug}`,
-          eyebrow: `${tile.tag} arena · coming soon`,
-          title: `${g.name} is being rebuilt`,
-          sub: g.unavailable,
-          ctaHref: "/games",
-          ctaLabel: "See all games",
-          img: GAME_ART[g.slug] ?? GAME_ART.chess,
-          tone,
-        };
-      }
-      return {
-        key: `game-${g.slug}`,
-        eyebrow: `${tile.tag} arena · game spotlight`,
-        title: `Play ${g.name} your way`,
-        sub: `Join a rival, host a credit-staked room, or practice for free against the house bot.`,
-        ctaHref: `/?play=${encodeURIComponent(g.slug)}#game-card-${g.slug}`,
-        ctaLabel: `See ${g.name} options`,
-        img: GAME_ART[g.slug] ?? GAME_ART.chess,
-        tone,
-      };
-    }),
-    ...(tourRows.length > 0
-      ? tourRows.map((t): Slide => ({
-          key: `tournament-${t.id}`,
-          eyebrow: `Tournament spotlight · ${fmtDateTime(t.starts_at)}`,
-          title: t.title,
-          sub: `${t.game_name} · ${t.regs} of ${t.capacity} places filled · ${t.entry_fee === 0 ? "free entry" : `${t.entry_fee} virtual credits to enter`}`,
-          ctaHref: `/tournaments/${t.id}`,
-          ctaLabel: "View tournament",
-          img: t.art,
-          tone: "amber",
-        }))
-      : [{
-          key: "tournaments-soon",
-          eyebrow: "Tournament circuit",
-          title: "Your next bracket is taking shape",
-          sub: "Check the tournament page for registration and upcoming events across the games.",
-          ctaHref: "/tournaments",
-          ctaLabel: "Browse tournaments",
-          img: GAME_ART.penalty,
-          tone: "sky" as const,
-        }]),
-    {
-      key: "free-practice-promo",
-      eyebrow: "ArenaHub highlight · always free",
-      title: "Warm up before you put credits in play",
-      sub: "Practice every open game without choosing or spending an entry amount.",
-      ctaHref: "/practice",
-      ctaLabel: "Start free practice",
-      img: GAME_ART.match3,
-      tone: "emerald",
-    },
+    ...dbSlides.map((s): Slide => ({
+      key: `slide-${s.id}`,
+      eyebrow: s.eyebrow,
+      title: s.title,
+      sub: s.sub,
+      ctaHref: s.ctaHref || undefined,
+      ctaLabel: s.ctaLabel || undefined,
+      img: s.imageUrl || undefined,
+      tone: s.tone,
+      countdownTo: s.endsAt,
+      countdownLabel: s.endsAt ? "Ends in" : undefined,
+    })),
+    ...tourSlides,
+    ...(dbSlides.some((s) => s.ctaHref === "/practice") ? [] : [practicePromo]),
   ];
 
   const heroBanner = (
-    <section className="club-panel club-enter-late relative isolate overflow-hidden p-3 sm:p-4">
+    <section className="nz-panel relative isolate overflow-hidden p-3 sm:p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-[#c9f04b]" />
-          <p className="text-[11px] font-bold text-[#f7f4e9]">ArenaHub match programme</p>
+          <p className="text-[11px] font-bold text-[#f7f4e9]">NUZEK match programme</p>
         </div>
         <span className="font-data text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f7f4e9]/45">Season 01</span>
       </div>
@@ -241,15 +246,75 @@ export default async function Home({
     </section>
   );
 
+  const featuredBanner = featured ? (
+    <section aria-labelledby="featured-heading" className="nz-card group grid overflow-hidden md:grid-cols-[300px_minmax(0,1fr)]">
+      <div className="relative min-h-[170px] overflow-hidden bg-[#10382b] md:min-h-full">
+        <img src={featured.art} alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0a241c]/90 via-[#0a241c]/10 to-transparent" />
+        <div className="absolute left-3 top-3"><Countdown target={featured.starts_at} /></div>
+        <div className="absolute bottom-3 left-4 text-xs font-black uppercase tracking-wider text-[#c9f04b]">{featured.game_name}</div>
+      </div>
+      <div className="p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="club-kicker club-kicker--light">Featured tournament</p>
+          <span className="text-[11px] font-semibold text-[#f7f4e9]/50">{fmtDateTime(featured.starts_at)}</span>
+        </div>
+        <h2 id="featured-heading" className="mt-2 font-display text-[30px] leading-[1.05] text-[#f7f4e9] sm:text-[36px]">
+          {featured.title}
+        </h2>
+        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-2.5">
+            <div className="font-data text-[17px] font-bold tabular-nums text-[#f7f4e9]">
+              {featured.entry_fee === 0 ? "Free" : `${featured.entry_fee} cr`}
+            </div>
+            <div className="mt-0.5 text-[11px] text-[#f7f4e9]/50">Entry fee</div>
+          </div>
+          <div className="rounded-lg border border-[#c9f04b]/30 bg-[#c9f04b]/10 px-2 py-2.5">
+            <div className="font-data text-[17px] font-bold tabular-nums text-[#c9f04b]">
+              {featured.entry_fee === 0 ? "—" : Math.floor(featured.entry_fee * featured.regs * 0.8).toLocaleString()}
+            </div>
+            <div className="mt-0.5 text-[11px] text-[#c9f04b]/70">Pool so far</div>
+          </div>
+          <div className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-2.5">
+            <div className="font-data text-[17px] font-bold tabular-nums text-[#f7f4e9]">
+              {featured.regs}/{featured.capacity}
+            </div>
+            <div className="mt-0.5 text-[11px] text-[#f7f4e9]/50">Players</div>
+          </div>
+        </div>
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label={`${featured.regs} of ${featured.capacity} places filled`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round((featured.regs / Math.max(1, featured.capacity)) * 100))}>
+          <div className="h-full rounded-full bg-[#c9f04b]" style={{ width: `${Math.min(100, Math.round((featured.regs / Math.max(1, featured.capacity)) * 100))}%` }} />
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          {featured.avatars.length > 0 ? (
+            <span className="flex items-center gap-2 text-xs text-[#f7f4e9]/60">
+              <span className="flex -space-x-2">
+                {featured.avatars.slice(0, 4).map((p) => (
+                  <PlayerAvatar key={p.userId} avatarKey={p.avatarKey} userId={p.userId} label={`${p.name} avatar`} size={26} className="border-2 border-[#151a17]" />
+                ))}
+              </span>
+              {featured.regs} registered
+            </span>
+          ) : (
+            <span className="text-xs text-[#f7f4e9]/50">Be the first to claim a seat</span>
+          )}
+          <Link href={`/tournaments/${featured.id}`} className="club-matchpoint min-h-11 px-5 text-sm">
+            Join tournament
+          </Link>
+        </div>
+      </div>
+    </section>
+  ) : undefined;
+
   const allGamesGrid = (
     <section id="games" aria-labelledby="games-heading">
-      <div className="club-rule mb-5 flex flex-wrap items-end justify-between gap-3 pt-5">
+      <div className="nz-rule mb-5 flex flex-wrap items-end justify-between gap-3 pt-5">
         <div>
-          <p className="club-kicker">Pick your discipline</p>
-          <h2 id="games-heading" className="mt-2 font-display text-[34px] leading-none text-[#14171c] sm:text-[42px]">Choose a game</h2>
-          <p className="mt-2 text-sm text-[#6b6a60]">Tap a cover or Play to reveal join, host and free practice.</p>
+          <p className="club-kicker club-kicker--light">Pick your discipline</p>
+          <h2 id="games-heading" className="mt-2 font-display text-[34px] leading-none text-[#f7f4e9] sm:text-[42px]">Choose a game</h2>
+          <p className="mt-2 text-sm text-[#f7f4e9]/60">Tap a cover or Play to reveal join, host and free practice.</p>
         </div>
-        <Link href="/games" className="club-ghost">
+        <Link href="/games" className="nz-ghost">
           All game rooms
         </Link>
       </div>
@@ -280,109 +345,181 @@ export default async function Home({
 
   const activityOrRoster = activity.length > 0 ? activity : roster;
   const displayName = user ? playerName : "Guest player";
+  const topGlobal = globalTop.slice(0, 5);
 
   return (
-    <div className="space-y-8 sm:space-y-10">
-      <section className="club-enter flex flex-col gap-4 border-b border-[#d6cfbe] pb-5 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex min-w-0 items-center gap-3.5">
-          {user && (
-            <PlayerAvatar
-              avatarKey={user.avatar_key}
-              userId={Number(user.id)}
-              label={`${displayName} avatar`}
-              size={52}
-              className="border border-[#14171c]"
-            />
-          )}
-          <div className="min-w-0">
-            <p className="club-kicker">The circuit</p>
-            <h1 className="mt-2 truncate font-display text-[32px] leading-[0.98] text-[#14171c] sm:text-[42px]">
-              {user ? `Good to see you, ${displayName}` : "The next move is yours."}
-            </h1>
-          </div>
-        </div>
-        {wallet ? (
-          <Link
-            href="/wallet"
-            className="flex shrink-0 items-center gap-3 rounded-xl border border-[#14171c] bg-[#fffdf8] px-4 py-3 transition-colors hover:bg-[#14171c]/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10382b] focus-visible:ring-offset-2"
-          >
-            <span className="grid h-10 w-10 place-items-center rounded-lg bg-[#10382b] font-data text-base font-bold text-[#c9f04b]">cr</span>
-            <span>
-              <span className="block text-[11px] font-semibold text-[#6b6a60]">Entry credits</span>
-              <span className="block font-data text-[24px] font-bold leading-none tabular-nums text-[#14171c]">{Number(wallet.entry_credits).toLocaleString()}</span>
-            </span>
-            <span className="ml-1 border-l border-[#d6cfbe] pl-3 text-xs font-bold text-[#10382b]">Ledger</span>
-          </Link>
-        ) : (
-          <Link
-            href="/login"
-            className="club-ghost self-start sm:self-auto"
-          >
-            Save your player profile
-          </Link>
-        )}
-      </section>
-
-      <DashboardSections tours={tourRows} rooms={lobbyRows} heroSlot={heroBanner} gamesSlot={allGamesGrid} />
-
-      <section className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
-        <div className="club-card p-4 sm:p-5">
-          <div className="club-rule mb-4 flex items-end justify-between gap-3 pt-4">
-            <div>
-              <p className="club-kicker">Around the arena</p>
-              <h2 className="mt-2 font-display text-[28px] leading-none text-[#14171c] sm:text-[32px]">{activity.length > 0 ? "Recent winners" : "Player roster"}</h2>
+    <div className="-mx-4 -mt-6 bg-[#0b0e0c] px-4 py-8 sm:-mx-6 sm:px-6 lg:-mt-10">
+      <div className="mx-auto max-w-[1440px] space-y-8 sm:space-y-10">
+        <section className="club-enter flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3.5">
+            {user && (
+              <PlayerAvatar
+                avatarKey={user.avatar_key}
+                userId={Number(user.id)}
+                label={`${displayName} avatar`}
+                size={52}
+                className="border border-white/25"
+              />
+            )}
+            <div className="min-w-0">
+              <p className="club-kicker club-kicker--light">The circuit</p>
+              <h1 className="mt-2 truncate font-display text-[32px] leading-[0.98] text-[#f7f4e9] sm:text-[42px]">
+                {user ? `Good to see you, ${displayName}` : "The next move is yours."}
+              </h1>
             </div>
-            <span className="text-xs text-[#8b887b]">{activity.length > 0 ? "Latest results" : "Community"}</span>
           </div>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {activityOrRoster.slice(0, 4).map((item: any, i: number) => {
-              const label = String(item.winner ?? item.display_name ?? item.username ?? "Player");
-              const userId = Number(item.user_id ?? 0);
-              const avatarKey = avatarKeyForUser(item.avatar_key, userId);
-              return (
-                <li key={item.username ?? `${item.game ?? "player"}-${i}`} className="flex min-w-0 items-center gap-3 rounded-lg border border-[#e2dccd] bg-[#f7f4ea] px-3 py-2.5">
-                  <span className="relative shrink-0">
-                    <PlayerAvatar avatarKey={avatarKey} userId={userId} label={`${label} avatar`} size={38} />
-                    {activity.length > 0 && (
-                      <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full border border-[#fffdf8] bg-[#10382b] text-[#c9f04b] shadow-sm">
-                        <GameIcon slug={String(item.game)} className="h-2.5 w-2.5" />
+          {wallet ? (
+            <Link
+              href="/wallet"
+              className="flex shrink-0 items-center gap-3 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-3 transition-colors hover:bg-white/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9f04b]"
+            >
+              <span className="grid h-10 w-10 place-items-center rounded-lg bg-[#c9f04b] font-data text-base font-bold text-[#14171c]">cr</span>
+              <span>
+                <span className="block text-[11px] font-semibold text-[#f7f4e9]/55">Entry credits</span>
+                <span className="block font-data text-[24px] font-bold leading-none tabular-nums text-[#f7f4e9]">{Number(wallet.entry_credits).toLocaleString()}</span>
+              </span>
+              <span className="ml-1 border-l border-white/15 pl-3 text-xs font-bold text-[#c9f04b]">Ledger</span>
+            </Link>
+          ) : (
+            <Link href="/login" className="nz-ghost self-start sm:self-auto">
+              Save your player profile
+            </Link>
+          )}
+        </section>
+
+        <DashboardSections
+          tours={openRows}
+          rooms={lobbyRows}
+          heroSlot={heroBanner}
+          featuredSlot={featuredBanner}
+          gamesSlot={allGamesGrid}
+          tourCats={tourCats}
+        />
+
+        <section aria-labelledby="leaderboard-heading">
+          <div className="nz-rule mb-4 flex flex-wrap items-end justify-between gap-3 pt-5">
+            <div>
+              <p className="club-kicker club-kicker--light">Global rankings</p>
+              <h2 id="leaderboard-heading" className="mt-2 font-display text-[34px] leading-none text-[#f7f4e9] sm:text-[42px]">
+                Leaderboard
+              </h2>
+              <p className="mt-2 text-sm text-[#f7f4e9]/60">Earned from verified matches only — wins, level and hours you can audit.</p>
+            </div>
+            <Link href="/leaderboard" className="nz-ghost">
+              Full rankings
+            </Link>
+          </div>
+
+          {topGlobal.length > 0 ? (
+            <div className="space-y-3">
+              <Podium
+                top3={topGlobal.slice(0, 3).map((r) => ({
+                  username: r.username,
+                  name: r.name,
+                  avatarKey: r.avatarKey,
+                  userId: r.userId,
+                  points: r.points,
+                  sub: `Level ${r.level} · ${r.hours.toFixed(1)}h`,
+                }))}
+              />
+              <div className="nz-card overflow-hidden">
+                <ul className="divide-y divide-white/[0.06]">
+                  {topGlobal.map((r, i) => (
+                    <li key={r.userId}>
+                      <Link
+                        href={`/players/${encodeURIComponent(r.username)}`}
+                        className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#c9f04b]"
+                      >
+                        <span className="w-8 shrink-0 font-data text-lg font-black tabular-nums text-[#f7f4e9]/60">{i + 1}</span>
+                        <PlayerAvatar avatarKey={r.avatarKey} userId={r.userId} label={`${r.name} avatar`} size={34} className="shrink-0 border border-white/15" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-bold text-[#f7f4e9]">{r.name}</span>
+                          <span className="block text-[11px] tabular-nums text-[#f7f4e9]/50">@{r.username}</span>
+                        </span>
+                        <span className="hidden rounded-md border border-[#c9f04b]/40 bg-[#c9f04b]/10 px-2 py-0.5 font-data text-sm font-bold tabular-nums text-[#c9f04b] sm:inline-block">Lv {r.level}</span>
+                        <span className="font-data text-base font-bold tabular-nums text-[#f7f4e9]">{r.points.toLocaleString()} pts</span>
+                        <span className="w-12 shrink-0 text-right">
+                          <Movement movement={r.movement} />
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ) : (
+            <div className="nz-card px-5 py-8 text-center">
+              <p className="font-display text-[22px] text-[#f7f4e9]">Rankings open with your first verified match</p>
+              <p className="mx-auto mt-2 max-w-md text-sm text-[#f7f4e9]/60">
+                Every finished credit match earns points toward the global board. Practice never counts — real rivals do.
+              </p>
+              <Link href="/games" className="club-matchpoint mt-4 min-h-11 px-4 text-sm">
+                Find a match
+              </Link>
+            </div>
+          )}
+        </section>
+
+        <section className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="nz-card p-4 sm:p-5">
+            <div className="nz-rule mb-4 flex items-end justify-between gap-3 pt-4">
+              <div>
+                <p className="club-kicker club-kicker--light">Around the arena</p>
+                <h2 className="mt-2 font-display text-[28px] leading-none text-[#f7f4e9] sm:text-[32px]">{activity.length > 0 ? "Recent winners" : "Player roster"}</h2>
+              </div>
+              <span className="text-xs text-[#f7f4e9]/45">{activity.length > 0 ? "Latest results" : "Community"}</span>
+            </div>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {activityOrRoster.slice(0, 4).map((item: any, i: number) => {
+                const label = String(item.winner ?? item.display_name ?? item.username ?? "Player");
+                const userId = Number(item.user_id ?? 0);
+                const avatarKey = avatarKeyForUser(item.avatar_key, userId);
+                return (
+                  <li key={item.username ?? `${item.game ?? "player"}-${i}`} className="flex min-w-0 items-center gap-3 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5">
+                    <span className="relative shrink-0">
+                      <PlayerAvatar avatarKey={avatarKey} userId={userId} label={`${label} avatar`} size={38} />
+                      {activity.length > 0 && (
+                        <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full border border-[#151a17] bg-[#c9f04b] text-[#14171c] shadow-sm">
+                          <GameIcon slug={String(item.game)} className="h-2.5 w-2.5" />
+                        </span>
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold text-[#f7f4e9]">{label}</span>
+                      <span className="block truncate text-xs text-[#f7f4e9]/55">
+                        {activity.length > 0 ? `Won ${GAME_NAME[String(item.game)] ?? String(item.game)} · ${timeAgo(item.finished_at)}` : `@${String(item.username ?? "player")}`}
                       </span>
-                    )}
+                    </span>
+                    {activity.length > 0 && <span className="h-2 w-2 shrink-0 rounded-full bg-[#c9f04b]" title="Result recorded" />}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <div className="nz-panel p-4 sm:p-5">
+            <div className="border-b border-white/15 pb-3">
+              <p className="club-kicker club-kicker--light">Quick match</p>
+              <h2 className="mt-2 font-display text-[28px] leading-none text-[#f7f4e9] sm:text-[32px]">Challenge someone now</h2>
+              <p className="mt-1.5 text-xs text-[#f7f4e9]/55">Host a room in the game you pick — rivals join from the challenge board.</p>
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {GAME_LIST.filter((g) => !g.unavailable).map((g) => (
+                <Link key={g.slug} href={`/games?host=${encodeURIComponent(g.slug)}#host`} className="group flex items-center gap-3 rounded-lg border border-white/12 bg-white/5 p-3 transition-colors hover:border-[#c9f04b]/60 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9f04b]">
+                  <span className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-[#0a241c]">
+                    <img src={GAME_ART[g.slug]} alt="" className={`h-full w-full object-cover ${GAME_META[g.slug]?.scale ?? ""}`} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-[#14171c]">{label}</span>
-                    <span className="block truncate text-xs text-[#6b6a60]">
-                      {activity.length > 0 ? `Won ${GAME_NAME[String(item.game)] ?? String(item.game)} · ${timeAgo(item.finished_at)}` : `@${String(item.username ?? "player")}`}
-                    </span>
+                    <span className="block truncate font-display text-[19px] leading-none text-[#f7f4e9]">{g.name}</span>
+                    <span className="mt-1 block truncate text-[11px] text-[#f7f4e9]/55">Host a room · pick your fee</span>
                   </span>
-                  {activity.length > 0 && <span className="h-2 w-2 shrink-0 rounded-full bg-[#b2da31]" title="Result recorded" />}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-
-        <div className="club-panel p-4 sm:p-5">
-          <div className="border-b border-white/15 pb-3">
-            <p className="club-kicker club-kicker--light">Set up a private room</p>
-            <h2 className="mt-2 font-display text-[28px] leading-none text-[#f7f4e9] sm:text-[32px]">Challenge someone you know</h2>
+                  <span className="text-[#c9f04b] transition-transform group-hover:translate-x-0.5" aria-hidden>›</span>
+                </Link>
+              ))}
+            </div>
           </div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {(["chess", "pool"] as const).map((slug) => (
-              <Link key={slug} href={`/?play=${slug}#game-card-${slug}`} className="group flex items-center gap-3 rounded-lg border border-white/12 bg-white/5 p-3 transition-colors hover:border-[#c9f04b]/60 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9f04b]">
-                <span className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-[#0a241c]">
-                  <img src={GAME_ART[slug]} alt="" className={`h-full w-full object-cover ${GAME_META[slug].scale}`} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-display text-[21px] leading-none text-[#f7f4e9]">{GAME_NAME[slug]}</span>
-                  <span className="mt-1 block truncate text-[11px] text-[#f7f4e9]/55">See join, host &amp; practice options</span>
-                </span>
-                <span className="text-[#c9f04b] transition-transform group-hover:translate-x-0.5" aria-hidden>›</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
   );
 }
