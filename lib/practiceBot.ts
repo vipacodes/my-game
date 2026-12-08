@@ -1,24 +1,17 @@
 import { get, run } from "./db";
 import { getRoom, roomPlayers, submitAction } from "./gameRuntime";
 import { getGame } from "./games";
-import { legalMoves, inCheck } from "./games/chess";
+import { legalMoves } from "./games/chess";
 import { rng } from "./games/types";
-import { simulate, groupOf, BALL_R } from "./games/pool";
 
 /**
- * Practice bot — a lazy, clearly-labelled house opponent for practice sessions.
+ * Practice bot — a clearly-labelled house opponent for free practice sessions.
  *
- * Practice rooms are free, creditless and never settle prizes, so a bot here
- * cannot fake a real result (the platform rule "no simulated opponents"
- * applies to played matches, not to solo practice). The bot has no timer of
- * its own: serverless has no background workers, so it takes a step whenever
- * someone polls the match (the API route calls botStep), rate-limited per game.
- *
- * Three levels, chosen per room via config.difficulty (default medium):
- * - easy   — random play, slow, low quiz accuracy
- * - medium — notices free captures and big match-3 cascades
- * - hard   — one-ply material search with reply penalty (chess), best-pot
- *            search (pool), high quiz accuracy
+ * Practice rooms are creditless and never settle prizes. The bot has no timer
+ * of its own: serverless has no background workers, so it takes a step when
+ * someone polls the match, rate-limited to keep its turns paced and predictable.
+ * All practice rooms use the same fixed, balanced behavior; there are no bot
+ * difficulty modes or per-room level settings.
  */
 
 export const PRACTICE_BOT_USERNAME = "practice_bot";
@@ -30,19 +23,6 @@ const PACING: Record<string, number> = {
   quiz: 2000,
   pool: 1500,
 };
-
-export type Difficulty = "easy" | "medium" | "hard";
-const LEVELS: Difficulty[] = ["easy", "medium", "hard"];
-
-/** Bot level for a room; defaults to medium. */
-export function roomDifficulty(row: { config_json?: string | null }): Difficulty {
-  try {
-    const cfg = JSON.parse(row.config_json || "{}");
-    return LEVELS.includes(cfg.difficulty) ? cfg.difficulty : "medium";
-  } catch {
-    return "medium";
-  }
-}
 
 const lastStep = new Map<string, number>();
 
@@ -81,117 +61,24 @@ function chessProbe(state: any, seat: number, payload: any, now: number) {
   }
 }
 
-function chessBotMove(state: any, moves: any[], botSeat: number, botColour: "w" | "b", diff: Difficulty, now: number) {
-  if (diff === "easy") return moves[Math.floor(Math.random() * moves.length)];
-
+function chessBotMove(state: any, moves: any[], botSeat: number, botColour: "w" | "b", now: number) {
   const payloads = moves.map((m) => ({ from: m.from, to: m.to, promotion: (m as any).promotion }));
   const probes = payloads.map((p) => chessProbe(state, botSeat, p, now));
 
-  if (diff === "medium") {
-    // 1-ply: take free captures and promotions most of the time, else random.
-    let best = -1;
-    let bestGain = 0;
-    for (let i = 0; i < probes.length; i++) {
-      if (!probes[i]) continue;
-      const gain = material(probes[i].board, botColour) - material(state.board, botColour);
-      if (gain > bestGain) {
-        bestGain = gain;
-        best = i;
-      }
-    }
-    if (best >= 0 && bestGain > 0.5 && Math.random() < 0.85) return moves[best];
-    return moves[Math.floor(Math.random() * moves.length)];
-  }
-
-  // hard: material gain minus the opponent's best immediate reply.
-  let bestIdx = -1;
-  let bestScore = -Infinity;
+  // Prefer a free capture or promotion most of the time; otherwise play a
+  // legal move at random so practice games remain varied.
+  let best = -1;
+  let bestGain = 0;
   for (let i = 0; i < probes.length; i++) {
-    const probe = probes[i];
-    if (!probe) continue;
-    let s = material(probe.board, botColour) - material(state.board, botColour);
-    if (probe.turn !== botColour && inCheck(probe.board, probe.turn)) s += 0.4; // gave check
-    let worst = 0;
-    const replySeat = probe.turn === "w" ? Number(state.whiteSeat) : 1 - Number(state.whiteSeat);
-    for (const r of legalMoves(probe)) {
-      const rp = chessProbe(probe, replySeat, { from: r.from, to: r.to, promotion: (r as any).promotion }, now);
-      if (!rp) continue;
-      const loss = material(probe.board, botColour) - material(rp.board, botColour);
-      if (loss > worst) worst = loss;
-    }
-    s -= worst * 0.85;
-    s += (Math.random() - 0.5) * 0.2; // keep games from being identical
-    if (s > bestScore) {
-      bestScore = s;
-      bestIdx = i;
+    if (!probes[i]) continue;
+    const gain = material(probes[i].board, botColour) - material(state.board, botColour);
+    if (gain > bestGain) {
+      bestGain = gain;
+      best = i;
     }
   }
-  return bestIdx >= 0 ? moves[bestIdx] : moves[Math.floor(Math.random() * moves.length)];
-}
-
-// ----------------------------------------------------------------- pool ----
-
-const POCKETS: [number, number][] = [
-  [0, 0],
-  [1, 0],
-  [2, 0],
-  [0, 1],
-  [1, 1],
-  [2, 1],
-];
-
-/** Hard-level aim: search every ball-pocket pair for a real potting shot. */
-function poolAim(state: any, botSeat: number): { angle: number; power: number } | null {
-  const balls = state.balls;
-  const cue = balls[0];
-  const myGroup = state.groups[botSeat];
-  const targets = balls.filter(
-    (b: any) => b.id !== 0 && b.id !== 8 && (!myGroup || groupOf(b.id) === myGroup)
-  );
-  let best: { angle: number; power: number; score: number } | null = null;
-  for (const t of targets as any[]) {
-    for (const [px, py] of POCKETS) {
-      const tpx = px - t.x;
-      const tpy = py - t.y;
-      const dTP = Math.hypot(tpx, tpy);
-      if (dTP < 1e-6) continue;
-      const gx = t.x - (tpx / dTP) * 2 * BALL_R; // ghost-ball point
-      const gy = t.y - (tpy / dTP) * 2 * BALL_R;
-      const cx = gx - cue.x;
-      const cy = gy - cue.y;
-      const dCP = Math.hypot(cx, cy);
-      if (dCP < 1e-6) continue;
-      const angle = (Math.atan2(cy, cx) * 180) / Math.PI;
-      const power = Math.min(0.95, Math.max(0.35, 0.3 + (dCP + dTP) * 0.28));
-      const copy = JSON.parse(JSON.stringify(balls));
-      let res: { firstHit: number | null; potted: number[] };
-      try {
-        res = simulate(copy, { angle, power, spin: 0 }, state.config.maxPower);
-      } catch {
-        continue;
-      }
-      if (res.potted.includes(t.id) && !res.potted.includes(0)) {
-        const score = 10 - dTP - dCP * 0.3;
-        if (!best || score > best.score) best = { angle, power, score };
-      }
-    }
-  }
-  if (best) return { angle: best.angle, power: best.power };
-  // No pot found: nudge the nearest legal ball instead of spraying randomly.
-  let nearest: any = null;
-  let nd = Infinity;
-  for (const b of targets as any[]) {
-    const d = Math.hypot(b.x - cue.x, b.y - cue.y);
-    if (d < nd) {
-      nd = d;
-      nearest = b;
-    }
-  }
-  if (!nearest) return null;
-  return {
-    angle: (Math.atan2(nearest.y - cue.y, nearest.x - cue.x) * 180) / Math.PI,
-    power: 0.55,
-  };
+  if (best >= 0 && bestGain > 0.5 && Math.random() < 0.85) return moves[best];
+  return moves[Math.floor(Math.random() * moves.length)];
 }
 
 // ----------------------------------------------------------------- main ----
@@ -209,7 +96,6 @@ export async function botStep(roomId: number, force = false): Promise<void> {
   const state = JSON.parse(room.game_state_json || "{}");
   if (mod.isFinished(state)) return;
 
-  const diff = roomDifficulty(room);
   // Quiz progress token changes when either player has used their one attempt
   // or the shared question is resolved, so the house bot can answer once.
   const quizProgress = state.question
@@ -239,17 +125,14 @@ export async function botStep(roomId: number, force = false): Promise<void> {
       if ((state.turn === "w") !== botIsWhite) return; // human to move
       const moves = legalMoves(state);
       if (!moves.length) return;
-      const m = chessBotMove(state, moves, Number(bot.seat), botIsWhite ? "w" : "b", diff, now);
+      const m = chessBotMove(state, moves, Number(bot.seat), botIsWhite ? "w" : "b", now);
       payload = { from: m.from, to: m.to, promotion: (m as any).promotion };
       break;
     }
     case "match3": {
-      // Real-time race: probe adjacent swaps until one is legal. Hard keeps
-      // probing and takes the highest-scoring swap it finds.
+      // Probe a small, fixed sample of adjacent swaps and take the first legal one.
       const rnd = rng((now ^ (roomId * 2654435761)) >>> 0);
-      const tries = diff === "hard" ? 60 : diff === "medium" ? 24 : 10;
-      let best: { payload: any; gain: number } | null = null;
-      for (let i = 0; i < tries; i++) {
+      for (let i = 0; i < 24 && !payload; i++) {
         const r = Math.floor(rnd() * 8);
         const c = Math.floor(rnd() * 8);
         const horiz = rnd() < 0.5;
@@ -257,21 +140,13 @@ export async function botStep(roomId: number, force = false): Promise<void> {
         const c2 = c + (horiz ? 1 : 0);
         if (r2 > 7 || c2 > 7) continue;
         const probe = JSON.parse(JSON.stringify(state));
-        const before = probe.scores?.[bot.seat] ?? 0;
         try {
           mod.action(probe, bot.seat, actor, { from: [r, c], to: [r2, c2] }, now);
+          payload = { from: [r, c], to: [r2, c2] };
         } catch {
           continue; // not a matching swap - try another
         }
-        const gain = diff === "hard" ? (probe.scores?.[bot.seat] ?? 0) - before : 1;
-        if (diff !== "hard") {
-          payload = { from: [r, c], to: [r2, c2] };
-          break;
-        }
-        if (!best || gain > best.gain) best = { payload: { from: [r, c], to: [r2, c2] }, gain };
-        if (best.gain >= 4) break; // big cascade found
       }
-      if (diff === "hard") payload = best?.payload ?? null;
       if (!payload) return;
       break;
     }
@@ -286,7 +161,7 @@ export async function botStep(roomId: number, force = false): Promise<void> {
         current.answers?.[bot.seat] != null ||
         now - (state.roundStartAt ?? 0) >= cfg.questionMs
       ) return;
-      const accuracy = diff === "easy" ? 0.25 : diff === "hard" ? 0.85 : 0.5;
+      const accuracy = 0.5;
       const wrongOptions = (q.options ?? []).filter((option: string) => option !== q.answer);
       const right = Math.random() < accuracy;
       const answer = right
@@ -300,20 +175,12 @@ export async function botStep(roomId: number, force = false): Promise<void> {
     case "pool": {
       if (Number(state.turn) !== Number(bot.seat)) return;
       if (state.ballInHand?.[bot.seat]) {
-        // Hard puts the cue ball mid-table where most shots are available.
-        const x = diff === "hard" ? 1.0 : 0.2 + Math.random() * 1.6;
-        const y = diff === "hard" ? 0.5 : 0.15 + Math.random() * 0.7;
-        payload = { type: "place", x, y };
-      } else if (diff === "hard") {
-        const aim = poolAim(state, Number(bot.seat));
-        payload = aim
-          ? { type: "shoot", angle: aim.angle, power: aim.power, spin: 0 }
-          : { type: "shoot", angle: Math.random() * 360, power: 0.6, spin: 0 };
+        payload = { type: "place", x: 0.2 + Math.random() * 1.6, y: 0.15 + Math.random() * 0.7 };
       } else {
         payload = {
           type: "shoot",
           angle: Math.random() * 360,
-          power: diff === "medium" ? 0.5 + Math.random() * 0.3 : 0.35 + Math.random() * 0.4,
+          power: 0.5 + Math.random() * 0.3,
           spin: 0,
         };
       }

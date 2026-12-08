@@ -12,7 +12,7 @@ import { createRoom, joinRoom, startRoom, submitAction, roomView, getRoom, remat
 import { get, all, run } from "../lib/db";
 import { getGame } from "../lib/games";
 import { legalMoves } from "../lib/games/chess";
-import { ensurePracticeBot, botStep, roomDifficulty } from "../lib/practiceBot";
+import { ensurePracticeBot, botStep } from "../lib/practiceBot";
 import {
   levelsOverview,
   startLevel,
@@ -393,25 +393,22 @@ async function rematchTest(adminId: number, otherId: number) {
   await run("DELETE FROM notifications WHERE body LIKE $1", ["%E2E rematch%"]);
 }
 
-/** Hard-level practice rooms: exercises the bot's material search and pool aim. */
-async function practiceHardTest(adminId: number) {
-  console.log("\n=== practice hard levels ===");
+/** Practice rooms use one fixed house-bot behavior for every player. */
+async function practiceBotTest(adminId: number) {
+  console.log("\n=== practice bot ===");
   const botId = await ensurePracticeBot();
   for (const slug of ["chess", "pool"]) {
     const roomId = await createRoom({
       game: slug,
       hostId: adminId,
-      title: `E2E practice hard ${slug}`,
+      title: `E2E practice bot ${slug}`,
       entryFee: 0,
       practice: true,
-      config: { difficulty: "hard" },
     });
     await joinRoom(roomId, botId);
     await startRoom(roomId, adminId);
-    await roomView(roomId, adminId); // ticks (seats the first quiz round, etc.)
-
-    const room = await getRoom(roomId);
-    check(`practice/${slug}: hard difficulty stored`, roomDifficulty(room as any) === "hard");
+    const view = await roomView(roomId, adminId); // ticks (seats the first quiz round, etc.)
+    check(`practice/${slug}: no difficulty mode exposed`, !("practiceDifficulty" in (view ?? {})));
 
     const botSeatRow = await get<any>(
       "SELECT seat FROM game_room_players WHERE room_id=$1 AND user_id=$2",
@@ -442,9 +439,9 @@ async function practiceHardTest(adminId: number) {
       }
       progressed = JSON.stringify(await rawState(roomId)) !== before;
     }
-    check(`practice/${slug}: hard bot moved`, progressed);
+    check(`practice/${slug}: house bot moved`, progressed);
 
-    await run("DELETE FROM notifications WHERE body LIKE $1", [`%E2E practice hard ${slug}%`]);
+    await run("DELETE FROM notifications WHERE body LIKE $1", [`%E2E practice bot ${slug}%`]);
     await cleanupRoom(roomId);
   }
 }
@@ -639,7 +636,7 @@ async function levelsTest() {
 
   await paidSplitTest(adminId, otherId);
   await practiceAllGamesTest(adminId);
-  await practiceHardTest(adminId);
+  await practiceBotTest(adminId);
   await undoTest(adminId);
   await rematchTest(adminId, otherId);
   await levelsTest();

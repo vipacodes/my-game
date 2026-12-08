@@ -4,8 +4,6 @@ import { type ReactNode } from "react";
 import { SubmitOverlay } from "@/components/SubmitOverlay";
 import { btn } from "@/components/ui";
 
-const LEVELS = ["easy", "medium", "hard"] as const;
-
 /**
  * Per-card Practice button: starts a free practice room against the house bot.
  */
@@ -35,38 +33,5 @@ export function PracticeButton({
     >
       {children ?? label}
     </SubmitOverlay>
-  );
-}
-
-/**
- * In-match bot level control (practice rooms only; rendered inside dark match arena).
- */
-export function PracticeDifficultyControl({
-  value,
-  onChange,
-  disabled,
-}: {
-  value: string;
-  onChange: (difficulty: string) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className="mr-1 text-[11px] font-semibold text-slate-400">Bot level</span>
-      {LEVELS.map((d) => (
-        <button
-          key={d}
-          onClick={() => onChange(d)}
-          disabled={disabled}
-          className={`press cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-bold capitalize transition-colors disabled:opacity-50 ${
-            value === d
-              ? "border-amber-400 bg-amber-400/15 text-amber-300"
-              : "border-[#232E47] bg-[#111726] text-slate-400 hover:border-[#3A4C75] hover:text-white"
-          }`}
-        >
-          {d}
-        </button>
-      ))}
-    </div>
   );
 }

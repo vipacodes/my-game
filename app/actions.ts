@@ -204,8 +204,6 @@ export async function createPracticeAction(formData: FormData) {
   const user = await currentUser();
   if (!user) redirect("/login?error=Sign+in+to+practice");
   const game = String(formData.get("game") || "");
-  const rawDiff = String(formData.get("difficulty") || "medium");
-  const difficulty = ["easy", "medium", "hard"].includes(rawDiff) ? rawDiff : "medium";
   try {
     const { getGame } = await import("@/lib/games");
     const { ensurePracticeBot } = await import("@/lib/practiceBot");
@@ -219,7 +217,6 @@ export async function createPracticeAction(formData: FormData) {
       prizeStructure: [],
       maxPlayers: 2,
       practice: true,
-      config: { difficulty },
     });
     await runtime.joinRoom(roomId, botId);
     await runtime.startRoom(roomId, Number(user.id));

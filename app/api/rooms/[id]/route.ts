@@ -9,7 +9,6 @@ import {
   leaveRoom,
   sendChat,
   rematchRoom,
-  setPracticeDifficulty,
   undoRoom,
 } from "@/lib/gameRuntime";
 import { botStep } from "@/lib/practiceBot";
@@ -71,9 +70,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
         break;
       case "rematch":
         await rematchRoom(roomId, uid);
-        break;
-      case "set-difficulty":
-        await setPracticeDifficulty(roomId, uid, String(body.difficulty ?? ""));
         break;
       case "undo":
         await undoRoom(roomId, uid);

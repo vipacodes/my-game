@@ -514,7 +514,6 @@ export function ChessBoard({
       {view.isPractice ? (
         fullscreen || finished ? null : (
           <PracticeHeader
-            difficulty={view.practiceDifficulty ?? "medium"}
             myTurn={myTurn}
             finished={finished}
             check={!!gs.check}
@@ -947,14 +946,12 @@ export function ChessBoard({
   );
 }
 
-/** Practice-mode result header: knight medallion, difficulty, and turn status. */
+/** Compact practice status header. */
 function PracticeHeader({
-  difficulty,
   myTurn,
   finished,
   check,
 }: {
-  difficulty: string;
   myTurn: boolean;
   finished: boolean;
   check: boolean;
@@ -962,37 +959,25 @@ function PracticeHeader({
   const status = finished ? "Match finished" : check ? "Check!" : myTurn ? "Your move" : "House bot thinking…";
   return (
     <div
-      className="relative flex items-center gap-3 rounded-2xl px-3 py-2.5"
-      style={{
-        background: "linear-gradient(180deg,#7a4f28,#543317 60%,#3a2410)",
-        boxShadow:
-          "inset 0 1px 0 rgba(255,255,255,0.25), inset 0 -2px 6px rgba(0,0,0,0.5), 0 0 0 1px rgba(0,0,0,0.6)",
-      }}
+      className="flex items-center justify-between gap-3 border-b border-white/10 px-1 pb-3 pt-1"
+      role="status"
+      aria-live="polite"
     >
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-amber-400/80 bg-zinc-900 shadow-[0_0_0_2px_rgba(0,0,0,0.6)]">
-        <PieceSvg piece="wN" className="h-8 w-8" />
-      </span>
-      <div className="min-w-0 flex-1 text-center">
-        <p className="text-[9px] font-black uppercase tracking-[0.22em] text-amber-200/80">Practice — house bot</p>
-        <p className="font-display truncate text-sm font-black uppercase tracking-widest text-white">{difficulty}</p>
-        <p className={`text-[10px] font-bold ${check && !finished ? "animate-pulse text-rose-400" : "text-amber-100/70"}`}>{status}</p>
+      <div className="min-w-0">
+        <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-zinc-500">Practice</p>
+        <p className="mt-0.5 truncate text-sm font-semibold text-white">House bot</p>
       </div>
-      {/* Decorative banner — sound control lives in the room top bar only,
-          so the same switch never appears twice on one screen. */}
-      <span
-        className="absolute -top-1.5 right-5 grid h-12 w-8 place-items-center text-amber-100"
-        style={{
-          background: "linear-gradient(180deg,#dc2626,#991b1b)",
-          clipPath: "polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%)",
-          boxShadow: "0 4px 10px -4px rgba(0,0,0,0.7)",
-        }}
-        aria-hidden
-      >
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-          <rect x="5" y="8" width="14" height="10" rx="2" />
-          <path d="M12 8V5m-3 7h.01M15 12h.01M9 16h6" />
-        </svg>
-      </span>
+      <div className="flex shrink-0 items-center gap-2 rounded-full bg-white/5 px-3 py-1.5">
+        <span
+          className={`h-1.5 w-1.5 rounded-full ${
+            finished ? "bg-zinc-500" : check ? "bg-rose-400" : myTurn ? "bg-emerald-400" : "bg-amber-300"
+          }`}
+          aria-hidden="true"
+        />
+        <span className={`text-[10px] font-medium ${check && !finished ? "text-rose-300" : "text-zinc-300"}`}>
+          {status}
+        </span>
+      </div>
     </div>
   );
 }

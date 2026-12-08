@@ -10,7 +10,6 @@ import { QuizBoard } from "./games/QuizBoard";
 import { PoolTable } from "./games/PoolTable";
 import { LoadingOverlay } from "./LoadingOverlay";
 import { sfx, soundEnabled, setSoundEnabled } from "./games/sound";
-import { PracticeDifficultyControl } from "./games/PracticeButton";
 
 /** Keep opponent updates responsive without flooding the shared room API. */
 const POLL_MS: Record<string, number> = {
@@ -21,6 +20,10 @@ const POLL_MS: Record<string, number> = {
 };
 
 type View = any;
+
+function isTransientConnectionError(message: string | null): boolean {
+  return message === "Network error — please try again." || message?.startsWith("That action took too long.") === true;
+}
 
 /**
  * Chess views must never travel backwards: a late poll or out-of-order answer
@@ -245,6 +248,7 @@ export function GameClient({
       if (!data || data.error) throw new Error("Room refresh returned no game state.");
       failedPollsRef.current = 0;
       setReconnecting(false);
+      setError((current) => isTransientConnectionError(current) ? null : current);
       setView((cur: View) => {
         const next = chessViewForward(cur, data, forceAuthoritativeChess);
         if (next === cur || viewSig(next) === viewSig(cur)) return cur; // no-op poll
@@ -421,6 +425,8 @@ export function GameClient({
   const chessState = view.gameState;
   const hasChessSeat = mySeat === 0 || mySeat === 1;
   const practiceTurn = hasChessSeat && chessState?.turn === (mySeat === chessState?.whiteSeat ? "w" : "b");
+  const connectionIssue = reconnecting || isTransientConnectionError(error);
+  const statusMessage = connectionIssue ? "Reconnecting to the match…" : error;
 
   return (
     <div
@@ -552,24 +558,6 @@ export function GameClient({
           </div>
         </div>
 
-        {error && (
-          <div className="mt-4 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
-            {error}
-          </div>
-        )}
-
-        {view.isPractice && state !== "finished" && (
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <PracticeDifficultyControl
-              value={view.practiceDifficulty ?? "medium"}
-              onChange={(d) => {
-                void post({ op: "set-difficulty", difficulty: d });
-              }}
-            />
-            <span className="text-[11px] text-zinc-500">House-bot level — applies from its next move.</span>
-          </div>
-        )}
-
         {state === "lobby" && (
           <div className="mt-4 flex flex-wrap items-center gap-3">
             {canJoin && (
@@ -616,14 +604,24 @@ export function GameClient({
       </header>
         </>
       )}
-      {reconnecting && (
-        <div className="mx-1 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs text-amber-100" role="status">
-          Connection interrupted — reconnecting to the match. Your last board state is preserved.
-        </div>
-      )}
-      {immersiveChess && error && (
-        <div className="mx-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs text-rose-200" role="status">
-          {error}
+      {statusMessage && (
+        <div
+          className={`mx-1 flex shrink-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs leading-4 ${
+            connectionIssue
+              ? "border-amber-300/20 bg-[#12191a] text-amber-100/90"
+              : "border-rose-300/20 bg-[#191416] text-rose-200"
+          }`}
+          role="status"
+          aria-live="polite"
+        >
+          <span
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+              connectionIssue ? "animate-pulse bg-amber-300" : "bg-rose-300"
+            }`}
+            aria-hidden="true"
+          />
+          <span className="min-w-0">{statusMessage}</span>
+          {connectionIssue && <span className="ml-auto hidden whitespace-nowrap text-[10px] text-white/45 sm:inline">Board stays in place</span>}
         </div>
       )}
 

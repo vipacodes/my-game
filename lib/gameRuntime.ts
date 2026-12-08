@@ -740,20 +740,9 @@ export async function roomView(roomId: number, userId: number | null) {
     gameState: room.state === "lobby" ? null : view,
     chat: await chatHistory(roomId),
     now,
-    // Practice rooms expose the bot level so the in-game control can show it.
-    practiceDifficulty: Number(room.is_practice) === 1 ? practiceLevel(room.config_json) : null,
     // Finished rooms expose rematch votes so both players can agree to a rerun.
     rematch: room.state === "finished" ? rematchInfo((room as any).rematch_votes) : null,
   };
-}
-
-function practiceLevel(configJson: string | null): string {
-  try {
-    const c = JSON.parse(configJson || "{}");
-    return ["easy", "medium", "hard"].includes(c.difficulty) ? c.difficulty : "medium";
-  } catch {
-    return "medium";
-  }
 }
 
 function rematchInfo(votesJson: string | null) {
@@ -833,26 +822,6 @@ export async function rematchRoom(roomId: number, userId: number): Promise<void>
       await notify(Number(player.user_id), "match_started", `Rematch — "${result.title}" has started.`);
     }
   }
-}
-
-/** Change the house-bot level of a practice match (seated players only). */
-export async function setPracticeDifficulty(roomId: number, userId: number, difficulty: string): Promise<void> {
-  if (!["easy", "medium", "hard"].includes(difficulty)) throw new Error("Unknown bot level.");
-  const room = await getRoom(roomId);
-  if (!room) throw new Error("Match not found.");
-  if (Number(room.is_practice) !== 1) throw new Error("Only practice matches have a bot level.");
-  const players = await roomPlayers(roomId);
-  if (!players.some((p) => Number(p.user_id) === Number(userId))) {
-    throw new Error("You are not a player in this match.");
-  }
-  let config: any = {};
-  try {
-    config = JSON.parse(room.config_json || "{}");
-  } catch {
-    config = {};
-  }
-  config.difficulty = difficulty;
-  await run("UPDATE game_rooms SET config_json=$1 WHERE id=$2", [JSON.stringify(config), roomId]);
 }
 
 export async function listOpenRooms(filter?: { game?: string; state?: RoomState }): Promise<RoomRow[]> {

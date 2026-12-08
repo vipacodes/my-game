@@ -11,7 +11,7 @@ import { get, all, run } from "../lib/db";
 import * as engine from "../lib/engine";
 import * as rt from "../lib/gameRuntime";
 import { getGame } from "../lib/games";
-import { ensurePracticeBot } from "../lib/practiceBot";
+import { botStep, ensurePracticeBot } from "../lib/practiceBot";
 import { QUIZ_FEEDBACK_MS } from "../lib/games/quiz";
 
 const req = createRequire(import.meta.url);
@@ -328,6 +328,37 @@ console.log("\n=== Room action and timed-poll serialization ===");
   check(
     "practice undo rewinds under the room lock",
     undone.moves.length === 0 && undone.undoSeq === 1 && undone.turn === "w"
+  );
+
+  const botId = await ensurePracticeBot();
+  const botPracticeId = await rt.createRoom({
+    game: "chess",
+    hostId: HOST,
+    title: "Fixed house bot practice regression",
+    entryFee: 0,
+    practice: true,
+  });
+  await rt.joinRoom(botPracticeId, botId);
+  await rt.startRoom(botPracticeId, HOST);
+  const botView = await rt.roomView(botPracticeId, HOST);
+  check("practice room view has no bot difficulty modes", !("practiceDifficulty" in (botView ?? {})));
+  const botSeatRow = await get<any>(
+    "SELECT seat FROM game_room_players WHERE room_id=$1 AND user_id=$2",
+    [botPracticeId, botId]
+  );
+  const botSeat = Number(botSeatRow?.seat);
+  const initialState = botView?.gameState;
+  const moverSeat = initialState?.turn === "w" ? Number(initialState?.whiteSeat) : 1 - Number(initialState?.whiteSeat);
+  if (moverSeat !== botSeat) {
+    const humanMove = initialState?.legal?.[0];
+    if (humanMove) await rt.submitAction(botPracticeId, HOST, { from: humanMove.from, to: humanMove.to });
+  }
+  const beforeBotStep = JSON.parse((await rt.getRoom(botPracticeId))!.game_state_json!);
+  await botStep(botPracticeId, true);
+  const afterBotStep = JSON.parse((await rt.getRoom(botPracticeId))!.game_state_json!);
+  check(
+    "fixed house bot responds with one legal move",
+    afterBotStep.moves.length === beforeBotStep.moves.length + 1
   );
 }
 
