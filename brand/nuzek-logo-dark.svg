@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="120" viewBox="0 0 520 120" role="img" aria-labelledby="title desc">
+  <title id="title">NUZEK dark-background logo</title>
+  <desc id="desc">An electric-lime cut-corner badge with a dark N monogram beside a white geometric NUZEK wordmark.</desc>
+  <rect width="520" height="120" fill="none"/>
+  <path d="M14 0H86L100 14V86L86 100H14L0 86V14Z" fill="#D7FF3F"/>
+  <path d="M24 76V24L56 76V24" fill="none" stroke="#0B0F14" stroke-width="14" stroke-linecap="square" stroke-linejoin="miter"/>
+  <g fill="none" stroke="#F5F7FA" stroke-width="16" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M132 100V20L184 100V20"/>
+    <path d="M208 20V80L228 100H248V20"/>
+    <path d="M272 20H332L272 100H332"/>
+    <path d="M356 20H416M356 20V100H416M356 60H404"/>
+    <path d="M440 20V100M440 60L480 20M440 60L480 100"/>
+  </g>
+</svg>
