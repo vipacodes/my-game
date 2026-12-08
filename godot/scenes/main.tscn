@@ -1,0 +1,124 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/keeper.gd" id="2_keeper"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
+sky_top_color = Color(0.12, 0.28, 0.46, 1)
+sky_horizon_color = Color(0.72, 0.83, 0.88, 1)
+ground_bottom_color = Color(0.08, 0.16, 0.12, 1)
+ground_horizon_color = Color(0.72, 0.83, 0.88, 1)
+sun_angle_max = 18.0
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMaterial")
+
+[sub_resource type="Environment" id="Environment"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 3
+ambient_light_color = Color(0.72, 0.82, 0.9, 1)
+ambient_light_energy = 0.55
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.68, 0.78, 0.82, 1)
+fog_density = 0.0025
+
+[sub_resource type="StyleBoxFlat" id="ButtonStyle"]
+bg_color = Color(0.06, 0.22, 0.17, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.79, 0.94, 0.29, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_left = 12
+corner_radius_bottom_right = 12
+content_margin_left = 22.0
+content_margin_top = 12.0
+content_margin_right = 22.0
+content_margin_bottom = 12.0
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-48, -32, 0)
+light_color = Color(1, 0.95, 0.84, 1)
+light_energy = 1.25
+shadow_enabled = true
+directional_shadow_max_distance = 70.0
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(0, 3.4, 16.5)
+fov = 55.0
+near = 0.1
+far = 120.0
+current = true
+
+[node name="Keeper" type="Node3D" parent="."]
+position = Vector3(0, 0, 0.35)
+script = ExtResource("2_keeper")
+
+[node name="Ball" type="Node3D" parent="."]
+position = Vector3(0, 0.11, 11)
+
+[node name="AimMarker" type="Node3D" parent="."]
+visible = false
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="UI" type="Control" parent="CanvasLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="NextButton" type="Button" parent="CanvasLayer/UI"]
+visible = false
+layout_mode = 0
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -110.0
+offset_top = 58.0
+offset_right = 110.0
+offset_bottom = 116.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/normal = SubResource("ButtonStyle")
+theme_override_styles/hover = SubResource("ButtonStyle")
+theme_override_styles/pressed = SubResource("ButtonStyle")
+theme_override_styles/focus = SubResource("ButtonStyle")
+theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(0.97, 0.99, 0.9, 1)
+theme_override_colors/font_hover_color = Color(0.79, 0.94, 0.29, 1)
+text = "Next kick"
+
+[node name="ResetButton" type="Button" parent="CanvasLayer/UI"]
+layout_mode = 0
+anchor_left = 1.0
+anchor_top = 0.0
+anchor_right = 1.0
+anchor_bottom = 0.0
+offset_left = -164.0
+offset_top = 72.0
+offset_right = -24.0
+offset_bottom = 118.0
+grow_horizontal = 0
+theme_override_styles/normal = SubResource("ButtonStyle")
+theme_override_styles/hover = SubResource("ButtonStyle")
+theme_override_styles/pressed = SubResource("ButtonStyle")
+theme_override_styles/focus = SubResource("ButtonStyle")
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.97, 0.99, 0.9, 1)
+theme_override_colors/font_hover_color = Color(0.79, 0.94, 0.29, 1)
+text = "Reset score"
