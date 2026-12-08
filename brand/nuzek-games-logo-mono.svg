@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="580" height="190" viewBox="0 0 580 190" role="img" aria-labelledby="title desc">
+  <title id="title">NUZEK Games monochrome logo</title>
+  <desc id="desc">A single-colour chunky NUZEK Games logo with the N gateway icon and angled GAMES banner.</desc>
+  <rect width="580" height="190" fill="none"/>
+
+  <path d="M14 0H86L100 14V86L86 100H14L0 86V14Z" fill="none" stroke="#0B0F14" stroke-width="8"/>
+  <path d="M24 76V24L56 76V24" fill="none" stroke="#0B0F14" stroke-width="14" stroke-linecap="square" stroke-linejoin="miter"/>
+
+  <g fill="none" stroke="#0B0F14" stroke-width="20" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M150 110V20L210 110V20"/>
+    <path d="M236 20V86L256 106H276V20"/>
+    <path d="M302 20H370L302 110H370"/>
+    <path d="M396 20H464M396 20V110H464M396 65H452"/>
+    <path d="M490 20V110M490 65L536 20M490 65L536 110"/>
+  </g>
+
+  <g transform="rotate(-2 409 153)">
+    <path d="M292 132H536L526 174H282Z" fill="none" stroke="#0B0F14" stroke-width="6"/>
+    <g transform="translate(320 112) scale(0.9)" fill="none" stroke="#0B0F14" stroke-width="9" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M42 22H12V68H42V50H27"/>
+      <path d="M52 68L64 22L76 68M58 50H70"/>
+      <path d="M86 68V22L98 38L110 22V68"/>
+      <path d="M120 22H150M120 22V68H150M120 45H144"/>
+      <path d="M188 28L180 22H164L154 32V40L164 45H180V54L170 68H154L144 62"/>
+    </g>
+  </g>
+</svg>

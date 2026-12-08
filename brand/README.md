@@ -8,11 +8,19 @@ The wordmark is drawn as vector strokes rather than typed text, so it renders co
 
 ## Master files
 
+### Core logo
+
 - `nuzek-logo-primary.svg` — full colour logo for light backgrounds
 - `nuzek-logo-dark.svg` — full colour logo for dark backgrounds
 - `nuzek-logo-mono.svg` — one-colour logo for print, stamps and sponsors
 - `nuzek-icon.svg` — dark app icon with lime monogram
 - `nuzek-icon-lime.svg` — lime app icon with dark monogram
+
+### NUZEK Games lockup
+
+- `nuzek-games-logo-primary.svg` — chunky wordmark, lime depth and angled GAMES banner for light backgrounds
+- `nuzek-games-logo-dark.svg` — white wordmark, lime depth and angled GAMES banner for dark backgrounds
+- `nuzek-games-logo-mono.svg` — one-colour NUZEK Games lockup
 
 PNG previews are in `previews/`. Use the SVG files for production.
 
