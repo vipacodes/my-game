@@ -108,6 +108,126 @@ console.log("\n=== CHESS ===");
 
   const v = chessView(s);
   check("view exposes board + clocks", Array.isArray(v.board) && !!v.clocks);
+
+  // --- Regression suite: move legality edge cases ---
+  const crafted = (
+    pieces: Record<number, string>,
+    turn: "w" | "b",
+    over: Partial<ReturnType<typeof chess.init>> = {},
+  ) => {
+    const st = chess.init(2, { minutesPerSide: 0, incrementSeconds: 0 });
+    st.board = new Array(64).fill("");
+    for (const [idx, p] of Object.entries(pieces)) st.board[Number(idx)] = p;
+    st.turn = turn;
+    st.timed = false;
+    st.clocks = { w: 0, b: 0 };
+    st.castling = { wK: false, wQ: false, bK: false, bQ: false };
+    st.ep = -1;
+    st.halfmove = 0;
+    st.moves = [];
+    st.result = null;
+    st.positionHistory = [];
+    Object.assign(st, over);
+    return st;
+  };
+
+  // En passant: target is set by a double push and expires after one move.
+  {
+    const ep = chess.init(2, cfg);
+    const play = (seat: Seat, from: number, to: number) => chess.action(ep, seat, actor(seat), { from, to });
+    play(0, 52, 36); // e4
+    check("en-passant target is set after a double push", ep.ep === 44, `ep=${ep.ep}`);
+    play(1, 8, 16); // a6
+    play(0, 36, 28); // e5
+    play(1, 11, 27); // d5 (double)
+    check("en-passant target lands behind the doubled pawn", ep.ep === 19, `ep=${ep.ep}`);
+    check("en-passant capture is offered as legal", legalMoves(ep).some((m) => m.from === 28 && m.to === 19 && m.ep));
+    play(0, 28, 19); // exd6 e.p.
+    check("en-passant capture removes the passed pawn", ep.board[27] === "" && ep.board[19] === "wP");
+    check("en-passant SAN names the capturing file", ep.moves[ep.moves.length - 1] === "exd6", ep.moves[ep.moves.length - 1]);
+
+    const ep2 = chess.init(2, cfg);
+    const play2 = (seat: Seat, from: number, to: number) => chess.action(ep2, seat, actor(seat), { from, to });
+    play2(0, 52, 36); play2(1, 8, 16); play2(0, 36, 28); play2(1, 11, 27);
+    play2(0, 62, 45); // Nf3 instead of capturing
+    play2(1, 6, 21); // Nf6
+    check("en-passant right expires after one move", ep2.ep === -1 && !legalMoves(ep2).some((m) => m.from === 28 && m.to === 19));
+
+    // Classic EP pin: both pawns leave the 5th rank, exposing the king to a rook.
+    const pin = crafted({ 31: "wK", 29: "wP", 30: "bP", 24: "bR", 4: "bK" }, "w", { ep: 22 });
+    check("en-passant capture that exposes the king is illegal", !legalMoves(pin).some((m) => m.from === 29 && m.to === 22));
+    check("the pinned pawn may still push (the other pawn still blocks)", legalMoves(pin).some((m) => m.from === 29 && m.to === 21));
+  }
+
+  // Castling: through check is banned, rights die with the rook.
+  {
+    const thru = crafted({ 60: "wK", 63: "wR", 56: "wR", 4: "bK", 5: "bR" }, "w", {
+      castling: { wK: true, wQ: true, bK: false, bQ: false },
+    });
+    check("castling through check is illegal", !legalMoves(thru).some((m) => m.from === 60 && m.to === 62));
+    check("queenside castling remains legal", legalMoves(thru).some((m) => m.from === 60 && m.to === 58 && m.castle === "Q"));
+
+    const clear = crafted({ 60: "wK", 63: "wR", 56: "wR", 4: "bK" }, "w", {
+      castling: { wK: true, wQ: true, bK: false, bQ: false },
+    });
+    chess.action(clear, 0, actor(0), { from: 60, to: 62 });
+    check("kingside castle moves king and rook", clear.board[62] === "wK" && clear.board[61] === "wR" && clear.castling.wK === false);
+
+    const rookTaken = crafted({ 60: "wK", 56: "wR", 4: "bK", 48: "bR" }, "b", {
+      castling: { wK: false, wQ: true, bK: false, bQ: false },
+    });
+    chess.action(rookTaken, 1, actor(1), { from: 48, to: 56 });
+    check("capturing a rook strips its castling right", rookTaken.castling.wQ === false);
+
+    const pinned = crafted({ 60: "wK", 52: "wN", 4: "bR", 0: "bK" }, "w");
+    check("an absolutely pinned knight has no legal moves", !legalMoves(pinned).some((m) => m.from === 52));
+  }
+
+  // Legal-move view cache: same piece sequence, different squares must not collide.
+  {
+    const posA = crafted({ 4: "bK", 60: "wK", 27: "bP", 36: "wP" }, "b");
+    const posB = crafted({ 4: "bK", 60: "wK", 27: "bP", 44: "wP" }, "b");
+    const viewA = chessView(posA).legal.map((m: any) => `${m.from}-${m.to}`);
+    const viewB = chessView(posB).legal.map((m: any) => `${m.from}-${m.to}`);
+    check("view legal list offers dxe4 when the pawn is on e4", viewA.includes("27-36"));
+    check("view legal list does not leak dxe4 when the pawn is on e3", !viewB.includes("27-36"));
+  }
+
+  // Results credit the correct seat regardless of who plays White.
+  {
+    const m = chess.init(3, cfg); // seat 1 is White
+    const white = m.whiteSeat;
+    const black = (1 - white) as Seat;
+    for (const [from, to] of [[53, 45], [12, 28], [54, 38], [3, 39]] as const) {
+      const seat = m.turn === "w" ? white : black;
+      chess.action(m, seat, actor(seat), { from, to });
+    }
+    check("checkmate credits Black's seat when seat 1 is White", m.result?.winner === black, JSON.stringify(m.result));
+
+    const flag = chess.init(3, { minutesPerSide: 0.05, incrementSeconds: 0 });
+    chess.tick?.(flag, Date.now() + 10_000);
+    check("flag fall credits the opponent's seat when seat 1 is White", flag.result?.winner === (1 - flag.whiteSeat), JSON.stringify(flag.result));
+  }
+
+  // Dead positions and repetition.
+  {
+    const kbDraw = crafted({ 60: "wK", 4: "bK", 58: "wB", 5: "bB" }, "w");
+    chess.action(kbDraw, 0, actor(0), { from: 60, to: 59 });
+    check("KB vs KB on one colour complex is an insufficient-material draw", kbDraw.result?.winner === null && /insufficient/i.test(kbDraw.result?.reason ?? ""));
+
+    const kbLive = crafted({ 60: "wK", 4: "bK", 58: "wB", 2: "bB" }, "w");
+    chess.action(kbLive, 0, actor(0), { from: 60, to: 59 });
+    check("KB vs KB on opposite colours is not drawn", kbLive.result === null);
+
+    const rep = chess.init(2, { minutesPerSide: 0, incrementSeconds: 0 });
+    const shuffle: [number, number][] = [[62, 45], [6, 21], [45, 62], [21, 6], [62, 45], [6, 21], [45, 62], [21, 6]];
+    shuffle.forEach(([from, to], i) => {
+      const seat = (rep.turn === "w" ? rep.whiteSeat : 1 - rep.whiteSeat) as Seat;
+      chess.action(rep, seat, actor(seat), { from, to });
+      if (i === 3) check("second occurrence is not yet a draw", rep.result === null);
+    });
+    check("third repetition is an automatic draw", rep.result?.winner === null && /threefold/i.test(rep.result?.reason ?? ""), JSON.stringify(rep.result));
+  }
 }
 
 // ---------------------------------------------------------------- QUIZ

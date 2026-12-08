@@ -35,6 +35,8 @@ export interface ChessState {
   resigned: { seat: Seat; by: number } | null;
   /** Practice-only: per-move snapshots so a player can take moves back. */
   undoStack?: string[];
+  /** Position keys after every move (including the start) for threefold draws. */
+  positionHistory?: string[];
   /** Monotonic counter bumped on every takeback, so clients can tell an
    *  intentional rewind (moves shrink) from a stale out-of-order view. */
   undoSeq?: number;
@@ -270,7 +272,9 @@ function applyMove(s: ChessState, m: Move): ChessState {
   if (m.from === 7 || m.to === 7) castling.bK = false;
   if (m.from === 0 || m.to === 0) castling.bQ = false;
 
-  const ep = !s.ep && Math.abs((m.to >> 3) - (m.from >> 3)) === 2 && piece[1] === "P"
+  // En-passant target exists only immediately after a double push. (ep is a
+  // square index or -1; -1 is truthy, so this must test < 0, not !s.ep.)
+  const ep = s.ep < 0 && Math.abs((m.to >> 3) - (m.from >> 3)) === 2 && piece[1] === "P"
     ? (m.from + m.to) / 2
     : -1;
 
@@ -293,27 +297,59 @@ export function legalMoves(s: ChessState, colour: Colour = s.turn): Move[] {
 }
 
 function insufficientMaterial(b: Board): boolean {
-  const pieces = b.filter(Boolean);
+  const pieces: { p: string; i: number }[] = [];
+  b.forEach((p, i) => {
+    if (p) pieces.push({ p, i });
+  });
   if (pieces.length === 2) return true; // K vs K
-  if (pieces.length === 3) return pieces.some((p) => p[1] === "B" || p[1] === "N");
-  if (pieces.length === 4) {
-    const bishops = pieces.filter((p) => p[1] === "B");
-    if (bishops.length === 4) {
-      const colours = new Set(
-        bishops.map((p) => ((b.indexOf(p) >> 3) + (b.indexOf(p) & 7)) % 2)
-      );
-      return colours.size === 1;
-    }
+  if (pieces.some(({ p }) => p[1] === "P" || p[1] === "R" || p[1] === "Q")) return false;
+  const knights = pieces.filter(({ p }) => p[1] === "N");
+  const bishops = pieces.filter(({ p }) => p[1] === "B");
+  if (knights.length === 0) {
+    // Only kings and bishops remain: dead when every bishop lives on the
+    // same colour complex (no mate position exists).
+    const colours = new Set(bishops.map(({ i }) => ((i >> 3) + (i & 7)) % 2));
+    return colours.size <= 1;
   }
-  return false;
+  // A lone knight against a lone king can never mate; every other knight
+  // mixture (K+N vs K+N, K+2N, K+B vs K+N…) has a mate position.
+  return pieces.length === 3 && knights.length === 1 && bishops.length === 0;
+}
+
+/** Seat that plays a given colour (seats are 0/1; whiteSeat picks who is White). */
+function seatForColour(s: ChessState, colour: Colour): Seat {
+  return (colour === "w" ? s.whiteSeat : 1 - s.whiteSeat) as Seat;
+}
+
+/** Repetition identity: placement, side to move, castling rights, EP target. */
+function positionKey(s: ChessState): string {
+  return `${s.board.join(",")}|${s.turn}|${s.castling.wK ? 1 : 0}${s.castling.wQ ? 1 : 0}${s.castling.bK ? 1 : 0}${s.castling.bQ ? 1 : 0}|${s.ep}`;
 }
 
 function notation(s: ChessState, m: Move): string {
   const piece = s.board[m.from];
   const type = piece[1];
+  const colour = piece[0] as Colour;
   const cap = s.board[m.to] || m.ep ? "x" : "";
   if (m.castle) return m.castle === "K" ? "O-O" : "O-O-O";
-  const body = `${type === "P" ? "" : type}${cap}${squareName(m.to)}`;
+  let body: string;
+  if (type === "P") {
+    body = cap ? `${"abcdefgh"[m.from & 7]}x${squareName(m.to)}` : squareName(m.to);
+  } else {
+    // Disambiguate when another piece of the same type can reach the target.
+    const rivals = legalMoves(s, colour).filter(
+      (o) => o.to === m.to && o.from !== m.from && s.board[o.from]?.[1] === type
+    );
+    let dis = "";
+    if (rivals.length > 0) {
+      const sameFile = rivals.some((o) => (o.from & 7) === (m.from & 7));
+      const sameRank = rivals.some((o) => (o.from >> 3) === (m.from >> 3));
+      if (!sameFile) dis = "abcdefgh"[m.from & 7];
+      else if (!sameRank) dis = String(8 - (m.from >> 3));
+      else dis = squareName(m.from);
+    }
+    body = `${type}${dis}${cap}${squareName(m.to)}`;
+  }
   return m.promotion ? `${body}=${m.promotion.toUpperCase()}` : body;
 }
 
@@ -324,7 +360,7 @@ function detectEnd(s: ChessState): void {
   const moves = legalMoves(s, colour);
   if (moves.length === 0) {
     if (inCheck(s.board, colour)) {
-      const winner: Seat = colour === "w" ? 1 : 0;
+      const winner = seatForColour(s, colour === "w" ? "b" : "w");
       s.result = { winner, reason: `Checkmate - ${colour === "w" ? "Black" : "White"} wins` };
     } else {
       s.result = { winner: null, reason: "Stalemate - draw" };
@@ -337,6 +373,15 @@ function detectEnd(s: ChessState): void {
   }
   if (insufficientMaterial(s.board)) {
     s.result = { winner: null, reason: "Draw - insufficient material" };
+    return;
+  }
+  if (s.positionHistory) {
+    const key = positionKey(s);
+    let occurrences = 0;
+    for (const entry of s.positionHistory) if (entry === key) occurrences++;
+    if (occurrences >= 3) {
+      s.result = { winner: null, reason: "Draw - threefold repetition" };
+    }
   }
 }
 
@@ -371,6 +416,7 @@ export const chess: GameModule<ChessConfig, ChessState> = {
       result: null,
       resigned: null,
       undoStack: [],
+      positionHistory: [],
     };
   },
 
@@ -400,6 +446,10 @@ export const chess: GameModule<ChessConfig, ChessState> = {
     const san = notation(state, match);
     const next = applyMove(state, match);
 
+    if (!state.positionHistory || state.positionHistory.length === 0) {
+      state.positionHistory = [positionKey(state)];
+    }
+
     // Snapshot the position BEFORE this move so practice rooms can undo it.
     // Only the fields the takeback restores are kept, and the stack is capped
     // so a long game cannot grow the stored JSON without bound.
@@ -416,6 +466,7 @@ export const chess: GameModule<ChessConfig, ChessState> = {
           moves: state.moves,
           whiteSeat: state.whiteSeat,
           lastMove: state.lastMove,
+          positionHistory: state.positionHistory,
         })
       );
       if (state.undoStack.length > 240) state.undoStack.shift();
@@ -428,8 +479,15 @@ export const chess: GameModule<ChessConfig, ChessState> = {
     state.ep = next.ep;
     state.halfmove = next.halfmove;
     state.fullmove = next.fullmove;
-    state.moves.push(san);
     state.lastMove = { from: match.from, to: match.to };
+    state.positionHistory = [...(state.positionHistory ?? []), positionKey(state)];
+
+    // SAN check/checkmate suffix from the resulting position.
+    let sanText = san;
+    if (inCheck(state.board, state.turn)) {
+      sanText += legalMoves(state).length === 0 ? "#" : "+";
+    }
+    state.moves.push(sanText);
 
     // Fischer increment: credited to the player who just moved.
     if (state.timed && state.incrementMs > 0) {
@@ -447,7 +505,7 @@ export const chess: GameModule<ChessConfig, ChessState> = {
     if (elapsed <= 0) return;
     state.clocks[state.turn] = Math.max(0, state.clocks[state.turn] - elapsed);
     if (state.clocks[state.turn] === 0) {
-      const winner: Seat = state.turn === "w" ? 1 : 0;
+      const winner = seatForColour(state, state.turn === "w" ? "b" : "w");
       state.result = { winner, reason: `${state.turn === "w" ? "White" : "Black"} flagged - time out` };
     }
   },
@@ -493,6 +551,7 @@ export function undo(state: ChessState, seat: Seat): void {
     state.moves = prev.moves!;
     state.whiteSeat = prev.whiteSeat!;
     state.lastMove = prev.lastMove ?? null;
+    state.positionHistory = prev.positionHistory ?? [positionKey(state)];
     popped++;
     if (state.turn === colour) break;
   }
@@ -511,8 +570,11 @@ const legalViewCache = new Map<string, { from: number; to: number }[]>();
 function legalForView(state: ChessState): { from: number; to: number }[] {
   // The legal list depends on side to move, board, castling rights and the
   // en-passant target — include them all so a stale cache never hands out a
-  // list that offers an illegal move (or hides a legal one).
-  const key = `${state.turn}:${state.board.join("")}:${JSON.stringify(state.castling)}:${state.ep}`;
+  // list that offers an illegal move (or hides a legal one). The board must
+  // be encoded WITH its empty squares (comma-joined): a bare join("") drops
+  // the gaps, so different positions with the same piece sequence collided
+  // and the UI hid legal moves / offered illegal ones.
+  const key = `${state.turn}:${state.board.join(",")}:${JSON.stringify(state.castling)}:${state.ep}`;
   const hit = legalViewCache.get(key);
   if (hit) return hit;
   const legal = legalMoves(state, state.turn).map((m) => ({ from: m.from, to: m.to }));
