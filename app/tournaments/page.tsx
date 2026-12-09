@@ -29,7 +29,7 @@ export default async function TournamentsPage() {
 
       {rows.length === 0 && (
         <div className="rounded-xl border border-dashed border-white/20 bg-[#121821]/60 p-8 text-center text-sm text-[#93A1B3]">
-          No tournaments yet â€” host the first event.
+          No tournaments yet — host the first event.
         </div>
       )}
 
@@ -46,15 +46,15 @@ export default async function TournamentsPage() {
               className="club-card group overflow-hidden transition-colors hover:border-white/20"
             >
               <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#121821]/70 px-4 py-2.5">
-                <span className="truncate text-xs font-bold text-[#D7FF3F]">{t.game_name}</span>
+                <span className="truncate text-xs font-bold text-[#2EC5FF]">{t.game_name}</span>
                 <StatusBadge state={t.state} />
               </div>
               <div className="p-4">
-                <h2 className="font-display text-[24px] leading-tight text-[#F5F7FA] transition-colors group-hover:text-[#D7FF3F]">
+                <h2 className="font-display text-[24px] leading-tight text-[#F5F7FA] transition-colors group-hover:text-[#2EC5FF]">
                   {t.title}
                 </h2>
                 <p className="mt-1 text-xs text-[#93A1B3]">
-                  {t.format === "solo_practice" ? "Practice" : `${t.format} Â· team of ${t.team_size}`}
+                  {t.format === "solo_practice" ? "Practice" : `${t.format} · team of ${t.team_size}`}
                 </p>
                 <div className="mt-1.5 flex items-center gap-1.5 text-xs text-[#93A1B3]">
                   <PlayerAvatar avatarKey={t.host_avatar_key} userId={Number(t.host_id)} label={`Tournament host ${t.host} avatar`} size={23} />
@@ -70,7 +70,7 @@ export default async function TournamentsPage() {
                   </div>
                   <div className="rounded-lg border border-amber-200/30 bg-amber-300/10 px-2 py-2.5">
                     <div className="font-data text-[17px] font-bold tabular-nums text-amber-200">
-                      {t.entry_fee === 0 ? "â€”" : `${pool}`}
+                      {t.entry_fee === 0 ? "—" : `${pool}`}
                     </div>
                     <div className="mt-0.5 text-[11px] text-amber-200/70">{locked ? "Prize pool" : "Pool so far"}</div>
                   </div>
@@ -86,11 +86,11 @@ export default async function TournamentsPage() {
                   {!locked && needed > 0 && t.format !== "solo_practice" ? (
                     <span className="font-semibold text-amber-200/70">{needed} more players needed</span>
                   ) : locked ? (
-                    <span className="font-semibold text-[#D7FF3F]">Field locked</span>
+                    <span className="font-semibold text-[#2EC5FF]">Field locked</span>
                   ) : (
                     <span className="text-[#93A1B3]">Open for registration</span>
                   )}
-                  <span className="font-bold text-[#D7FF3F]">Open event</span>
+                  <span className="font-bold text-[#2EC5FF]">Open event</span>
                 </div>
               </div>
             </Link>

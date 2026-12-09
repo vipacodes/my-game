@@ -21,21 +21,21 @@ export function AutoRefresh({ intervalMs = 20000 }: { intervalMs?: number }) {
 export function Movement({ movement }: { movement: number | null }) {
   if (movement === null)
     return (
-      <span className="rounded border border-[#D7FF3F]/50 px-1.5 py-0.5 text-[10px] font-black text-[#D7FF3F]">NEW</span>
+      <span className="rounded border border-[#2EC5FF]/50 px-1.5 py-0.5 text-[10px] font-black text-[#2EC5FF]">NEW</span>
     );
   if (movement > 0)
     return (
-      <span className="font-data text-sm font-bold tabular-nums text-[#D7FF3F]" title={`Up ${movement} place(s)`}>
-        â–² {movement}
+      <span className="font-data text-sm font-bold tabular-nums text-[#2EC5FF]" title={`Up ${movement} place(s)`}>
+        ▲ {movement}
       </span>
     );
   if (movement < 0)
     return (
       <span className="font-data text-sm font-bold tabular-nums text-rose-400" title={`Down ${Math.abs(movement)} place(s)`}>
-        â–¼ {Math.abs(movement)}
+        ▼ {Math.abs(movement)}
       </span>
     );
-  return <span className="font-data text-sm font-bold text-[#f7f4e9]/40">â€”</span>;
+  return <span className="font-data text-sm font-bold text-[#f7f4e9]/40">—</span>;
 }
 
 function PlayerCell({ username, name, avatarKey, userId }: { username: string; name: string; avatarKey: string; userId: number }) {
@@ -50,7 +50,7 @@ function PlayerCell({ username, name, avatarKey, userId }: { username: string; n
   );
 }
 
-const MEDAL = ["bg-[#D7FF3F] text-[#F5F7FA]", "bg-[#e8e8e8] text-[#F5F7FA]", "bg-[#d99a5b] text-[#F5F7FA]"];
+const MEDAL = ["bg-[#F5C542] text-[#0B0F14]", "bg-[#e8e8e8] text-[#F5F7FA]", "bg-[#d99a5b] text-[#F5F7FA]"];
 
 export function Podium({ top3 }: { top3: { username: string; name: string; avatarKey: string; userId: number; points: number; sub: string }[] }) {
   if (top3.length === 0) return null;
@@ -64,7 +64,7 @@ export function Podium({ top3 }: { top3: { username: string; name: string; avata
           <Link
             key={p.username}
             href={`/players/${encodeURIComponent(p.username)}`}
-            className={`nz-card flex flex-col items-center gap-1.5 px-2 text-center transition-colors hover:border-[#D7FF3F]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F] ${
+            className={`nz-card flex flex-col items-center gap-1.5 px-2 text-center transition-colors hover:border-[#2EC5FF]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] ${
               first ? "pb-5 pt-4 sm:pb-7" : "pb-4 pt-3"
             }`}
           >
@@ -73,7 +73,7 @@ export function Podium({ top3 }: { top3: { username: string; name: string; avata
             </span>
             <PlayerAvatar avatarKey={p.avatarKey} userId={p.userId} label={`${p.name} avatar`} size={first ? 52 : 42} className="border border-white/20" />
             <span className="block max-w-full truncate text-sm font-bold text-[#f7f4e9]">{p.name}</span>
-            <span className="font-data text-base font-bold tabular-nums text-[#D7FF3F]">{p.points.toLocaleString()}</span>
+            <span className="font-data text-base font-bold tabular-nums text-[#2EC5FF]">{p.points.toLocaleString()}</span>
             <span className="text-[10px] font-semibold text-[#f7f4e9]/50">{p.sub}</span>
           </Link>
         );
@@ -100,13 +100,13 @@ export function GameBoard({ rows }: { rows: GameRankRow[] }) {
           <li key={r.userId}>
             <Link
               href={`/players/${encodeURIComponent(r.username)}`}
-              className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5 transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D7FF3F] sm:grid-cols-[3rem_minmax(0,1fr)_6rem_6rem_5rem_4.5rem_4rem] sm:px-4"
+              className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5 transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2EC5FF] sm:grid-cols-[3rem_minmax(0,1fr)_6rem_6rem_5rem_4.5rem_4rem] sm:px-4"
             >
-              <span className={`font-data text-lg font-black tabular-nums ${i < 3 ? "text-[#D7FF3F]" : "text-[#f7f4e9]/60"}`}>{i + 1}</span>
+              <span className={`font-data text-lg font-black tabular-nums ${i < 3 ? "text-[#2EC5FF]" : "text-[#f7f4e9]/60"}`}>{i + 1}</span>
               <PlayerCell username={r.username} name={r.name} avatarKey={r.avatarKey} userId={r.userId} />
               <span className="hidden text-right font-data text-lg font-bold tabular-nums text-[#f7f4e9] sm:block">{r.points.toLocaleString()}</span>
               <span className="hidden text-right sm:block">
-                <span className="rounded-md border border-[#D7FF3F]/40 bg-[#D7FF3F]/10 px-2 py-0.5 font-data text-sm font-bold tabular-nums text-[#D7FF3F]">Lv {r.level}</span>
+                <span className="rounded-md border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-2 py-0.5 font-data text-sm font-bold tabular-nums text-[#2EC5FF]">Lv {r.level}</span>
               </span>
               <span className="hidden text-right font-data text-sm font-semibold tabular-nums text-[#f7f4e9]/70 sm:block">
                 {r.wins} / {r.matches}
@@ -143,13 +143,13 @@ export function GlobalBoard({ rows }: { rows: GlobalRankRow[] }) {
           <li key={r.userId}>
             <Link
               href={`/players/${encodeURIComponent(r.username)}`}
-              className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5 transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D7FF3F] sm:grid-cols-[3rem_minmax(0,1fr)_6rem_6rem_6rem_6rem_4.5rem_4rem] sm:px-4"
+              className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5 transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2EC5FF] sm:grid-cols-[3rem_minmax(0,1fr)_6rem_6rem_6rem_6rem_4.5rem_4rem] sm:px-4"
             >
-              <span className={`font-data text-lg font-black tabular-nums ${i < 3 ? "text-[#D7FF3F]" : "text-[#f7f4e9]/60"}`}>{i + 1}</span>
+              <span className={`font-data text-lg font-black tabular-nums ${i < 3 ? "text-[#2EC5FF]" : "text-[#f7f4e9]/60"}`}>{i + 1}</span>
               <PlayerCell username={r.username} name={r.name} avatarKey={r.avatarKey} userId={r.userId} />
               <span className="hidden text-right font-data text-lg font-bold tabular-nums text-[#f7f4e9] sm:block">{r.points.toLocaleString()}</span>
               <span className="hidden text-right sm:block">
-                <span className="rounded-md border border-[#D7FF3F]/40 bg-[#D7FF3F]/10 px-2 py-0.5 font-data text-sm font-bold tabular-nums text-[#D7FF3F]">Lv {r.level}</span>
+                <span className="rounded-md border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-2 py-0.5 font-data text-sm font-bold tabular-nums text-[#2EC5FF]">Lv {r.level}</span>
               </span>
               <span className="hidden text-right font-data text-sm font-semibold tabular-nums text-[#f7f4e9]/70 sm:block">{r.hours.toFixed(1)}h</span>
               <span className="hidden text-right font-data text-sm font-semibold tabular-nums text-[#f7f4e9]/70 sm:block">{r.gamesPlayed}</span>
@@ -170,7 +170,7 @@ export function LeaderboardEmpty() {
     <div className="nz-card px-5 py-10 text-center">
       <p className="font-display text-[22px] text-[#f7f4e9]">No verified rankings yet</p>
       <p className="mx-auto mt-2 max-w-md text-sm text-[#f7f4e9]/60">
-        Rankings are earned from finished, credit-staked matches only â€” practice rooms and test
+        Rankings are earned from finished, credit-staked matches only — practice rooms and test
         accounts never count. Play a verified match and this board comes alive.
       </p>
       <Link href="/games" className="club-matchpoint mt-4 min-h-11 px-4 text-sm">

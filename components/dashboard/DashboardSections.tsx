@@ -67,7 +67,7 @@ function EntryLabel({ fee }: { fee: number }) {
       {fee} cr
     </span>
   ) : (
-    <span className="inline-flex shrink-0 items-center rounded-[6px] border border-[#D7FF3F]/40 bg-[#D7FF3F]/10 px-2.5 py-1 text-xs font-bold text-[#D7FF3F]">
+    <span className="inline-flex shrink-0 items-center rounded-[6px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-2.5 py-1 text-xs font-bold text-[#2EC5FF]">
       Free
     </span>
   );
@@ -104,8 +104,8 @@ export function DashboardSections({
   const catList = (cats[cat] ?? []).filter((t) => hit(t.title, t.game, t.game_name));
 
   const tabCls = (active: boolean) =>
-    `min-h-11 cursor-pointer rounded-[8px] px-3.5 py-2 text-xs font-bold transition-all active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F] ${
-      active ? "bg-[#D7FF3F] text-[#0B0F14]" : "border border-white/15 bg-white/[0.04] text-[#F5F7FA]/70 hover:border-[#D7FF3F]/60 hover:text-white"
+    `min-h-11 cursor-pointer rounded-[8px] px-3.5 py-2 text-xs font-bold transition-all active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] ${
+      active ? "bg-[#2EC5FF] text-[#0B0F14]" : "border border-white/15 bg-white/[0.04] text-[#F5F7FA]/70 hover:border-[#2EC5FF]/60 hover:text-white"
     }`;
 
   return (
@@ -153,10 +153,10 @@ export function DashboardSections({
               type="button"
               onClick={() => setGame(slug)}
               aria-pressed={game === slug}
-              className={`min-h-10 shrink-0 cursor-pointer rounded-[8px] border px-3 py-2 text-xs font-semibold transition-all active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F] ${
+              className={`min-h-10 shrink-0 cursor-pointer rounded-[8px] border px-3 py-2 text-xs font-semibold transition-all active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] ${
                 game === slug
-                  ? "border-[#D7FF3F] bg-[#D7FF3F] text-[#0B0F14]"
-                  : "border-white/15 bg-white/[0.04] text-[#F5F7FA]/70 hover:border-[#D7FF3F]/60 hover:text-white"
+                  ? "border-[#2EC5FF] bg-[#2EC5FF] text-[#0B0F14]"
+                  : "border-white/15 bg-white/[0.04] text-[#F5F7FA]/70 hover:border-[#2EC5FF]/60 hover:text-white"
               }`}
             >
               {label}
@@ -174,7 +174,7 @@ export function DashboardSections({
                     : "No tournaments here right now. Host the first event or warm up free."
                   : "No tournaments match those filters."}
               </p>
-              <Link href="/tournaments" className="text-sm font-bold text-[#D7FF3F] underline decoration-[#D7FF3F]/50 underline-offset-4 hover:text-white">
+              <Link href="/tournaments" className="text-sm font-bold text-[#2EC5FF] underline decoration-[#2EC5FF]/50 underline-offset-4 hover:text-white">
                 See all tournaments
               </Link>
             </div>
@@ -183,7 +183,7 @@ export function DashboardSections({
               {catList.slice(0, 4).map((t) => {
                 const fill = Math.min(100, Math.round((t.regs / Math.max(1, t.capacity)) * 100));
                 return (
-                  <article key={t.id} className="nz-card group grid min-h-[194px] grid-cols-[104px_minmax(0,1fr)] overflow-hidden transition-colors hover:border-[#D7FF3F]/50 sm:grid-cols-[128px_minmax(0,1fr)]">
+                  <article key={t.id} className="nz-card group grid min-h-[194px] grid-cols-[104px_minmax(0,1fr)] overflow-hidden transition-colors hover:border-[#2EC5FF]/50 sm:grid-cols-[128px_minmax(0,1fr)]">
                     <div className="relative min-h-full overflow-hidden bg-[#10382b]">
                       <img src={t.art} alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#0a241c]/90 via-[#0a241c]/10 to-transparent" />
@@ -198,7 +198,7 @@ export function DashboardSections({
                         <EntryLabel fee={t.entry_fee} />
                       </div>
                       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label={`${t.regs} of ${t.capacity} places filled`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={fill}>
-                        <div className="h-full rounded-full bg-[#D7FF3F]" style={{ width: `${fill}%` }} />
+                        <div className="h-full rounded-full bg-[#2EC5FF]" style={{ width: `${fill}%` }} />
                       </div>
                       {t.avatars.length > 0 && (
                         <div className="mt-2 flex items-center gap-2" aria-label="Registered players">
@@ -256,13 +256,13 @@ export function DashboardSections({
           ) : (
             <ul className="space-y-2">
               {filteredRooms.map((r) => (
-                <li key={r.id} className="nz-card flex flex-wrap items-center gap-3 px-3 py-2.5 transition-colors hover:border-[#D7FF3F]/50 sm:px-4">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[8px] bg-[#D7FF3F]/10 text-[#D7FF3F]">
+                <li key={r.id} className="nz-card flex flex-wrap items-center gap-3 px-3 py-2.5 transition-colors hover:border-[#2EC5FF]/50 sm:px-4">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[8px] bg-[#2EC5FF]/10 text-[#2EC5FF]">
                     <GameIcon slug={r.game} className="h-5 w-5" />
                   </span>
                   <span className="min-w-[160px] flex-1">
                     <span className="flex items-center gap-2">
-                      <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#D7FF3F]" aria-hidden />
+                      <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#FF5C5C]" aria-hidden />
                       <span className="truncate font-bold text-[#F5F7FA]">{r.title}</span>
                     </span>
                     <span className="mt-0.5 block text-xs text-[#F5F7FA]/55">{r.game_name}</span>
@@ -285,8 +285,8 @@ export function DashboardSections({
         ) : (
           <ul className="space-y-2">
             {filteredTours.map((t) => (
-              <li key={t.id} className="nz-card flex flex-wrap items-center gap-3 px-3 py-2.5 transition-colors hover:border-[#D7FF3F]/50 sm:px-4">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[8px] bg-[#D7FF3F]/10 text-[#D7FF3F]">
+              <li key={t.id} className="nz-card flex flex-wrap items-center gap-3 px-3 py-2.5 transition-colors hover:border-[#2EC5FF]/50 sm:px-4">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[8px] bg-[#2EC5FF]/10 text-[#2EC5FF]">
                   <GameIcon slug={t.game} className="h-5 w-5" />
                 </span>
                 <span className="min-w-[160px] flex-1">

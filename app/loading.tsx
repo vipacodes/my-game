@@ -8,7 +8,7 @@ export default function Loading() {
         <LogoMark size={64} />
       </div>
       <div className="h-1 w-40 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full animate-nz-load rounded-full bg-[#D7FF3F]" />
+        <div className="h-full animate-nz-load rounded-full bg-[#2EC5FF]" />
       </div>
       <p className="font-data text-[11px] font-semibold uppercase tracking-[0.3em] text-[#93A1B3]">
         Loading…

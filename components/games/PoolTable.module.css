@@ -125,7 +125,7 @@
 }
 .hudIconBtn:hover {
   background: rgba(26, 46, 38, 0.95);
-  border-color: rgba(201, 240, 75, 0.45);
+  border-color: rgba(46, 197, 255, 0.45);
 }
 .hudIconBtn:active {
   transform: scale(0.95);
@@ -136,7 +136,7 @@
 }
 .hudIconBtnPrimary {
   background: #144434;
-  border-color: rgba(201, 240, 75, 0.42);
+  border-color: rgba(46, 197, 255, 0.42);
   color: #f6f8ec;
 }
 .hudIconBtn svg {
@@ -225,8 +225,8 @@
   text-transform: uppercase;
 }
 .groupPillEight {
-  border-color: rgba(201, 240, 75, 0.65);
-  background: rgba(201, 240, 75, 0.18);
+  border-color: rgba(46, 197, 255, 0.65);
+  background: rgba(46, 197, 255, 0.18);
   color: var(--pool-lime);
 }
 
@@ -251,8 +251,8 @@
 }
 
 .socketEightReady {
-  border-color: rgba(201, 240, 75, 0.85);
-  box-shadow: 0 0 10px rgba(201, 240, 75, 0.45);
+  border-color: rgba(46, 197, 255, 0.85);
+  box-shadow: 0 0 10px rgba(46, 197, 255, 0.45);
 }
 
 /* Glossy miniature ball token shared by HUD sockets & transparent return tube */
@@ -343,7 +343,7 @@
   min-width: 28px;
   border-radius: 999px;
   background: #0e1714;
-  border: 1px solid rgba(201, 240, 75, 0.65);
+  border: 1px solid rgba(46, 197, 255, 0.65);
   color: #e8ff9c;
   font-family: var(--font-barlow-condensed), monospace;
   font-size: 0.68rem;
@@ -484,7 +484,7 @@
   box-shadow:
     inset 0 16px 18px rgba(0, 0, 0, 0.65),
     inset 0 -16px 18px rgba(0, 0, 0, 0.65),
-    0 0 14px rgba(201, 240, 75, 0.25);
+    0 0 14px rgba(46, 197, 255, 0.25);
 }
 .aimWheelTrackDisabled {
   opacity: 0.36;
@@ -521,7 +521,7 @@
   transform: translateY(-50%);
   background: var(--pool-lime);
   opacity: 0.85;
-  box-shadow: 0 0 6px rgba(201, 240, 75, 0.7);
+  box-shadow: 0 0 6px rgba(46, 197, 255, 0.7);
   pointer-events: none;
 }
 
@@ -745,7 +745,7 @@
 }
 
 .bannerCardAssign {
-  border-color: rgba(201, 240, 75, 0.72);
+  border-color: rgba(46, 197, 255, 0.72);
 }
 
 .bannerTitle {
@@ -824,7 +824,7 @@
 }
 
 .statusChipHand {
-  border-color: rgba(201, 240, 75, 0.65);
+  border-color: rgba(46, 197, 255, 0.65);
   background: rgba(12, 28, 20, 0.9);
   color: #eef9c4;
 }
@@ -832,7 +832,7 @@
 .confirmSpotBtn {
   padding: 2px 9px;
   border-radius: 999px;
-  border: 1px solid rgba(201, 240, 75, 0.8);
+  border: 1px solid rgba(46, 197, 255, 0.8);
   background: var(--pool-lime);
   color: #121714;
   font-size: 0.66rem;
@@ -875,7 +875,7 @@
 }
 .spinTriggerActive {
   border-color: var(--pool-lime);
-  box-shadow: 0 0 12px rgba(201, 240, 75, 0.45), 0 4px 12px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 12px rgba(46, 197, 255, 0.45), 0 4px 12px rgba(0, 0, 0, 0.55);
 }
 .spinTrigger:disabled {
   opacity: 0.4;
@@ -1012,8 +1012,8 @@
   cursor: pointer;
 }
 .spinResetBtn:hover {
-  background: rgba(201, 240, 75, 0.16);
-  border-color: rgba(201, 240, 75, 0.5);
+  background: rgba(46, 197, 255, 0.16);
+  border-color: rgba(46, 197, 255, 0.5);
 }
 
 /* Pull-Back Power Meter Slot (drag DOWN to charge, RELEASE to shoot!) */
@@ -1040,7 +1040,7 @@
   border-color: var(--pool-lime);
   box-shadow:
     inset 0 4px 12px rgba(0, 0, 0, 0.85),
-    0 0 18px rgba(201, 240, 75, 0.3);
+    0 0 18px rgba(46, 197, 255, 0.3);
 }
 
 .powerSlotCancel {
@@ -1067,7 +1067,7 @@
     180deg,
     rgba(255, 255, 255, 0.08) 0%,
     rgba(72, 187, 120, 0.65) 18%,
-    rgba(201, 240, 75, 0.82) 45%,
+    rgba(46, 197, 255, 0.82) 45%,
     rgba(245, 176, 55, 0.9) 74%,
     rgba(235, 64, 72, 0.95) 100%
   );
@@ -1272,7 +1272,7 @@
 }
 .swatchBtnActive {
   border-color: var(--pool-lime);
-  background: rgba(201, 240, 75, 0.14);
+  background: rgba(46, 197, 255, 0.14);
   color: #ffffff;
 }
 .swatchDot {
@@ -1306,7 +1306,7 @@
 }
 .cueBtnActive {
   border-color: var(--pool-lime);
-  background: rgba(201, 240, 75, 0.14);
+  background: rgba(46, 197, 255, 0.14);
 }
 .cuePreviewBar {
   height: 7px;
@@ -1335,7 +1335,7 @@
 }
 .menuPillBtnActive {
   border-color: var(--pool-lime);
-  background: rgba(201, 240, 75, 0.16);
+  background: rgba(46, 197, 255, 0.16);
   color: var(--pool-lime);
 }
 .menuPillBtnDanger {

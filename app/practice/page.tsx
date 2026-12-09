@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 const BLURB: Record<string, string> = {
   chess: "Full 1v1 board against the house bot. Undo and move hints included.",
-  match3: "8Ã—12 score attack against the house bot â€” practise cascades, specials and direct swaps.",
+  match3: "8×12 score attack against the house bot — practise cascades, specials and direct swaps.",
   quiz: "3:00 blitz with identical unique questions. First correct answer scores +1; Sudden Death on tie.",
   pool: "Standard 8-ball with deterministic physics and cue spin.",
   penalty: "Swipe to place your shot or dive against the house goalkeeper.",
@@ -26,7 +26,7 @@ export default function PracticePage() {
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
       <div className="club-enter club-rule pb-4 pt-5">
-        <p className="club-kicker">Free play Â· zero stakes</p>
+        <p className="club-kicker">Free play · zero stakes</p>
         <h1 className="mt-2 font-display text-[40px] leading-none text-[#F5F7FA] sm:text-[50px]">
           Practice against the house bot
         </h1>

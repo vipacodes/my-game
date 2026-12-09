@@ -34,7 +34,7 @@ export default async function CreatePage({
         </h1>
         <p className="mt-2 text-sm text-[#93A1B3]">
           Schedule a bracket event for players to enter. For instant 1v1 matches, use{" "}
-          <Link href="/games" className="font-bold text-[#D7FF3F] underline decoration-[#b8b09c] underline-offset-4 hover:text-[#1a5240]">
+          <Link href="/games" className="font-bold text-[#2EC5FF] underline decoration-[#b8b09c] underline-offset-4 hover:text-[#1a5240]">
             Games
           </Link>{" "}
           instead.
@@ -71,7 +71,7 @@ export default async function CreatePage({
 
           <label className="block">
             <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Mode</span>
-            <input name="mode" placeholder="Solo Â· Best of 1" className={FIELD} />
+            <input name="mode" placeholder="Solo · Best of 1" className={FIELD} />
           </label>
 
           <label className="block">
@@ -111,8 +111,8 @@ export default async function CreatePage({
             <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Prize split</span>
             <select name="prize_preset" defaultValue="winner" className={FIELD}>
               <option value="winner">Winner takes all (100%)</option>
-              <option value="top2">Top 2 â€” 70% / 30%</option>
-              <option value="top3">Top 3 â€” 50% / 30% / 20%</option>
+              <option value="top2">Top 2 — 70% / 30%</option>
+              <option value="top3">Top 3 — 50% / 30% / 20%</option>
             </select>
           </label>
         </div>

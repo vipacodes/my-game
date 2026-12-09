@@ -58,8 +58,8 @@ const BEAN_PATH =
   "M26 6c7.5 1.5 12 8 11.5 15-.4 6.5-3.5 10-7 12.5C27 37.8 20.5 40 15 36.8 8.8 33 6.6 24.8 9.6 17.4 12.4 10.4 19 4.8 26 6Z";
 
 /**
- * Shared gradients â€” mount ONCE per screen instead of repeating <defs> blocks
- * inside each of 96 cells. SVG url(#â€¦) resolves document-wide.
+ * Shared gradients — mount ONCE per screen instead of repeating <defs> blocks
+ * inside each of 96 cells. SVG url(#…) resolves document-wide.
  */
 export function GemDefs() {
   return (

@@ -39,7 +39,7 @@ const BULK_TEMPLATE = JSON.stringify(
     {
       category: "Emoji",
       kind: "emoji",
-      prompt: "ðŸ¦ ðŸ‘‘ ðŸŒ… ðŸŽ¬",
+      prompt: "🦁 👑 🌅 🎬",
       options: ["Madagascar", "The Lion King", "Tarzan", "Zootopia"],
       answer: "The Lion King",
       difficulty: 1,
@@ -233,7 +233,7 @@ export function QuizBankManager() {
     try {
       parsed = JSON.parse(bulkText);
     } catch {
-      setNotice({ tone: "err", text: "Invalid JSON syntax â€” check brackets, commas, and quotes." });
+      setNotice({ tone: "err", text: "Invalid JSON syntax — check brackets, commas, and quotes." });
       return;
     }
     if (!Array.isArray(parsed)) {
@@ -256,7 +256,7 @@ export function QuizBankManager() {
       const parts = [`Imported ${data.inserted} new question${data.inserted === 1 ? "" : "s"}`];
       if (data.duplicateCount) parts.push(`${data.duplicateCount} duplicate${data.duplicateCount === 1 ? "" : "s"} skipped`);
       if (data.invalidCount) parts.push(`${data.invalidCount} invalid skipped`);
-      setNotice({ tone: data.inserted > 0 ? "ok" : "err", text: parts.join(" Â· ") + "." });
+      setNotice({ tone: data.inserted > 0 ? "ok" : "err", text: parts.join(" · ") + "." });
       if (data.inserted > 0) {
         setBulkOpen(false);
         setOffset(0);
@@ -307,7 +307,7 @@ export function QuizBankManager() {
           <div className="rounded-xl border border-white/10 bg-[#18212C] p-3">
             <p className="text-[10px] font-bold uppercase tracking-wider text-[#93A1B3]">Active playable</p>
             <p className="mt-1 font-data text-[28px] font-bold text-[#F5F7FA]">{health.playable}</p>
-            <p className="text-[11px] text-[#93A1B3]">{health.inactive} paused Â· {health.total} total</p>
+            <p className="text-[11px] text-[#93A1B3]">{health.inactive} paused · {health.total} total</p>
           </div>
           <div className="rounded-xl border border-white/10 bg-[#18212C] p-3">
             <p className="text-[10px] font-bold uppercase tracking-wider text-[#93A1B3]">Categories</p>
@@ -377,7 +377,7 @@ export function QuizBankManager() {
             setSearch(e.target.value);
             setOffset(0);
           }}
-          placeholder="Search prompt, answer, or categoryâ€¦"
+          placeholder="Search prompt, answer, or category…"
           className={`${INPUT_CLS} min-w-[200px] flex-1`}
         />
         <select
@@ -398,7 +398,7 @@ export function QuizBankManager() {
         <div
           className={`rounded-xl border px-3.5 py-2 text-xs font-semibold ${
             notice.tone === "ok"
-              ? "border-[#D7FF3F]/40 bg-[#D7FF3F]/10 text-[#D7FF3F]"
+              ? "border-[#2EC5FF]/40 bg-[#2EC5FF]/10 text-[#2EC5FF]"
               : "border-rose-400/40 bg-rose-500/10 text-rose-300"
           }`}
         >
@@ -408,7 +408,7 @@ export function QuizBankManager() {
 
       {/* Question list */}
       {loading ? (
-        <p className="py-6 text-center text-xs text-[#93A1B3]">Loading questionsâ€¦</p>
+        <p className="py-6 text-center text-xs text-[#93A1B3]">Loading questions…</p>
       ) : items.length === 0 ? (
         <p className="py-6 text-center text-xs text-[#93A1B3]">No questions match the current filter.</p>
       ) : (
@@ -430,7 +430,7 @@ export function QuizBankManager() {
                   <span className="rounded bg-[#121821] px-1.5 py-0.5 text-[#93A1B3]">
                     {row.difficulty === 3 ? "Hard" : row.difficulty === 2 ? "Med" : "Easy"}
                   </span>
-                  <span className="text-[#93A1B3]">Seen {row.seenCount}Ã—</span>
+                  <span className="text-[#93A1B3]">Seen {row.seenCount}×</span>
                   {!row.active && (
                     <span className="rounded bg-amber-300/10 px-1.5 py-0.5 text-amber-200">Paused</span>
                   )}
@@ -446,7 +446,7 @@ export function QuizBankManager() {
                         key={idx}
                         className={`rounded-lg border px-2 py-0.5 ${
                           isAns
-                            ? "border-[#D7FF3F]/40 bg-[#D7FF3F]/10 font-bold text-[#D7FF3F]"
+                            ? "border-[#2EC5FF]/40 bg-[#2EC5FF]/10 font-bold text-[#2EC5FF]"
                             : "border-white/10 bg-[#18212C] text-[#93A1B3]"
                         }`}
                       >
@@ -490,7 +490,7 @@ export function QuizBankManager() {
       {/* Pagination */}
       <div className="flex items-center justify-between text-xs text-[#93A1B3]">
         <span>
-          Showing {filteredTotal === 0 ? 0 : offset + 1}â€“{Math.min(offset + PAGE_SIZE, filteredTotal)} of {filteredTotal}
+          Showing {filteredTotal === 0 ? 0 : offset + 1}–{Math.min(offset + PAGE_SIZE, filteredTotal)} of {filteredTotal}
         </span>
         <div className="flex items-center gap-2">
           <button
@@ -585,7 +585,7 @@ export function QuizBankManager() {
                 required
                 value={formPrompt}
                 onChange={(e) => setFormPrompt(e.target.value)}
-                placeholder={formKind === "emoji" ? "ðŸŽ¸ âš¡ ðŸŽ¤ ðŸ‡¬... (no country flags)" : "What is the capital ofâ€¦?"}
+                placeholder={formKind === "emoji" ? "🎸 ⚡ 🎤 🇬... (no country flags)" : "What is the capital of…?"}
                 className={INPUT_CLS}
               />
             </label>
@@ -602,7 +602,7 @@ export function QuizBankManager() {
                     checked={formCorrectIdx === idx}
                     onChange={() => setFormCorrectIdx(idx)}
                     aria-label={`Mark option ${["A", "B", "C", "D"][idx]} as correct`}
-                    className="h-4 w-4 accent-[#D7FF3F]"
+                    className="h-4 w-4 accent-[#2EC5FF]"
                   />
                   <span className="w-5 text-xs font-black text-[#93A1B3]">{["A", "B", "C", "D"][idx]}</span>
                   <input
@@ -626,7 +626,7 @@ export function QuizBankManager() {
                 type="checkbox"
                 checked={formActive}
                 onChange={(e) => setFormActive(e.target.checked)}
-                className="h-4 w-4 accent-[#D7FF3F]"
+                className="h-4 w-4 accent-[#2EC5FF]"
               />
               Active (eligible to appear in matches immediately)
             </label>
@@ -644,7 +644,7 @@ export function QuizBankManager() {
                 disabled={busy}
                 className="cursor-pointer rounded-xl bg-[#10382b] px-4 py-2 text-xs font-bold text-white hover:bg-[#1a5240] disabled:opacity-50"
               >
-                {busy ? "Savingâ€¦" : editingId == null ? "Create question" : "Save changes"}
+                {busy ? "Saving…" : editingId == null ? "Create question" : "Save changes"}
               </button>
             </div>
           </form>
@@ -681,7 +681,7 @@ export function QuizBankManager() {
               rows={12}
               value={bulkText}
               onChange={(e) => setBulkText(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-[#0a241c] p-3 font-mono text-xs text-[#D7FF3F] focus:border-[#10382b] focus:outline-none"
+              className="w-full rounded-xl border border-white/10 bg-[#0a241c] p-3 font-mono text-xs text-[#2EC5FF] focus:border-[#10382b] focus:outline-none"
               spellCheck={false}
             />
             <div className="flex justify-end gap-2">
@@ -697,7 +697,7 @@ export function QuizBankManager() {
                 disabled={busy}
                 className="cursor-pointer rounded-xl bg-[#10382b] px-4 py-2 text-xs font-bold text-white hover:bg-[#1a5240] disabled:opacity-50"
               >
-                {busy ? "Importingâ€¦" : "Import batch"}
+                {busy ? "Importing…" : "Import batch"}
               </button>
             </div>
           </form>

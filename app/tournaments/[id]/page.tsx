@@ -56,7 +56,7 @@ export default async function TournamentPage({
         <div className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{String(sp.error)}</div>
       )}
       {sp.registered && (
-        <div className="rounded-xl border border-[#D7FF3F]/40 bg-[#D7FF3F]/10 px-4 py-3 text-sm text-[#D7FF3F]">
+        <div className="rounded-xl border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm text-[#2EC5FF]">
           You&apos;re in! Entry credits committed. Watch for notifications when the field locks.
         </div>
       )}
@@ -91,7 +91,7 @@ export default async function TournamentPage({
             </span>
           </div>
           <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[#18212C]">
-            <div className={`h-full rounded-full ${locked ? "bg-[#10382b]" : "bg-[#D7FF3F]"}`} style={{ width: `${pct}%` }} />
+            <div className={`h-full rounded-full ${locked ? "bg-white/35" : "bg-[#2EC5FF]"}`} style={{ width: `${pct}%` }} />
           </div>
           <div className="mt-2.5 text-sm">
             {!isPractice && needed > 0 && !locked && (
@@ -100,7 +100,7 @@ export default async function TournamentPage({
               </span>
             )}
             {!isPractice && needed <= 0 && locked && (
-              <span className="font-semibold text-[#D7FF3F]">Field locked — minimum reached. Participants notified.</span>
+              <span className="font-semibold text-[#2EC5FF]">Field locked — minimum reached. Participants notified.</span>
             )}
             {isPractice && (
               <span className="text-[#93A1B3]">Free practice event — Style Points rewards only.</span>
@@ -123,7 +123,7 @@ export default async function TournamentPage({
           {open &&
             (user ? (
               isRegistered ? (
-                <span className="rounded-lg border border-[#D7FF3F]/40 bg-[#D7FF3F]/10 px-4 py-2 text-sm font-bold text-[#D7FF3F]">
+                <span className="rounded-lg border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-2 text-sm font-bold text-[#2EC5FF]">
                   Registered
                 </span>
               ) : (
@@ -141,7 +141,7 @@ export default async function TournamentPage({
             ))}
           <div className="ml-auto rounded-lg border border-[#e2dccd] bg-[#18212C] px-3.5 py-2 text-xs text-[#93A1B3]">
             <span className="font-bold text-[#F5F7FA]">Invitation link:</span>{" "}
-            <span className="break-all font-medium text-[#D7FF3F]">{inviteUrl}</span>
+            <span className="break-all font-medium text-[#2EC5FF]">{inviteUrl}</span>
           </div>
         </div>
 
@@ -183,14 +183,14 @@ export default async function TournamentPage({
                   <tr className="border-t border-white/10">
                     <td className="py-2 font-bold text-[#F5F7FA]">Pool</td>
                     <td className="py-2 text-[#93A1B3]">100%</td>
-                    <td className="py-2 text-right font-data font-bold tabular-nums text-[#D7FF3F]">{pool}</td>
+                    <td className="py-2 text-right font-data font-bold tabular-nums text-[#2EC5FF]">{pool}</td>
                   </tr>
                 </tbody>
               </table>
             </>
           ) : (
             <p className="mt-3 text-sm text-[#93A1B3]">
-              Practice event — rewards are <span className="font-semibold text-[#D7FF3F]">Style Points only</span> for cosmetic items.
+              Practice event — rewards are <span className="font-semibold text-[#2EC5FF]">Style Points only</span> for cosmetic items.
             </p>
           )}
         </div>

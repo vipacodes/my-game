@@ -28,9 +28,9 @@ export function HeaderNav({
   const pathname = usePathname();
 
   const linkCls = (href: string) =>
-    `rounded-lg px-2.5 py-2 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F] ${
+    `rounded-lg px-2.5 py-2 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] ${
       pathname === href || (href !== "/" && pathname.startsWith(href + "/"))
-        ? "bg-[#D7FF3F] text-[#F5F7FA]"
+        ? "bg-[#F5C542] text-[#0B0F14]"
         : "text-[#f7f4e9]/70 hover:bg-white/10 hover:text-white"
     }`;
 
@@ -51,7 +51,7 @@ export function HeaderNav({
           {entryCredits !== null && (
             <Link
               href="/wallet"
-              className="hidden items-center gap-1.5 rounded-lg border border-[#D7FF3F]/40 bg-[#D7FF3F]/10 px-2.5 py-1.5 text-xs font-bold tabular-nums text-[#D7FF3F] transition-colors hover:bg-[#D7FF3F]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F] lg:inline-flex"
+              className="hidden items-center gap-1.5 rounded-lg border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-2.5 py-1.5 text-xs font-bold tabular-nums text-[#2EC5FF] transition-colors hover:bg-[#2EC5FF]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] lg:inline-flex"
               title="Entry Credits balance"
             >
               <span className="font-data text-[13px] font-black">cr</span>
@@ -61,8 +61,8 @@ export function HeaderNav({
           {level !== null && (
             <Link
               href="/profile"
-              className="hidden rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 font-data text-[13px] font-bold tabular-nums text-[#f7f4e9] transition-colors hover:border-[#D7FF3F]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F] lg:inline-flex"
-              title="Your gaming level â€” see rankings on your profile"
+              className="hidden rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 font-data text-[13px] font-bold tabular-nums text-[#f7f4e9] transition-colors hover:border-[#2EC5FF]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] lg:inline-flex"
+              title="Your gaming level — see rankings on your profile"
             >
               Lv {level}
             </Link>
@@ -71,14 +71,14 @@ export function HeaderNav({
             href="/wallet"
             aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
             title="Notifications in your wallet"
-            className="relative grid h-9 w-9 place-items-center rounded-lg border border-white/15 bg-white/[0.06] text-[#f7f4e9]/80 transition-colors hover:border-[#D7FF3F]/60 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F]"
+            className="relative grid h-9 w-9 place-items-center rounded-lg border border-white/15 bg-white/[0.06] text-[#f7f4e9]/80 transition-colors hover:border-[#2EC5FF]/60 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
           >
             <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" aria-hidden>
               <path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15Z" strokeLinejoin="round" />
               <path d="M10 21a2.2 2.2 0 0 0 4 0" />
             </svg>
             {unread > 0 && (
-              <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#D7FF3F] px-1 font-data text-[11px] font-black tabular-nums text-[#F5F7FA]">
+              <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#2EC5FF] px-1 font-data text-[11px] font-black tabular-nums text-[#0B0F14]">
                 {unread > 99 ? "99+" : unread}
               </span>
             )}
@@ -87,7 +87,7 @@ export function HeaderNav({
             href="/profile"
             aria-label="Open profile and choose your mascot avatar"
             title="Profile and avatar"
-            className="flex min-w-0 items-center gap-2 rounded-lg border border-white/15 bg-white/[0.06] py-1 pl-1 pr-2.5 transition-colors hover:border-[#D7FF3F]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F]"
+            className="flex min-w-0 items-center gap-2 rounded-lg border border-white/15 bg-white/[0.06] py-1 pl-1 pr-2.5 transition-colors hover:border-[#2EC5FF]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
           >
             <PlayerAvatar avatarKey={avatarKey} label={`${username} avatar`} size={28} className="border border-white/20" />
             <span className="max-w-28 truncate text-xs font-semibold text-[#f7f4e9]">@{username}</span>
@@ -98,7 +98,7 @@ export function HeaderNav({
             </Link>
           ) : (
             <form action={logout}>
-              <button className="cursor-pointer rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-[#f7f4e9]/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F]">
+              <button className="cursor-pointer rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-[#f7f4e9]/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]">
                 Sign out
               </button>
             </form>
@@ -107,7 +107,7 @@ export function HeaderNav({
       ) : (
         <Link
           href="/login"
-          className="club-matchpoint px-4 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F]"
+          className="club-matchpoint px-4 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
         >
           Sign in
         </Link>

@@ -12,9 +12,8 @@ export function LogoMark({ size = 36, className = "" }: { size?: number; classNa
       aria-label="NUZEK GAMES logo"
       className={className}
     >
-      <rect width="64" height="64" rx="14" fill="#0B0F14" />
+      <rect width="64" height="64" rx="10" fill="#0B0F14" />
       <path d="M14 50V14h9l18 21V14h9v36h-9L23 29v21z" fill="#D7FF3F" />
-      <path d="M41 35l9 6v9l-9-6z" fill="#39D0FF" />
     </svg>
   );
 }

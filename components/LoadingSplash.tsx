@@ -19,7 +19,7 @@ export function LoadingSplash() {
       setShow(false);
       return;
     }
-    const t1 = setTimeout(() => setLeaving(true), 1050);
+    const t1 = setTimeout(() => setLeaving(true), 3000);
     const t2 = setTimeout(() => {
       setShow(false);
       try {
@@ -27,7 +27,7 @@ export function LoadingSplash() {
       } catch {
         /* private mode — splash simply shows again next launch */
       }
-    }, 1400);
+    }, 3400);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
@@ -48,14 +48,14 @@ export function LoadingSplash() {
       </div>
       <div className="text-center leading-none">
         <p className="font-display text-[30px] font-extrabold italic tracking-tight text-[#F5F7FA]">
-          NUZEK <span className="text-[#D7FF3F]">GAMES</span>
+          NUZEK <span className="text-[#2EC5FF]">GAMES</span>
         </p>
         <p className="mt-2 font-data text-[11px] font-semibold uppercase tracking-[0.3em] text-[#93A1B3]">
           Loading arena
         </p>
       </div>
       <div className="h-1 w-44 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full animate-nz-load rounded-full bg-[#D7FF3F]" />
+        <div className="h-full animate-nz-load rounded-full bg-[#2EC5FF]" style={{ animationDuration: "2.8s" }} />
       </div>
     </div>
   );

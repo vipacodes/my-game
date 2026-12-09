@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
  * Full-screen progress overlay shown while a server round-trip is in flight
  * (creating/joining/starting a match, board actions).
  */
-export function LoadingOverlay({ label = "Loadingâ€¦" }: { label?: string }) {
+export function LoadingOverlay({ label = "Loading…" }: { label?: string }) {
   const [pct, setPct] = useState(4);
 
   useEffect(() => {

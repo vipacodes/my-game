@@ -128,7 +128,7 @@ function normDeg(rad: number): number {
 function describeSpin(sx: number, sy: number): string {
   const v = sy > 0.18 ? "Follow" : sy < -0.18 ? "Draw" : "";
   const h = sx > 0.18 ? "Right" : sx < -0.18 ? "Left" : "";
-  if (v && h) return `${v} Â· ${h}`;
+  if (v && h) return `${v} · ${h}`;
   if (v) return v;
   if (h) return `${h} English`;
   return "Center";
@@ -803,17 +803,17 @@ export function PoolTable({
       const assigned = gs.groups?.[mySeat];
       if (assigned === "solid") {
         title = "You are Solids!";
-        subtitle = "Balls 1â€“7, then the 8-ball";
+        subtitle = "Balls 1–7, then the 8-ball";
       } else if (assigned === "stripe") {
         title = "You are Stripes!";
-        subtitle = "Balls 9â€“15, then the 8-ball";
+        subtitle = "Balls 9–15, then the 8-ball";
       }
     } else if (b.kind === "turn" && hasSeat) {
       title = b.seat === mySeat ? "Your Turn" : `${oppPlayer?.name ?? "Opponent"}'s Turn`;
       subtitle = undefined;
     } else if (b.kind === "break" && hasSeat) {
       title = b.seat === mySeat ? "Your Break!" : `${oppPlayer?.name ?? "Opponent"} Breaks`;
-      subtitle = "15s shot clock Â· Pull right meter to shoot";
+      subtitle = "15s shot clock · Pull right meter to shoot";
     } else if (b.kind === "timeout" && hasSeat) {
       title = "Time Up!";
       subtitle = b.seat === mySeat ? "You have ball in hand" : "Opponent gets ball in hand";
@@ -1420,7 +1420,7 @@ export function PoolTable({
     }
   }
 
-  if (!gs) return <p className={styles.loading}>Loading tableâ€¦</p>;
+  if (!gs) return <p className={styles.loading}>Loading table…</p>;
 
   const theme = FELT_THEMES[feltTheme];
   const cueMeta = CUE_STYLES[cueStyle];
@@ -1450,38 +1450,38 @@ export function PoolTable({
   const oppOnEight = oppGroup !== null && oppRemainingIds.length === 0 && !pottedSet.has(8);
 
   const hasSpin = Math.abs(spinX) > 0.05 || Math.abs(spinY) > 0.05;
-  const angleDegText = `${normDeg(aimAngle).toFixed(1)}Â°`;
+  const angleDegText = `${normDeg(aimAngle).toFixed(1)}°`;
 
   // Contextual single-line status message
   let statusText = "";
   let statusKind: "default" | "warn" | "hand" = "default";
   if (!finished) {
     if (animating) {
-      statusText = "Balls in motionâ€¦";
+      statusText = "Balls in motion…";
     } else if (!hasSeat) {
-      statusText = `Spectating Â· ${gs.turn === 0 ? myPlayer?.name ?? "Seat 1" : oppPlayer?.name ?? "Seat 2"}'s shot`;
+      statusText = `Spectating · ${gs.turn === 0 ? myPlayer?.name ?? "Seat 1" : oppPlayer?.name ?? "Seat 2"}'s shot`;
     } else if (!myTurn) {
-      statusText = `${oppPlayer?.name ?? (view.isPractice ? "Practice Bot" : "Opponent")} is aimingâ€¦`;
+      statusText = `${oppPlayer?.name ?? (view.isPractice ? "Practice Bot" : "Opponent")} is aiming…`;
     } else if (placement) {
-      statusText = placementValid ? "Release to place the cue ball" : "Spot blocked â€” drag to open cloth";
+      statusText = placementValid ? "Release to place the cue ball" : "Spot blocked — drag to open cloth";
       statusKind = placementValid ? "hand" : "warn";
     } else if (inHand) {
-      statusText = "Ball in hand â€” drag the cue ball, or pull meter to shoot";
+      statusText = "Ball in hand — drag the cue ball, or pull meter to shoot";
       statusKind = "hand";
     } else if (isPulling) {
       statusText = inCancelZone
         ? "Release here to cancel shot"
-        : `Release to shoot Â· ${powerPct}% power`;
+        : `Release to shoot · ${powerPct}% power`;
       statusKind = inCancelZone ? "warn" : "default";
     } else if (!aimLegal) {
       statusText = myOnEight
-        ? "Wrong ball â€” aim for the 8-ball (foul if hit first)"
+        ? "Wrong ball — aim for the 8-ball (foul if hit first)"
         : myGroup
-          ? `Wrong ball â€” aim for your ${myGroup}s (foul if hit first)`
+          ? `Wrong ball — aim for your ${myGroup}s (foul if hit first)`
           : "Cannot hit the 8-ball first on an open table";
       statusKind = "warn";
     } else if (kbdPower > 0) {
-      statusText = `Charged ${powerPct}% Â· Press Enter/Space to shoot or Esc to cancel`;
+      statusText = `Charged ${powerPct}% · Press Enter/Space to shoot or Esc to cancel`;
     }
   }
 
@@ -1639,7 +1639,7 @@ export function PoolTable({
               disabled={!canAim}
               onClick={(e) => nudgeAim(e.shiftKey ? -2 : -0.25)}
               aria-label="Nudge aim counter-clockwise"
-              title="Fine aim up (-0.25Â°)"
+              title="Fine aim up (-0.25°)"
             >
               <svg viewBox="0 0 16 10" width="11" height="7" fill="currentColor" aria-hidden>
                 <path d="M8 1 15 9H1Z" />
@@ -1679,7 +1679,7 @@ export function PoolTable({
               disabled={!canAim}
               onClick={(e) => nudgeAim(e.shiftKey ? 2 : 0.25)}
               aria-label="Nudge aim clockwise"
-              title="Fine aim down (+0.25Â°)"
+              title="Fine aim down (+0.25°)"
             >
               <svg viewBox="0 0 16 10" width="11" height="7" fill="currentColor" aria-hidden>
                 <path d="M8 9 1 1h14Z" />
@@ -1860,7 +1860,7 @@ export function PoolTable({
                     onClick={() => setSpinOpen(false)}
                     aria-label="Close spin selector"
                   >
-                    âœ•
+                    ✕
                   </button>
                 </div>
                 <div
@@ -2108,7 +2108,7 @@ export function PoolTable({
               )}
 
               <p className={styles.keysHelp}>
-                <strong>Rules:</strong> Casual 8-ball Â· 15s shot clock (timeout awards ball-in-hand) Â· 8-ball on the break re-spots.{" "}
+                <strong>Rules:</strong> Casual 8-ball · 15s shot clock (timeout awards ball-in-hand) · 8-ball on the break re-spots.{" "}
                 <strong>Keyboard:</strong> Left/Right arrows rotate aim (Shift = faster), focus power bar and use Down/Up + Enter to shoot, Esc cancels.
               </p>
             </section>
@@ -2187,7 +2187,7 @@ function AvatarShotClock({
   compact: boolean;
 }) {
   // Exact perimeter of rounded square: rect(3, 3, 46, 46, rx=10)
-  // Straight sides: 4 * (46 - 20) = 104; corners: 2 * pi * 10 = 62.83 -> total â‰ˆ 166.83
+  // Straight sides: 4 * (46 - 20) = 104; corners: 2 * pi * 10 = 62.83 -> total ≈ 166.83
   const perimeter = 166.83;
   const dashOffset = perimeter * (1 - Math.max(0, Math.min(1, frac)));
   const color = !active
@@ -2196,7 +2196,7 @@ function AvatarShotClock({
       ? "#ff4d61"
       : seconds <= 7
         ? "#f5b83b"
-        : "#D7FF3F";
+        : "#2EC5FF";
 
   return (
     <div

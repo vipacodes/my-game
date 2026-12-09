@@ -17,8 +17,8 @@ const SECONDARY_ACCOUNTS = [
     key: "prize_coins",
     label: "Prize coins",
     desc: "Matured rewards from settled matches and tournaments.",
-    tone: "text-[#D7FF3F]",
-    pill: "bg-[#D7FF3F]/10 border-[#D7FF3F]/40",
+    tone: "text-[#2EC5FF]",
+    pill: "bg-[#2EC5FF]/10 border-[#2EC5FF]/40",
   },
   {
     key: "style_points",
@@ -60,11 +60,11 @@ export default async function WalletPage() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.5fr)]">
         <section className="club-panel relative isolate flex min-h-[238px] flex-col justify-between overflow-hidden p-5 sm:p-6">
-          <div className="pointer-events-none absolute -right-10 -top-12 -z-10 h-52 w-52 rounded-full border-[28px] border-[#D7FF3F]/10" aria-hidden />
+          <div className="pointer-events-none absolute -right-10 -top-12 -z-10 h-52 w-52 rounded-full border-[28px] border-[#2EC5FF]/10" aria-hidden />
           <div>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-bold text-[#D7FF3F]">Entry account</span>
-              <span className="grid h-9 w-9 place-items-center rounded-md bg-[#D7FF3F] font-data text-base font-bold text-[#F5F7FA]">cr</span>
+              <span className="text-xs font-bold text-[#2EC5FF]">Entry account</span>
+              <span className="grid h-9 w-9 place-items-center rounded-md bg-[#2EC5FF] font-data text-base font-bold text-[#0B0F14]">cr</span>
             </div>
             <p className="mt-3 font-data text-[52px] font-bold leading-none tabular-nums text-[#f7f4e9] sm:text-[60px]">
               {Number(w?.entry_credits ?? 0).toLocaleString()} <span className="font-sans text-[16px] font-semibold text-[#f7f4e9]/55">credits</span>
@@ -114,19 +114,19 @@ export default async function WalletPage() {
                   return (
                     <li key={e.id} className="grid gap-2.5 px-4 py-3.5 transition-colors hover:bg-[#18212C] sm:grid-cols-[minmax(0,1fr)_100px_120px] sm:items-center sm:gap-3 sm:px-5">
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className={`h-9 w-1 shrink-0 rounded-full ${isCredit ? "bg-[#10382b]" : "bg-[#D7FF3F]"}`} aria-hidden />
+                        <span className={`h-9 w-1 shrink-0 rounded-full ${isCredit ? "bg-[#2EC5FF]" : "bg-[#FF5C5C]"}`} aria-hidden />
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-bold capitalize text-[#F5F7FA]">{String(e.type).replace(/_/g, " ")}</span>
-                          <span className="mt-0.5 block truncate text-xs text-[#93A1B3]">{String(e.account).replace(/_/g, " ")} Â· {formatStamp(e.created_at)}</span>
+                          <span className="mt-0.5 block truncate text-xs text-[#93A1B3]">{String(e.account).replace(/_/g, " ")} · {formatStamp(e.created_at)}</span>
                         </span>
                       </div>
-                      <span className={`inline-flex w-fit rounded-md px-2 py-1 text-[10px] font-bold ${isCredit ? "bg-[#dfece4] text-[#1a5240]" : "bg-[#121821] text-[#93A1B3]"}`}>
+                      <span className={`inline-flex w-fit rounded-md px-2 py-1 text-[10px] font-bold ${isCredit ? "border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 text-[#2EC5FF]" : "border border-white/10 bg-[#18212C] text-[#93A1B3]"}`}>
                         {isCredit ? "Credit" : "Debit"}
                       </span>
                       <div className="flex items-baseline justify-between gap-3 sm:justify-end">
                         <span className="text-[11px] text-[#93A1B3] sm:hidden">Balance {Number(e.balance_after).toLocaleString()} cr</span>
-                        <span className={`font-data text-[24px] font-bold leading-none tabular-nums ${isCredit ? "text-[#1a5240]" : "text-[#93A1B3]"}`}>
-                          {isCredit ? "+" : "âˆ’"}{Number(e.amount).toLocaleString()} cr
+                        <span className={`font-data text-[24px] font-bold leading-none tabular-nums ${isCredit ? "text-[#2EC5FF]" : "text-[#93A1B3]"}`}>
+                          {isCredit ? "+" : "−"}{Number(e.amount).toLocaleString()} cr
                         </span>
                       </div>
                     </li>

@@ -52,7 +52,7 @@ export default async function LeaderboardPage({
       avatarKey: r.avatarKey,
       userId: r.userId,
       points: r.points,
-      sub: `Level ${r.level} Â· ${r.hours.toFixed(1)}h verified`,
+      sub: `Level ${r.level} · ${r.hours.toFixed(1)}h verified`,
     }));
     board = <GlobalBoard rows={rows} />;
   } else {
@@ -63,7 +63,7 @@ export default async function LeaderboardPage({
       avatarKey: r.avatarKey,
       userId: r.userId,
       points: r.points,
-      sub: `${r.wins} wins Â· ${r.winRate}% win rate`,
+      sub: `${r.wins} wins · ${r.winRate}% win rate`,
     }));
     board = (
       <>
@@ -78,30 +78,30 @@ export default async function LeaderboardPage({
   }
 
   const tabCls = (active: boolean) =>
-    `min-h-10 shrink-0 rounded-lg border px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F] ${
+    `min-h-10 shrink-0 rounded-lg border px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] ${
       active
-        ? "border-[#D7FF3F] bg-[#D7FF3F] text-[#F5F7FA]"
-        : "border-white/15 bg-white/[0.04] text-[#f7f4e9]/70 hover:border-[#D7FF3F]/60 hover:text-white"
+        ? "border-[#2EC5FF] bg-[#2EC5FF] text-[#0B0F14]"
+        : "border-white/15 bg-white/[0.04] text-[#f7f4e9]/70 hover:border-[#2EC5FF]/60 hover:text-white"
     }`;
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <AutoRefresh />
       <section className="nz-panel p-5 sm:p-7">
-        <p className="club-kicker club-kicker--light">NUZEK rankings Â· verified play only</p>
+        <p className="club-kicker club-kicker--light">NUZEK rankings · verified play only</p>
         <h1 className="mt-2 font-display text-[36px] leading-none text-[#f7f4e9] sm:text-[44px]">
           {game === "global" ? "Global leaderboard" : `${gameName} leaderboard`}
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#f7f4e9]/65">
-          Ranked by verified points from finished matches â€” wins are worth 100, every match 10.
+          Ranked by verified points from finished matches — wins are worth 100, every match 10.
           Practice rooms, guest test accounts and the house bot never count.
         </p>
         <p className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#f7f4e9]/50">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-[#D7FF3F]" aria-hidden />
-            Live Â· auto-refreshes every 20s
+            <span className="h-2 w-2 animate-pulse rounded-full bg-[#FF5C5C]" aria-hidden />
+            Live · auto-refreshes every 20s
           </span>
-          <span aria-hidden>Â·</span>
+          <span aria-hidden>·</span>
           <span>Updated {generatedAt}</span>
         </p>
       </section>
@@ -134,10 +134,10 @@ export default async function LeaderboardPage({
         <p className="font-bold text-[#F5F7FA]">How ranking works</p>
         <p className="mt-1">
           Points: 100 per verified win + 10 per verified match, from finished credit matches only
-          (practice never counts). Level = 1 + floor(sqrt(points / 100)). Hours are verified match time â€”
+          (practice never counts). Level = 1 + floor(sqrt(points / 100)). Hours are verified match time —
           each finished match counts between 0 and 120 minutes, so idle rooms can&apos;t inflate
           them. Movement compares against the previous week/month (all-time compares to 7 days
-          ago). Admin corrections require a recorded reason and are applied openly â€” see a player
+          ago). Admin corrections require a recorded reason and are applied openly — see a player
           profile for their full record.
         </p>
       </section>

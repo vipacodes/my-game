@@ -113,13 +113,13 @@ export function MobileNav({
                         : "border-white/10 bg-[#121821] text-[#93A1B3] shadow-sm hover:border-[#d5f26e] hover:bg-white hover:text-[#F5F7FA]"
                     }`}
                   >
-                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${active ? "bg-white/65 text-[#D7FF3F]" : "bg-[#0B0F14] text-[#777467] group-hover:bg-[#0B0F14] group-hover:text-[#D7FF3F]"}`}>
+                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${active ? "bg-white/65 text-[#2EC5FF]" : "bg-[#0B0F14] text-[#777467] group-hover:bg-[#0B0F14] group-hover:text-[#2EC5FF]"}`}>
                       <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                         {icon}
                       </svg>
                     </span>
                     <span className="flex-1">{label}</span>
-                    <svg viewBox="0 0 20 20" className={`h-4 w-4 ${active ? "text-[#D7FF3F]" : "text-[#aaa697] group-hover:text-[#D7FF3F]"}`} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <svg viewBox="0 0 20 20" className={`h-4 w-4 ${active ? "text-[#2EC5FF]" : "text-[#aaa697] group-hover:text-[#2EC5FF]"}`} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                       <path d="m7.5 4.5 5.5 5.5-5.5 5.5" />
                     </svg>
                   </Link>

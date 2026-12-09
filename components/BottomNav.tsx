@@ -29,15 +29,15 @@ export function BottomNav() {
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-[58px] flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D7FF3F] ${
-                active ? "text-[#D7FF3F]" : "text-[#f7f4e9]/60 hover:text-white"
+              className={`flex min-h-[58px] flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2EC5FF] ${
+                active ? "text-[#2EC5FF]" : "text-[#f7f4e9]/60 hover:text-white"
               }`}
             >
               <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth={1.9} aria-hidden>
                 {icon}
               </svg>
               <span className="leading-none">{label}</span>
-              {active && <span className="h-1 w-6 rounded-full bg-[#D7FF3F]" aria-hidden />}
+              {active && <span className="h-1 w-6 rounded-full bg-[#2EC5FF]" aria-hidden />}
             </Link>
           );
         })}

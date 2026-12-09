@@ -6,11 +6,11 @@
   --font-data: var(--font-barlow-condensed), Impact, sans-serif;
 }
 
-/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-   NUZEK GAMES â€” "Circuit Club"
+/* ─────────────────────────────────────────────────────────────
+   NUZEK GAMES — "Circuit Club"
    A members' games club printed like a tournament programme:
    chalk paper, felt green, ink, brass, and one signal lime.
-   â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+   ───────────────────────────────────────────────────────────── */
 :root {
   color-scheme: dark;
   --font-barlow: "Barlow", ui-sans-serif, system-ui, sans-serif;
@@ -36,8 +36,8 @@
   --pine-2: #174b39;
   --pine-3: #2b7159;
 
-  --lime: #d7ff3f;
-  --lime-deep: #b9e62e;
+  --lime: #2ec5ff;
+  --lime-deep: #1FB6F2;
   --brass: #e8b34b;
   --brass-soft: rgba(232, 179, 75, 0.14);
   --clay: #ff5c5c;
@@ -53,14 +53,14 @@ body {
 
 body {
   background-image:
-    radial-gradient(52% 38% at 100% 0%, rgba(215, 255, 63, 0.05), transparent 72%),
+    radial-gradient(52% 38% at 100% 0%, rgba(46, 197, 255, 0.05), transparent 72%),
     radial-gradient(46% 34% at 0% 0%, rgba(57, 208, 255, 0.045), transparent 70%);
   background-repeat: no-repeat;
   background-attachment: fixed;
 }
 
 ::selection {
-  background: rgba(215, 255, 63, 0.35);
+  background: rgba(46, 197, 255, 0.35);
   color: #0b0f14;
 }
 
@@ -106,7 +106,7 @@ button {
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: calc(var(--radius) + 6px);
   background:
-    radial-gradient(110% 90% at 8% 0%, rgba(215, 255, 63, 0.1), transparent 54%),
+    radial-gradient(110% 90% at 8% 0%, rgba(46, 197, 255, 0.1), transparent 54%),
     radial-gradient(90% 90% at 100% 100%, rgba(57, 208, 255, 0.08), transparent 60%),
     linear-gradient(155deg, #121821 0%, #0d1218 52%, #0b0f14 100%);
   color: #f7f4e9;
@@ -144,7 +144,7 @@ button {
 .club-field:focus {
   border-color: var(--lime);
   background: rgba(255, 255, 255, 0.07);
-  box-shadow: 0 0 0 3px rgba(215, 255, 63, 0.15);
+  box-shadow: 0 0 0 3px rgba(46, 197, 255, 0.15);
 }
 
 /* Quiet outline action used beside the solid ink button. */
@@ -209,7 +209,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border: 1px solid #b9e62e;
+  border: 1px solid #1FB6F2;
   border-radius: 8px;
   background: var(--lime);
   color: #0b0f14;
@@ -229,12 +229,12 @@ button {
   pointer-events: none;
 }
 
-/* â”€â”€ NUZEK dark surfaces (homepage shell + leaderboards) â”€â”€ */
+/* ── NUZEK dark surfaces (homepage shell + leaderboards) ── */
 .nz-panel {
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: calc(var(--radius) + 6px);
   background:
-    radial-gradient(110% 90% at 8% 0%, rgba(215, 255, 63, 0.09), transparent 54%),
+    radial-gradient(110% 90% at 8% 0%, rgba(46, 197, 255, 0.09), transparent 54%),
     radial-gradient(90% 90% at 100% 100%, rgba(57, 208, 255, 0.07), transparent 60%),
     linear-gradient(155deg, #121821 0%, #0d1218 55%, #0b0f14 100%);
   color: #f5f7fa;
@@ -284,11 +284,11 @@ button {
 }
 .nz-ghost:hover {
   background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(201, 240, 75, 0.6);
+  border-color: rgba(46, 197, 255, 0.6);
 }
 }
 
-/* â”€â”€ one orchestrated page entrance â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ── one orchestrated page entrance ─────────────────────────── */
 @keyframes club-rise {
   from {
     opacity: 0;
@@ -476,7 +476,7 @@ button {
   animation: gr-swap-back var(--swap-back-dur, 240ms) ease-in-out;
 }
 
-/* Matched gem pops in its own colour while gravity starts after POP_LEAD_MS â€”
+/* Matched gem pops in its own colour while gravity starts after POP_LEAD_MS —
    like the reference removing candy immediately while its 0.3s explosion runs. */
 @keyframes gr-gem-pop {
   0% { transform: scale(1); opacity: 1; }

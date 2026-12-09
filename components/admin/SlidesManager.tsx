@@ -137,12 +137,12 @@ export function SlidesManager() {
             <span className="min-w-[180px] flex-1">
               <span className="block truncate text-sm font-bold text-[#F5F7FA]">{s.title}</span>
               <span className="block truncate text-xs text-[#93A1B3]">
-                {s.eyebrow || "â€”"} Â· {s.isActive ? "Active" : "Hidden"} Â· {s.tone}
-                {s.imageUrl ? ` Â· ${s.imageUrl}` : ""}
+                {s.eyebrow || "—"} · {s.isActive ? "Active" : "Hidden"} · {s.tone}
+                {s.imageUrl ? ` · ${s.imageUrl}` : ""}
               </span>
             </span>
-            <button type="button" disabled={busy || i === 0} onClick={() => act({ op: "move", id: s.id, dir: -1 })} className="club-ghost px-2 py-1.5 text-xs disabled:opacity-40" aria-label={`Move ${s.title} up`}>â†‘</button>
-            <button type="button" disabled={busy || i === items.length - 1} onClick={() => act({ op: "move", id: s.id, dir: 1 })} className="club-ghost px-2 py-1.5 text-xs disabled:opacity-40" aria-label={`Move ${s.title} down`}>â†“</button>
+            <button type="button" disabled={busy || i === 0} onClick={() => act({ op: "move", id: s.id, dir: -1 })} className="club-ghost px-2 py-1.5 text-xs disabled:opacity-40" aria-label={`Move ${s.title} up`}>↑</button>
+            <button type="button" disabled={busy || i === items.length - 1} onClick={() => act({ op: "move", id: s.id, dir: 1 })} className="club-ghost px-2 py-1.5 text-xs disabled:opacity-40" aria-label={`Move ${s.title} down`}>↓</button>
             <button type="button" disabled={busy} onClick={() => act({ op: "toggle", id: s.id, active: !s.isActive })} className="club-ghost px-3 py-1.5 text-xs">
               {s.isActive ? "Deactivate" : "Activate"}
             </button>
@@ -174,7 +174,7 @@ export function SlidesManager() {
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="block">
             <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Headline *</span>
-            <input required value={form.title} onChange={set("title")} className="club-field" placeholder="e.g. Sunday Blitz â€” Gem Rush ladder" />
+            <input required value={form.title} onChange={set("title")} className="club-field" placeholder="e.g. Sunday Blitz — Gem Rush ladder" />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Eyebrow</span>
@@ -219,7 +219,7 @@ export function SlidesManager() {
         </div>
         <div className="mt-4 flex gap-2">
           <button type="submit" disabled={busy || !form.title.trim()} className="club-solid px-4 py-2 text-sm disabled:opacity-50">
-            {busy ? "Savingâ€¦" : editingId ? "Save changes" : "Add slide"}
+            {busy ? "Saving…" : editingId ? "Save changes" : "Add slide"}
           </button>
           {editingId && (
             <button

@@ -2,18 +2,18 @@ import type { ReactNode } from "react";
 
 /** Shared NUZEK controls: electric-lime primary, cyan join, quiet dark outlines. */
 const focusRing =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0F14]";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0F14]";
 const press = "transition-all duration-150 active:translate-y-px active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55";
 
 export const btn = {
   primary:
-    `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#B9E62E] bg-[#D7FF3F] px-4 py-2.5 text-sm font-extrabold text-[#0B0F14] hover:bg-[#B9E62E] ${focusRing} ${press}`,
+    `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#1FB6F2] bg-[#2EC5FF] px-4 py-2.5 text-sm font-extrabold text-[#0B0F14] hover:bg-[#1FB6F2] ${focusRing} ${press}`,
   primarySm:
-    `inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-[#B9E62E] bg-[#D7FF3F] px-3.5 py-2 text-xs font-extrabold text-[#0B0F14] hover:bg-[#B9E62E] ${focusRing} ${press}`,
+    `inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-[#1FB6F2] bg-[#2EC5FF] px-3.5 py-2 text-xs font-extrabold text-[#0B0F14] hover:bg-[#1FB6F2] ${focusRing} ${press}`,
   matchpoint:
-    `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#B9E62E] bg-[#D7FF3F] px-5 py-2.5 text-sm font-extrabold text-[#0B0F14] hover:bg-[#B9E62E] ${focusRing} ${press}`,
+    `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#1FB6F2] bg-[#2EC5FF] px-5 py-2.5 text-sm font-extrabold text-[#0B0F14] hover:bg-[#1FB6F2] ${focusRing} ${press}`,
   coral:
-    `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#B9E62E] bg-[#D7FF3F] px-5 py-2.5 text-sm font-extrabold text-[#0B0F14] hover:bg-[#B9E62E] ${focusRing} ${press}`,
+    `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#1FB6F2] bg-[#2EC5FF] px-5 py-2.5 text-sm font-extrabold text-[#0B0F14] hover:bg-[#1FB6F2] ${focusRing} ${press}`,
   ghost:
     `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-white/20 bg-transparent px-4 py-2.5 text-sm font-semibold text-[#F5F7FA] hover:border-white/60 hover:bg-white/[0.06] ${focusRing} ${press}`,
   ghostSm:
@@ -25,10 +25,10 @@ export const btn = {
 };
 
 const TONE: Record<string, { chip: string; dot: string }> = {
-  emerald: { chip: "bg-[#D7FF3F]/10 text-[#D7FF3F] border-[#D7FF3F]/40", dot: "bg-[#D7FF3F]" },
+  emerald: { chip: "bg-[#2EC5FF]/10 text-[#2EC5FF] border-[#2EC5FF]/40", dot: "bg-[#2EC5FF]" },
   amber: { chip: "bg-amber-300/10 text-amber-200 border-amber-200/30", dot: "bg-amber-300" },
   sky: { chip: "bg-[#39D0FF]/10 text-[#7FE3FF] border-[#39D0FF]/40", dot: "bg-[#39D0FF]" },
-  indigo: { chip: "bg-[#18212C] text-[#D7FF3F] border-white/15", dot: "bg-[#D7FF3F]" },
+  indigo: { chip: "bg-[#18212C] text-[#2EC5FF] border-white/15", dot: "bg-[#2EC5FF]" },
   rose: { chip: "bg-rose-500/10 text-rose-300 border-rose-400/40", dot: "bg-[#FF5C5C]" },
   zinc: { chip: "bg-white/[0.06] text-[#93A1B3] border-white/15", dot: "bg-[#93A1B3]" },
 };

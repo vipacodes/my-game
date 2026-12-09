@@ -48,11 +48,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-screen bg-[#0B0F14] font-sans text-[#F5F7FA] antialiased">
         <LoadingSplash />
         <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0B0F14]/95 backdrop-blur-md">
-          <div className="h-[3px] bg-[#D7FF3F]" />
+          <div className="h-[3px] bg-[#2EC5FF]" />
           <div className="mx-auto flex h-[64px] max-w-[1440px] items-center gap-3 px-4 sm:gap-6 sm:px-6">
             <Link
               href="/"
-              className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F]"
+              className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
               aria-label="NUZEK home"
             >
               <LogoLockup markSize={38} />
@@ -83,8 +83,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
         <footer className="border-t border-white/10 bg-[#0b0e0c] text-[#f7f4e9]/60">
           <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs sm:px-6">
-            <span className="font-display text-base text-[#D7FF3F]">NUZEK</span>
-            <span>Head-to-head gaming, tournaments and rankings. Virtual credits only â€” no cash prizes.</span>
+            <span className="font-display text-base text-[#2EC5FF]">NUZEK</span>
+            <span>Head-to-head gaming, tournaments and rankings. Virtual credits only — no cash prizes.</span>
           </div>
         </footer>
 

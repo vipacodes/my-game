@@ -75,8 +75,8 @@ export default async function AdminPage({
       )}
 
       {saved && (
-        <div role="status" className="rounded-xl border border-[#D7FF3F]/40 bg-[#D7FF3F]/10 px-4 py-3 text-sm font-semibold text-[#D7FF3F]">
-          Saved{saved === "adjustment" ? " â€” ranking adjustment recorded with audit trail." : "."}
+        <div role="status" className="rounded-xl border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
+          Saved{saved === "adjustment" ? " — ranking adjustment recorded with audit trail." : "."}
         </div>
       )}
 
@@ -94,20 +94,20 @@ export default async function AdminPage({
           <ul className="divide-y divide-white/[0.06]">
             {finishedRooms.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-[#D7FF3F]">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-[#2EC5FF]">
                   <GameIcon slug={r.game} className="h-5 w-5" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold text-[#F5F7FA]">{r.title}</p>
                   <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[#93A1B3]">
-                    <span>Room #{r.id} Â· entry {r.entry_fee} Â· winner:</span>
+                    <span>Room #{r.id} · entry {r.entry_fee} · winner:</span>
                     {r.winner ? (
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#D7FF3F]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#2EC5FF]">
                         <PlayerAvatar avatarKey={r.winner_avatar_key} userId={r.winner_user_id} label={`${r.winner_display_name || r.winner} avatar`} size={23} />
                         {r.winner_display_name || `@${r.winner}`}
                       </span>
                     ) : (
-                      <span className="font-semibold text-[#93A1B3]">draw â€” entries refunded</span>
+                      <span className="font-semibold text-[#93A1B3]">draw — entries refunded</span>
                     )}
                   </p>
                 </div>
@@ -139,7 +139,7 @@ export default async function AdminPage({
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold text-[#F5F7FA]">{t.title}</p>
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[#93A1B3]">
-                    <span>#{t.id} Â· {t.state} Â·</span>
+                    <span>#{t.id} · {t.state} ·</span>
                     <span className="inline-flex items-center gap-1.5">
                       <PlayerAvatar avatarKey={t.host_avatar_key} userId={Number(t.host_id)} label={`Host ${t.host} avatar`} size={22} />
                       host @{t.host}
@@ -184,7 +184,7 @@ export default async function AdminPage({
                   <div className="min-w-0">
                     <p className="truncate text-sm font-bold text-[#F5F7FA]">{p.display_name || `@${p.username}`}</p>
                     <p className="text-xs text-[#93A1B3]">
-                      {p.amount_credits} credits Â· {p.status.replace(/_/g, " ")}
+                      {p.amount_credits} credits · {p.status.replace(/_/g, " ")}
                     </p>
                   </div>
                 </div>
@@ -210,7 +210,7 @@ export default async function AdminPage({
           <ul className="space-y-1 text-xs text-[#93A1B3]">
             {openRooms.map((r) => (
               <li key={r.id}>
-                #{r.id} Â· {r.title} Â· {seatedByRoom.get(Number(r.id)) ?? 0}/{r.max_players} seated Â· entry {r.entry_fee}
+                #{r.id} · {r.title} · {seatedByRoom.get(Number(r.id)) ?? 0}/{r.max_players} seated · entry {r.entry_fee}
               </li>
             ))}
           </ul>
@@ -222,7 +222,7 @@ export default async function AdminPage({
         <div className="club-rule mb-4 pb-3">
           <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Homepage slides</h2>
           <p className="mt-1 text-xs text-[#93A1B3]">
-            Promotional carousel shown at the top of the homepage. Real announcements only â€” no invented prizes.
+            Promotional carousel shown at the top of the homepage. Real announcements only — no invented prizes.
           </p>
         </div>
         <SlidesManager />
@@ -233,7 +233,7 @@ export default async function AdminPage({
         <div className="club-rule px-5 py-4">
           <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Global rankings (live)</h2>
           <p className="mt-1 text-xs text-[#93A1B3]">
-            Verified points from finished matches. Corrections below are stored with author and reason â€” nothing is changed silently.
+            Verified points from finished matches. Corrections below are stored with author and reason — nothing is changed silently.
           </p>
         </div>
         {topGlobal.length === 0 ? (
@@ -270,7 +270,7 @@ export default async function AdminPage({
                 <option key={g.slug} value={g.slug}>{g.name}</option>
               ))}
             </select>
-            <input required name="points_delta" type="number" step="1" placeholder="Â± points" className="club-field" />
+            <input required name="points_delta" type="number" step="1" placeholder="± points" className="club-field" />
             <input required name="reason" placeholder="Reason (required, audited)" className="club-field" maxLength={280} />
             <button type="submit" className="club-solid px-4 py-2 text-sm">Record</button>
           </form>
@@ -279,10 +279,10 @@ export default async function AdminPage({
             <ul className="mt-4 space-y-1.5 text-xs text-[#93A1B3]">
               {adjustments.map((a) => (
                 <li key={a.id} className="rounded-lg border border-[#e7e1d3] bg-[#121821] px-3 py-2">
-                  <span className={`font-data font-black tabular-nums ${Number(a.points_delta) >= 0 ? "text-[#D7FF3F]" : "text-rose-300"}`}>
+                  <span className={`font-data font-black tabular-nums ${Number(a.points_delta) >= 0 ? "text-[#2EC5FF]" : "text-rose-300"}`}>
                     {Number(a.points_delta) >= 0 ? "+" : ""}{Number(a.points_delta).toLocaleString()} pts
                   </span>{" "}
-                  @{a.target_name} Â· {a.game ?? "Global"} â€” â€œ{a.reason}â€ Â· by @{a.creator_name ?? "admin"} Â·{" "}
+                  @{a.target_name} · {a.game ?? "Global"} — “{a.reason}” · by @{a.creator_name ?? "admin"} ·{" "}
                   {new Date(a.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
                 </li>
               ))}

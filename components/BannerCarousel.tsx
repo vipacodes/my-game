@@ -129,11 +129,11 @@ export function BannerCarousel({ slides }: { slides: Slide[] }) {
               </span>
             )}
             <div className="relative z-10 flex min-h-[300px] max-w-[88%] flex-col justify-center gap-3 py-10 pl-5 pr-2 sm:min-h-[350px] sm:max-w-[62%] sm:py-12 sm:pl-10 sm:pr-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#D7FF3F]">{s.eyebrow}</p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#2EC5FF]">{s.eyebrow}</p>
               <h2 className="font-display text-[38px] font-extrabold italic uppercase leading-[0.95] text-[#F5F7FA] sm:text-[54px]">{s.title}</h2>
               <p className="max-w-md text-sm leading-relaxed text-[#e7e2d2]/70">{s.sub}</p>
               {s.countdownTo && (
-                <div className="flex items-center gap-2 text-[11px] font-bold text-[#D7FF3F]">
+                <div className="flex items-center gap-2 text-[11px] font-bold text-[#2EC5FF]">
                   <span>{s.countdownLabel ?? "Starts in"}</span>
                   <Countdown target={s.countdownTo} />
                 </div>
@@ -160,9 +160,9 @@ export function BannerCarousel({ slides }: { slides: Slide[] }) {
             type="button"
             aria-label="Previous featured item"
             onClick={() => go(idx - 1, true)}
-            className="grid h-10 w-10 place-items-center rounded-lg text-lg text-[#f7f4e9]/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F]"
+            className="grid h-10 w-10 place-items-center rounded-lg text-lg text-[#f7f4e9]/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
           >
-            â€¹
+            ‹
           </button>
           {slides.map((s, i) => (
             <button
@@ -171,18 +171,18 @@ export function BannerCarousel({ slides }: { slides: Slide[] }) {
               aria-label={`Show featured item ${i + 1} of ${slides.length}`}
               aria-current={i === idx ? "true" : undefined}
               onClick={() => go(i, true)}
-              className="grid h-10 w-7 place-items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F]"
+              className="grid h-10 w-7 place-items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
             >
-              <span className={`h-1.5 rounded-full transition-[width,background-color] ${i === idx ? "w-5 bg-[#D7FF3F]" : "w-1.5 bg-white/35"}`} />
+              <span className={`h-1.5 rounded-full transition-[width,background-color] ${i === idx ? "w-5 bg-[#2EC5FF]" : "w-1.5 bg-white/35"}`} />
             </button>
           ))}
           <button
             type="button"
             aria-label="Next featured item"
             onClick={() => go(idx + 1, true)}
-            className="grid h-10 w-10 place-items-center rounded-lg text-lg text-[#f7f4e9]/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F]"
+            className="grid h-10 w-10 place-items-center rounded-lg text-lg text-[#f7f4e9]/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
           >
-            â€º
+            ›
           </button>
         </div>
       )}

@@ -14,10 +14,10 @@ export const dynamic = "force-dynamic";
 
 const GAME_BLURB: Record<string, string> = {
   chess: "Classical 1v1 chess with server-authoritative clocks.",
-  match3: "8Ã—12 score attack on identical seeded boards â€” cascades, specials & combos; highest score wins.",
-  quiz: "3:00 blitz â€” identical unique questions; first correct answer scores +1.",
+  match3: "8×12 score attack on identical seeded boards — cascades, specials & combos; highest score wins.",
+  quiz: "3:00 blitz — identical unique questions; first correct answer scores +1.",
   pool: "Standard 8-ball with deterministic physics.",
-  penalty: "Swipe to shoot, then dive in real time as the ball flies â€” goals and saves both score points.",
+  penalty: "Swipe to shoot, then dive in real time as the ball flies — goals and saves both score points.",
 };
 
 const TILE_FRAME: Record<string, { accent: string; scale: string; tag: string }> = {
@@ -161,7 +161,7 @@ export default async function GamesPage({
                         <span className="tabular-nums">
                           {gameRooms.length} open lobby{gameRooms.length === 1 ? "" : "ies"}
                         </span>
-                        {entryRange && <span className="tabular-nums text-[#D7FF3F]">{entryRange}</span>}
+                        {entryRange && <span className="tabular-nums text-[#2EC5FF]">{entryRange}</span>}
                       </div>
                       <div className="mt-2.5 flex gap-2">
                         <Link href={`/games?join=${encodeURIComponent(g.slug)}#open`} className={`${btn.matchpoint} press flex-1 justify-center uppercase`}>
@@ -219,19 +219,19 @@ export default async function GamesPage({
                 r.entry_fee > 0
                   ? structure.length === 1
                     ? "Winner takes all"
-                    : structure.map((s) => `#${s.place} ${s.pct}%`).join(" Â· ")
-                  : "â€”";
+                    : structure.map((s) => `#${s.place} ${s.pct}%`).join(" · ")
+                  : "—";
               return (
-                <li key={r.id} className="nz-card flex flex-wrap items-center gap-3 px-3 py-2.5 transition-colors hover:border-[#D7FF3F]/50 sm:px-4">
+                <li key={r.id} className="nz-card flex flex-wrap items-center gap-3 px-3 py-2.5 transition-colors hover:border-[#2EC5FF]/50 sm:px-4">
                   <span className="h-11 w-16 shrink-0 overflow-hidden rounded-[6px] bg-[#10382b]">
                     <img src={`/games/${r.game}.jpg`} alt="" className="h-full w-full object-cover" />
                   </span>
                   <span className="min-w-[170px] flex-1">
                     <span className="flex items-center gap-2">
-                      <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#D7FF3F]" aria-hidden />
+                      <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#FF5C5C]" aria-hidden />
                       <span className="truncate font-bold text-[#F5F7FA]">{r.title}</span>
                     </span>
-                    <span className="mt-0.5 block text-xs text-[#93A1B3]">{mod?.name ?? r.game}{prizeText ? ` Â· ${prizeText}` : ""}</span>
+                    <span className="mt-0.5 block text-xs text-[#93A1B3]">{mod?.name ?? r.game}{prizeText ? ` · ${prizeText}` : ""}</span>
                   </span>
                   <span className="flex items-center gap-2">
                     <span className="flex -space-x-2">
@@ -253,7 +253,7 @@ export default async function GamesPage({
                       {r.entry_fee} cr
                     </span>
                   ) : (
-                    <span className="rounded-[6px] border border-[#D7FF3F]/40 bg-[#D7FF3F]/10 px-2.5 py-1 text-xs font-semibold text-[#D7FF3F]">
+                    <span className="rounded-[6px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-2.5 py-1 text-xs font-semibold text-[#2EC5FF]">
                       Free
                     </span>
                   )}
@@ -272,7 +272,7 @@ export default async function GamesPage({
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
               <p className="club-kicker">Host match</p>
-              <h2 className="mt-2 font-display text-[30px] leading-none text-[#F5F7FA]">Host â€” {hostGame.name}</h2>
+              <h2 className="mt-2 font-display text-[30px] leading-none text-[#F5F7FA]">Host — {hostGame.name}</h2>
               <p className="mt-1 text-xs text-[#93A1B3]">2 seats. Create the match, then share the invite link.</p>
             </div>
             <Link href="/games" className={btn.ghostSm}>
@@ -294,8 +294,8 @@ export default async function GamesPage({
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Choose entry amount (credits per player)</span>
                 <select name="entry_fee" required defaultValue="" className={FIELD}>
-                  <option value="" disabled>Choose an amountâ€¦</option>
-                  <option value="0">0 credits â€” free room</option>
+                  <option value="" disabled>Choose an amount…</option>
+                  <option value="0">0 credits — free room</option>
                   {[10, 25, 50, 100, 250, 500].map((amount) => (
                     <option key={amount} value={amount}>{amount} credits</option>
                   ))}
@@ -314,7 +314,7 @@ export default async function GamesPage({
                   <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Round length (seconds)</span>
                   <input name="seconds" type="number" min={30} max={300} defaultValue={90} className={FIELD} />
                   <span className="mt-1 block text-xs text-slate-500">
-                    Highest score at 0:00 wins. Exact tie â†’ one 15s overtime, then draw &amp; refund.
+                    Highest score at 0:00 wins. Exact tie → one 15s overtime, then draw &amp; refund.
                   </span>
                 </label>
               )}
@@ -332,25 +332,25 @@ export default async function GamesPage({
                       ))}
                   </select>
                   <span className="mt-1 block text-xs text-[#93A1B3]">
-                    Fixed 3:00 session blitz Â· unique unseen questions Â· Sudden Death on tie.
+                    Fixed 3:00 session blitz · unique unseen questions · Sudden Death on tie.
                   </span>
                 </label>
               )}
               {hostGame.slug === "pool" && (
                 <p className="self-end pb-2 text-xs leading-relaxed text-[#93A1B3]">
-                  15-second shot clock Â· casual 8-ball rules Â· timeout awards ball-in-hand.
+                  15-second shot clock · casual 8-ball rules · timeout awards ball-in-hand.
                 </p>
               )}
               {hostGame.slug === "penalty" && (
                 <label className="block">
                   <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Penalty kicks each</span>
                   <select name="kicks_per_player" defaultValue="5" className={FIELD}>
-                    <option value="3">3 kicks each â€” quick shootout</option>
-                    <option value="5">5 kicks each â€” standard</option>
-                    <option value="10">10 kicks each â€” long match</option>
+                    <option value="3">3 kicks each — quick shootout</option>
+                    <option value="5">5 kicks each — standard</option>
+                    <option value="10">10 kicks each — long match</option>
                   </select>
                   <span className="mt-1 block text-xs leading-relaxed text-[#93A1B3]">
-                    Goals and saves both score points Â· roles alternate every kick Â· sudden-death pairs if level.
+                    Goals and saves both score points · roles alternate every kick · sudden-death pairs if level.
                   </span>
                 </label>
               )}
@@ -358,9 +358,9 @@ export default async function GamesPage({
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Win pot split</span>
                 <select name="prize_preset" defaultValue="winner" className={FIELD}>
-                  <option value="winner">Winner takes all â€” 100%</option>
-                  <option value="split60">1st 60% Â· 2nd 40%</option>
-                  <option value="split503020">1st 50% Â· 2nd 30% Â· 3rd 20%</option>
+                  <option value="winner">Winner takes all — 100%</option>
+                  <option value="split60">1st 60% · 2nd 40%</option>
+                  <option value="split503020">1st 50% · 2nd 30% · 3rd 20%</option>
                 </select>
                 <span className="mt-1 block text-xs text-[#93A1B3]">
                   With 2 players the 3rd-place share is not paid.
@@ -368,12 +368,12 @@ export default async function GamesPage({
               </label>
 
               <label className="flex items-start gap-2.5 rounded-xl border border-amber-200/30 bg-amber-300/10/70 px-3.5 py-3 text-xs leading-relaxed text-[#93A1B3] sm:col-span-3">
-                <input type="checkbox" name="confirm_entry" value="yes" required className="mt-0.5 h-4 w-4 shrink-0 accent-[#D7FF3F]" />
+                <input type="checkbox" name="confirm_entry" value="yes" required className="mt-0.5 h-4 w-4 shrink-0 accent-[#2EC5FF]" />
                 <span>I confirm that the selected entry amount is what I pay to host my own room and that every joining player pays the same fixed amount.</span>
               </label>
 
               <div className="sm:col-span-3">
-                <SubmitButton className={`${btn.primary} press`} label="Creating your matchâ€¦">
+                <SubmitButton className={`${btn.primary} press`} label="Creating your match…">
                   Create match &amp; get invite link
                 </SubmitButton>
               </div>

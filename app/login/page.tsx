@@ -34,18 +34,18 @@ export default async function LoginPage({
       <section className="club-card p-5">
         <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Quick player switch</h2>
         <p className="mt-1.5 text-xs text-[#93A1B3]">
-          Tap any profile to enter immediately â€” password is <code className="rounded bg-[#121821] px-1.5 py-0.5 text-[#F5F7FA]">demo1234</code> for password login.
+          Tap any profile to enter immediately — password is <code className="rounded bg-[#121821] px-1.5 py-0.5 text-[#F5F7FA]">demo1234</code> for password login.
         </p>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {demoUsers.map((u) => (
             <form key={u.username} action={quickLogin}>
               <input type="hidden" name="username" value={u.username} />
-              <button className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#e2dccd] bg-[#18212C] px-2.5 py-2.5 text-xs font-bold text-[#93A1B3] transition-colors hover:border-[#10382b] hover:bg-white/[0.06] hover:text-[#D7FF3F]">
+              <button className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#e2dccd] bg-[#18212C] px-2.5 py-2.5 text-xs font-bold text-[#93A1B3] transition-colors hover:border-[#10382b] hover:bg-white/[0.06] hover:text-[#2EC5FF]">
                 <PlayerAvatar avatarKey={u.avatar_key} userId={Number(u.id)} label={`@${u.username} avatar`} size={28} />
                 <span className="min-w-0 truncate">
                   @{u.username}
                   {Number(u.is_admin) === 1 && (
-                    <span className="ml-1.5 rounded-full bg-[#10382b] px-1.5 py-0.5 text-[10px] text-[#D7FF3F]">Admin</span>
+                    <span className="ml-1.5 rounded-full bg-[#10382b] px-1.5 py-0.5 text-[10px] text-[#2EC5FF]">Admin</span>
                   )}
                 </span>
               </button>
@@ -72,7 +72,7 @@ export default async function LoginPage({
             <input name="username" placeholder="Choose a username" required className={FIELD} />
             <input name="password" type="password" placeholder="Password (min 6 chars)" required className={FIELD} />
             <button className="club-matchpoint w-full py-2.5 text-sm">
-              Register â€” get 500 virtual credits
+              Register — get 500 virtual credits
             </button>
           </form>
         </section>

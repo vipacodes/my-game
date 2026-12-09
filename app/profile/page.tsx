@@ -39,13 +39,13 @@ export default async function ProfilePage({
             userId={Number(user.id)}
             label={`${selectedAvatar.name} avatar`}
             size={88}
-            className="border-2 border-[#D7FF3F] shadow-[0_0_0_4px_rgba(201,240,75,0.14),0_10px_28px_rgba(0,0,0,.4)]"
+            className="border-2 border-[#2EC5FF] shadow-[0_0_0_4px_rgba(201,240,75,0.14),0_10px_28px_rgba(0,0,0,.4)]"
           />
           <div className="min-w-0 flex-1">
             <p className="club-kicker club-kicker--light">Player profile</p>
             <h1 className="mt-2 truncate font-display text-[36px] leading-none text-[#f7f4e9] sm:text-[44px]">{displayName}</h1>
             <p className="mt-1.5 text-sm text-[#f7f4e9]/60">
-              @{user.username} Â· Your mascot: <span className="font-bold text-[#D7FF3F]">{selectedAvatar.name}</span>
+              @{user.username} · Your mascot: <span className="font-bold text-[#2EC5FF]">{selectedAvatar.name}</span>
             </p>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#f7f4e9]/70">
               Choose a mascot for your player card. It appears beside your name in lobbies, rosters, chat and tournament line-ups.
@@ -72,14 +72,14 @@ export default async function ProfilePage({
 
         <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
           {[
-            ["Global rank", myGlobal ? `#${myGlobal.rank}` : "â€”"],
+            ["Global rank", myGlobal ? `#${myGlobal.rank}` : "—"],
             ["Overall level", myGlobal ? `Lv ${myGlobal.level}` : "Lv 1"],
             ["Verified hours", myGlobal ? `${myGlobal.hours.toFixed(1)}h` : "0.0h"],
             ["Games played", myGlobal ? String(myGlobal.gamesPlayed) : "0"],
             ["Verified points", myGlobal ? myGlobal.points.toLocaleString() : "0"],
           ].map(([label, value]) => (
             <div key={label} className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5 text-center">
-              <div className="font-data text-xl font-black tabular-nums text-[#D7FF3F]">{value}</div>
+              <div className="font-data text-xl font-black tabular-nums text-[#2EC5FF]">{value}</div>
               <div className="mt-0.5 text-[10px] font-semibold text-[#f7f4e9]/50">{label}</div>
             </div>
           ))}
@@ -88,7 +88,7 @@ export default async function ProfilePage({
         {myBadges.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Your achievements">
             {myBadges.map((b) => (
-              <span key={b} className="rounded-full border border-[#D7FF3F]/50 bg-[#D7FF3F]/10 px-2.5 py-1 text-[11px] font-bold text-[#D7FF3F]">
+              <span key={b} className="rounded-full border border-[#2EC5FF]/50 bg-[#2EC5FF]/10 px-2.5 py-1 text-[11px] font-bold text-[#2EC5FF]">
                 {b}
               </span>
             ))}
@@ -100,20 +100,20 @@ export default async function ProfilePage({
             <li key={slug}>
               <Link
                 href={`/leaderboard?game=${encodeURIComponent(slug)}`}
-                className="flex items-center gap-3 px-3.5 py-2.5 transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D7FF3F]"
+                className="flex items-center gap-3 px-3.5 py-2.5 transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2EC5FF]"
               >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-[#D7FF3F]">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-[#2EC5FF]">
                   <GameIcon slug={slug} className="h-4.5 w-4.5" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold text-[#f7f4e9]">{name}</span>
                   <span className="block text-xs tabular-nums text-[#f7f4e9]/50">
-                    {row ? `${row.points.toLocaleString()} pts Â· ${row.wins}W / ${row.matches}M` : "No verified matches yet"}
+                    {row ? `${row.points.toLocaleString()} pts · ${row.wins}W / ${row.matches}M` : "No verified matches yet"}
                   </span>
                 </span>
                 {row ? (
                   <span className="shrink-0 text-right">
-                    <span className="rounded-md border border-[#D7FF3F]/40 bg-[#D7FF3F]/10 px-2 py-0.5 font-data text-sm font-bold tabular-nums text-[#D7FF3F]">
+                    <span className="rounded-md border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-2 py-0.5 font-data text-sm font-bold tabular-nums text-[#2EC5FF]">
                       Lv {row.level}
                     </span>
                     <span className="block text-[11px] font-semibold tabular-nums text-[#f7f4e9]/50">Rank #{row.rank}</span>
@@ -131,8 +131,8 @@ export default async function ProfilePage({
       </section>
 
       {params.saved && (
-        <div role="status" className="rounded-xl border border-[#D7FF3F]/40 bg-[#D7FF3F]/10 px-4 py-3 text-sm font-semibold text-[#D7FF3F]">
-          Avatar saved â€” you&apos;ll see it across the arena.
+        <div role="status" className="rounded-xl border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
+          Avatar saved — you&apos;ll see it across the arena.
         </div>
       )}
       {params.error && (
@@ -145,7 +145,7 @@ export default async function ProfilePage({
             <p className="club-kicker">Pick your look</p>
             <h2 id="avatar-picker-heading" className="mt-2 font-display text-[30px] leading-none text-[#F5F7FA] sm:text-[36px]">Choose a mascot</h2>
           </div>
-          <span className="rounded-full border border-white/10 bg-[#121821] px-3 py-1.5 text-xs font-bold text-[#D7FF3F]">{AVATARS.length} avatars Â· change anytime</span>
+          <span className="rounded-full border border-white/10 bg-[#121821] px-3 py-1.5 text-xs font-bold text-[#2EC5FF]">{AVATARS.length} avatars · change anytime</span>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {AVATARS.map((avatar) => {
@@ -155,9 +155,9 @@ export default async function ProfilePage({
                 <input type="hidden" name="avatar_key" value={avatar.key} />
                 <button
                   type="submit"
-                  aria-label={isSelected ? `${avatar.name} â€” selected` : `Choose ${avatar.name}`}
+                  aria-label={isSelected ? `${avatar.name} — selected` : `Choose ${avatar.name}`}
                   aria-pressed={isSelected}
-                  className={`group relative flex min-h-[180px] w-full flex-col items-center justify-center overflow-hidden rounded-xl border p-4 text-center transition duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0F14] ${
+                  className={`group relative flex min-h-[180px] w-full flex-col items-center justify-center overflow-hidden rounded-xl border p-4 text-center transition duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0F14] ${
                     isSelected
                       ? "border-[#10382b] bg-white/[0.06] shadow-[0_0_0_2px_rgba(16,56,43,0.12)]"
                       : "border-white/10 bg-[#121821] hover:border-white/20"
@@ -167,7 +167,7 @@ export default async function ProfilePage({
                   <PlayerAvatar avatarKey={avatar.key} userId={Number(user.id)} label={avatar.name} size={84} className={`relative z-10 border-2 ${isSelected ? "border-[#10382b]" : "border-white group-hover:ring-2 group-hover:ring-[#d6cfbe]"}`} />
                   <span className="relative z-10 mt-3 font-display text-[19px] leading-none text-[#F5F7FA]">{avatar.name}</span>
                   <span className="relative z-10 mt-1 text-[11px] text-[#93A1B3]">{avatar.title}</span>
-                  <span className={`relative z-10 mt-3 rounded-full px-3 py-1 text-[10px] font-bold ${isSelected ? "bg-[#10382b] text-[#D7FF3F]" : "bg-[#121821] text-[#93A1B3] group-hover:bg-white/[0.06]"}`}>
+                  <span className={`relative z-10 mt-3 rounded-full px-3 py-1 text-[10px] font-bold ${isSelected ? "bg-[#10382b] text-[#2EC5FF]" : "bg-[#121821] text-[#93A1B3] group-hover:bg-white/[0.06]"}`}>
                     {isSelected ? "Current avatar" : "Choose mascot"}
                   </span>
                 </button>

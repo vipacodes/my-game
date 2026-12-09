@@ -14,28 +14,19 @@ const SHORT: Record<string, string> = {
   penalty: "Penalty",
 };
 
-function ModeLink({
-  href,
-  variant,
-  title,
-  detail,
-}: {
-  href: string;
-  variant: "join" | "host";
-  title: string;
-  detail: string;
-}) {
-  const tone =
-    variant === "join"
-      ? "border-[#39D0FF]/50 bg-[#39D0FF]/15 text-[#7FE3FF] hover:bg-[#39D0FF]/25"
-      : "border-amber-200/40 bg-amber-300/10 text-amber-200 hover:bg-amber-300/20";
+function ModeRow({ href, title, detail }: { href: string; title: string; detail: string }) {
   return (
     <Link
       href={href}
-      className={`flex min-h-[52px] flex-col items-center justify-center rounded-[8px] border px-1 py-2 text-center text-[11px] font-bold leading-tight transition-all active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F] ${tone}`}
+      className="group flex items-center justify-between gap-3 border-b border-white/[0.08] px-1 py-3 transition-colors last:border-b-0 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2EC5FF]"
     >
-      <span>{title}</span>
-      <span className="mt-0.5 text-[9px] font-semibold opacity-80">{detail}</span>
+      <span className="min-w-0">
+        <span className="block text-sm font-bold text-[#F5F7FA]">{title}</span>
+        <span className="mt-0.5 block text-xs text-[#F5F7FA]/50">{detail}</span>
+      </span>
+      <span aria-hidden className="shrink-0 text-[#F5F7FA]/40 transition-transform group-hover:translate-x-0.5">
+        ›
+      </span>
     </Link>
   );
 }
@@ -97,14 +88,14 @@ export function DashboardGameCard({
   }
 
   return (
-    <article id={`game-card-${game}`} className="nz-card group flex flex-col overflow-hidden transition-colors hover:border-[#D7FF3F]/50">
+    <article id={`game-card-${game}`} className="nz-card group flex flex-col overflow-hidden transition-colors hover:border-[#2EC5FF]/50">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-label={`${open ? "Close" : "Choose how to play"} ${name}`}
-        className="relative block aspect-[4/5] w-full overflow-hidden bg-[#10382b] text-left transition-transform duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D7FF3F] sm:aspect-[3/4]"
+        className="relative block aspect-[4/5] w-full overflow-hidden bg-[#10382b] text-left transition-transform duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2EC5FF] sm:aspect-[3/4]"
       >
         <img
           src={image}
@@ -141,7 +132,7 @@ export function DashboardGameCard({
           <span className="tabular-nums">
             {openRooms > 0 ? `${openRooms} open lobby${openRooms === 1 ? "" : "ies"}` : "No open lobbies"}
           </span>
-          {entryRange && <span className="tabular-nums text-[#D7FF3F]">{entryRange}</span>}
+          {entryRange && <span className="tabular-nums text-[#2EC5FF]">{entryRange}</span>}
         </div>
         <button
           type="button"
@@ -155,22 +146,25 @@ export function DashboardGameCard({
       </div>
 
       {open && (
-        <div id={panelId} className="animate-pop border-t border-white/10 bg-white/[0.04] px-3 pb-3 pt-2.5">
-          <p className="mb-2 text-[11px] font-semibold text-[#F5F7FA]/60">Choose how to play</p>
-          <div className="grid grid-cols-3 gap-1.5">
-            <ModeLink href={`/games?join=${encodeURIComponent(game)}#open`} variant="join" title="Join" detail={joinDetail} />
-            <ModeLink href={`/games?host=${encodeURIComponent(game)}#host`} variant="host" title="Host" detail="Choose fee" />
-            <PracticeButton
-              game={game}
-              action={practiceAction}
-              loadingLabel="Starting free practice…"
-              className="flex min-h-[52px] flex-col items-center justify-center rounded-[8px] border border-[#D7FF3F]/60 bg-[#D7FF3F]/15 px-1 py-2 text-center text-[11px] font-bold leading-tight text-[#D7FF3F] transition-all hover:bg-[#D7FF3F]/25 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF3F]"
-            >
-              <span>Practice</span>
-              <span className="mt-0.5 text-[9px] font-semibold opacity-80">Free · 0 credits</span>
-            </PracticeButton>
-          </div>
-          <p className="mt-2 text-center text-[10px] leading-snug text-[#F5F7FA]/45">
+        <div id={panelId} className="animate-pop border-t border-white/10 bg-white/[0.02] px-3 pb-3 pt-2">
+          <p className="mb-1 mt-1 text-[11px] font-bold uppercase tracking-wider text-[#F5F7FA]/50">Choose how to play</p>
+          <ModeRow href={`/games?join=${encodeURIComponent(game)}#open`} title="Join match" detail={joinDetail} />
+          <ModeRow href={`/games?host=${encodeURIComponent(game)}#host`} title="Host a room" detail="Pick your entry fee" />
+          <PracticeButton
+            game={game}
+            action={practiceAction}
+            loadingLabel="Starting free practice…"
+            className="group flex w-full items-center justify-between gap-3 px-1 py-3 text-left transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2EC5FF]"
+          >
+            <span className="min-w-0">
+              <span className="block text-sm font-bold text-[#F5F7FA]">Free practice</span>
+              <span className="mt-0.5 block text-xs text-[#F5F7FA]/50">Against the house bot · 0 credits</span>
+            </span>
+            <span aria-hidden className="shrink-0 text-[#F5F7FA]/40 transition-transform group-hover:translate-x-0.5">
+              ›
+            </span>
+          </PracticeButton>
+          <p className="mt-2 px-1 text-[10px] leading-snug text-[#F5F7FA]/45">
             Join uses the room&apos;s entry fee. Practice never spends credits.
           </p>
         </div>
