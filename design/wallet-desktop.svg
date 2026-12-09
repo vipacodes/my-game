@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1024" viewBox="0 0 1440 1024" role="img" aria-labelledby="title desc">
+  <title id="title">NUZEK Games wallet desktop concept</title>
+  <desc id="desc">A dark professional gaming wallet with balances, credit activity filters, match actions and a credit lifecycle guide.</desc>
+  <defs>
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000000" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+
+  <rect width="1440" height="1024" fill="#0B0F14"/>
+
+  <!-- Top navigation -->
+  <rect x="0" y="0" width="1440" height="72" fill="#0E141C"/>
+  <path d="M0 71.5H1440" stroke="#223041"/>
+  <path d="M16 0H40L48 8V32L40 40H16L8 32V8Z" fill="#D7FF3F"/>
+  <path d="M20 30V10L32 30V10" fill="none" stroke="#0B0F14" stroke-width="5" stroke-linecap="square" stroke-linejoin="miter"/>
+  <text x="62" y="46" fill="#F5F7FA" font-family="DejaVu Sans" font-size="26" font-weight="700" letter-spacing="1">NUZEK</text>
+  <text x="64" y="61" fill="#7F8EA3" font-family="DejaVu Sans" font-size="8" font-weight="700" letter-spacing="3">GAMES</text>
+
+  <g font-family="DejaVu Sans" font-size="14" font-weight="600">
+    <text x="300" y="44" fill="#93A1B3">Games</text>
+    <text x="392" y="44" fill="#93A1B3">Tournaments</text>
+    <text x="530" y="44" fill="#93A1B3">Practice</text>
+    <text x="638" y="44" fill="#F5F7FA">Wallet</text>
+  </g>
+  <rect x="638" y="70" width="48" height="2" fill="#D7FF3F"/>
+  <rect x="1260" y="20" width="112" height="34" rx="6" fill="#17212D" stroke="#2A394B"/>
+  <text x="1276" y="42" fill="#F5F7FA" font-family="DejaVu Sans" font-size="12" font-weight="700">500 cr</text>
+  <circle cx="1404" cy="36" r="18" fill="#1D2A38" stroke="#34465B"/>
+  <text x="1404" y="41" text-anchor="middle" fill="#D7FF3F" font-family="DejaVu Sans" font-size="12" font-weight="700">N</text>
+
+  <!-- Page heading -->
+  <text x="48" y="126" fill="#F5F7FA" font-family="DejaVu Sans" font-size="38" font-weight="700">Wallet</text>
+  <text x="48" y="154" fill="#93A1B3" font-family="DejaVu Sans" font-size="14">Track your credits, match entries and rewards in one place.</text>
+  <rect x="1112" y="104" width="128" height="42" rx="6" fill="#121A24" stroke="#314155"/>
+  <text x="1176" y="130" text-anchor="middle" fill="#DCE4EE" font-family="DejaVu Sans" font-size="13" font-weight="700">Free practice</text>
+  <rect x="1256" y="104" width="136" height="42" rx="6" fill="#D7FF3F"/>
+  <text x="1324" y="130" text-anchor="middle" fill="#0B0F14" font-family="DejaVu Sans" font-size="13" font-weight="700">Find a match</text>
+
+  <!-- Primary balance -->
+  <g filter="url(#softShadow)">
+    <rect x="48" y="190" width="520" height="220" rx="12" fill="#121A24" stroke="#2A394B"/>
+  </g>
+  <rect x="48" y="214" width="4" height="172" rx="2" fill="#D7FF3F"/>
+  <text x="80" y="228" fill="#93A1B3" font-family="DejaVu Sans" font-size="11" font-weight="700" letter-spacing="2">ENTRY CREDITS</text>
+  <rect x="452" y="210" width="88" height="26" rx="13" fill="#D7FF3F" fill-opacity="0.12" stroke="#D7FF3F" stroke-opacity="0.35"/>
+  <circle cx="468" cy="223" r="3" fill="#D7FF3F"/>
+  <text x="480" y="227" fill="#D7FF3F" font-family="DejaVu Sans" font-size="10" font-weight="700">AVAILABLE</text>
+  <text x="78" y="306" fill="#F5F7FA" font-family="DejaVu Sans" font-size="72" font-weight="700">500</text>
+  <text x="250" y="304" fill="#93A1B3" font-family="DejaVu Sans" font-size="20" font-weight="600">cr</text>
+  <text x="80" y="338" fill="#93A1B3" font-family="DejaVu Sans" font-size="13">Ready for 1v1 matches and tournament entries.</text>
+  <rect x="80" y="360" width="132" height="34" rx="6" fill="#D7FF3F"/>
+  <text x="146" y="382" text-anchor="middle" fill="#0B0F14" font-family="DejaVu Sans" font-size="12" font-weight="700">Find a match</text>
+  <rect x="224" y="360" width="132" height="34" rx="6" fill="#182331" stroke="#314155"/>
+  <text x="290" y="382" text-anchor="middle" fill="#DCE4EE" font-family="DejaVu Sans" font-size="12" font-weight="700">Practice free</text>
+
+  <!-- Secondary balances -->
+  <g font-family="DejaVu Sans">
+    <rect x="588" y="190" width="250" height="220" rx="12" fill="#121A24" stroke="#263446"/>
+    <circle cx="620" cy="222" r="14" fill="#1B2A38"/>
+    <path d="M614 222h12M620 216v12" stroke="#7FD0FF" stroke-width="2" stroke-linecap="round"/>
+    <text x="646" y="227" fill="#93A1B3" font-size="12" font-weight="700">Pending credits</text>
+    <text x="616" y="302" fill="#F5F7FA" font-size="46" font-weight="700">0</text>
+    <text x="616" y="334" fill="#7F8EA3" font-size="12">Held until results are confirmed.</text>
+    <rect x="616" y="362" width="92" height="24" rx="12" fill="#182331"/>
+    <text x="662" y="378" text-anchor="middle" fill="#93A1B3" font-size="10" font-weight="700">NO PENDING</text>
+
+    <rect x="858" y="190" width="250" height="220" rx="12" fill="#121A24" stroke="#263446"/>
+    <circle cx="890" cy="222" r="14" fill="#2A2618"/>
+    <path d="M884 222l4 4 8-9" fill="none" stroke="#F3C969" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="916" y="227" fill="#93A1B3" font-size="12" font-weight="700">Prize coins</text>
+    <text x="886" y="302" fill="#F5F7FA" font-size="46" font-weight="700">0</text>
+    <text x="886" y="334" fill="#7F8EA3" font-size="12">Matured rewards from settled play.</text>
+    <rect x="886" y="362" width="84" height="24" rx="12" fill="#182331"/>
+    <text x="928" y="378" text-anchor="middle" fill="#93A1B3" font-size="10" font-weight="700">LOCKED</text>
+
+    <rect x="1128" y="190" width="264" height="220" rx="12" fill="#121A24" stroke="#263446"/>
+    <circle cx="1160" cy="222" r="14" fill="#2A1D2E"/>
+    <path d="M1160 214l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7Z" fill="#D89BFF"/>
+    <text x="1186" y="227" fill="#93A1B3" font-size="12" font-weight="700">Style points</text>
+    <text x="1156" y="302" fill="#F5F7FA" font-size="46" font-weight="700">0</text>
+    <text x="1156" y="334" fill="#7F8EA3" font-size="12">Cosmetic rewards from practice.</text>
+    <rect x="1156" y="362" width="92" height="24" rx="12" fill="#182331"/>
+    <text x="1202" y="378" text-anchor="middle" fill="#93A1B3" font-size="10" font-weight="700">COSMETIC</text>
+  </g>
+
+  <!-- Activity ledger -->
+  <rect x="48" y="440" width="900" height="500" rx="12" fill="#101720" stroke="#263446"/>
+  <text x="76" y="478" fill="#F5F7FA" font-family="DejaVu Sans" font-size="20" font-weight="700">Credit activity</text>
+  <text x="76" y="500" fill="#7F8EA3" font-family="DejaVu Sans" font-size="12">Every entry, reward and adjustment to your virtual balances.</text>
+  <rect x="694" y="458" width="70" height="30" rx="6" fill="#D7FF3F"/>
+  <text x="729" y="478" text-anchor="middle" fill="#0B0F14" font-family="DejaVu Sans" font-size="11" font-weight="700">All</text>
+  <rect x="772" y="458" width="82" height="30" rx="6" fill="#182331" stroke="#2C3B4E"/>
+  <text x="813" y="478" text-anchor="middle" fill="#AEBAC9" font-family="DejaVu Sans" font-size="11" font-weight="700">Credits</text>
+  <rect x="862" y="458" width="76" height="30" rx="6" fill="#182331" stroke="#2C3B4E"/>
+  <text x="900" y="478" text-anchor="middle" fill="#AEBAC9" font-family="DejaVu Sans" font-size="11" font-weight="700">Debits</text>
+
+  <rect x="76" y="524" width="844" height="38" rx="6" fill="#16202C"/>
+  <g fill="#7F8EA3" font-family="DejaVu Sans" font-size="10" font-weight="700" letter-spacing="1">
+    <text x="92" y="548">ACTIVITY</text>
+    <text x="470" y="548">TYPE</text>
+    <text x="650" y="548">CHANGE</text>
+    <text x="792" y="548">BALANCE</text>
+    <text x="872" y="548">DATE</text>
+  </g>
+
+  <!-- Sample rows -->
+  <g font-family="DejaVu Sans">
+    <path d="M76 590H920" stroke="#223041"/>
+    <rect x="92" y="604" width="34" height="34" rx="8" fill="#2A1D1D"/>
+    <path d="M101 621h16M109 613v16" stroke="#FF7A7A" stroke-width="2" stroke-linecap="round"/>
+    <text x="142" y="618" fill="#E7EDF5" font-size="13" font-weight="700">Penalty Duel entry</text>
+    <text x="142" y="636" fill="#7F8EA3" font-size="11">Room #1842 · 1v1 match</text>
+    <text x="470" y="624" fill="#FF9A9A" font-size="11" font-weight="700">DEBIT</text>
+    <text x="650" y="625" fill="#FF9A9A" font-size="16" font-weight="700">−25 cr</text>
+    <text x="792" y="625" fill="#E7EDF5" font-size="14" font-weight="700">475</text>
+    <text x="872" y="624" fill="#7F8EA3" font-size="11">08 Dec</text>
+
+    <path d="M76 662H920" stroke="#223041"/>
+    <rect x="92" y="676" width="34" height="34" rx="8" fill="#1D2A24"/>
+    <path d="M100 693l5 5 10-12" fill="none" stroke="#8BE29B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="142" y="690" fill="#E7EDF5" font-size="13" font-weight="700">8 Ball Pool win</text>
+    <text x="142" y="708" fill="#7F8EA3" font-size="11">Room #1839 · pending confirmation</text>
+    <text x="470" y="696" fill="#8BE29B" font-size="11" font-weight="700">PENDING</text>
+    <text x="650" y="697" fill="#8BE29B" font-size="16" font-weight="700">+40 cr</text>
+    <text x="792" y="697" fill="#E7EDF5" font-size="14" font-weight="700">475</text>
+    <text x="872" y="696" fill="#7F8EA3" font-size="11">07 Dec</text>
+
+    <path d="M76 734H920" stroke="#223041"/>
+    <rect x="92" y="748" width="34" height="34" rx="8" fill="#2A2618"/>
+    <path d="M100 765h16M108 757v16" stroke="#F3C969" stroke-width="2" stroke-linecap="round"/>
+    <text x="142" y="762" fill="#E7EDF5" font-size="13" font-weight="700">Daily practice reward</text>
+    <text x="142" y="780" fill="#7F8EA3" font-size="11">Style points · cosmetic only</text>
+    <text x="470" y="768" fill="#D89BFF" font-size="11" font-weight="700">STYLE</text>
+    <text x="650" y="769" fill="#D89BFF" font-size="16" font-weight="700">+15 sp</text>
+    <text x="792" y="769" fill="#E7EDF5" font-size="14" font-weight="700">475</text>
+    <text x="872" y="768" fill="#7F8EA3" font-size="11">07 Dec</text>
+
+    <path d="M76 806H920" stroke="#223041"/>
+    <rect x="92" y="820" width="34" height="34" rx="8" fill="#1B2A38"/>
+    <path d="M100 837h16M108 829v16" stroke="#7FD0FF" stroke-width="2" stroke-linecap="round"/>
+    <text x="142" y="834" fill="#E7EDF5" font-size="13" font-weight="700">Gem Rush entry</text>
+    <text x="142" y="852" fill="#7F8EA3" font-size="11">Room #1831 · 1v1 match</text>
+    <text x="470" y="840" fill="#FF9A9A" font-size="11" font-weight="700">DEBIT</text>
+    <text x="650" y="841" fill="#FF9A9A" font-size="16" font-weight="700">−10 cr</text>
+    <text x="792" y="841" fill="#E7EDF5" font-size="14" font-weight="700">475</text>
+    <text x="872" y="840" fill="#7F8EA3" font-size="11">06 Dec</text>
+  </g>
+
+  <text x="76" y="914" fill="#5F6F82" font-family="DejaVu Sans" font-size="10">Preview data shown for layout demonstration.</text>
+  <text x="920" y="914" text-anchor="end" fill="#93A1B3" font-family="DejaVu Sans" font-size="11" font-weight="700">View full ledger →</text>
+
+  <!-- Credit lifecycle -->
+  <rect x="968" y="440" width="424" height="500" rx="12" fill="#101720" stroke="#263446"/>
+  <text x="996" y="478" fill="#F5F7FA" font-family="DejaVu Sans" font-size="20" font-weight="700">How credits work</text>
+  <text x="996" y="500" fill="#7F8EA3" font-family="DejaVu Sans" font-size="12">A clear path from entry to reward.</text>
+
+  <g font-family="DejaVu Sans">
+    <circle cx="1014" cy="548" r="15" fill="#D7FF3F"/>
+    <text x="1014" y="553" text-anchor="middle" fill="#0B0F14" font-size="12" font-weight="700">1</text>
+    <text x="1044" y="544" fill="#E7EDF5" font-size="13" font-weight="700">Join a match</text>
+    <text x="1044" y="563" fill="#7F8EA3" font-size="11">Entry credits are held for the room.</text>
+    <path d="M1014 564v30" stroke="#2C3B4E" stroke-width="2"/>
+
+    <circle cx="1014" cy="610" r="15" fill="#1B2A38" stroke="#3A4C61"/>
+    <text x="1014" y="615" text-anchor="middle" fill="#7FD0FF" font-size="12" font-weight="700">2</text>
+    <text x="1044" y="606" fill="#E7EDF5" font-size="13" font-weight="700">Play and finish</text>
+    <text x="1044" y="625" fill="#7F8EA3" font-size="11">Verified results move winnings to pending.</text>
+    <path d="M1014 626v30" stroke="#2C3B4E" stroke-width="2"/>
+
+    <circle cx="1014" cy="672" r="15" fill="#1B2A38" stroke="#3A4C61"/>
+    <text x="1014" y="677" text-anchor="middle" fill="#F3C969" font-size="12" font-weight="700">3</text>
+    <text x="1044" y="668" fill="#E7EDF5" font-size="13" font-weight="700">Confirmation window</text>
+    <text x="1044" y="687" fill="#7F8EA3" font-size="11">Pending credits mature after review.</text>
+    <path d="M1014 688v30" stroke="#2C3B4E" stroke-width="2"/>
+
+    <circle cx="1014" cy="734" r="15" fill="#1B2A38" stroke="#3A4C61"/>
+    <text x="1014" y="739" text-anchor="middle" fill="#8BE29B" font-size="12" font-weight="700">4</text>
+    <text x="1044" y="730" fill="#E7EDF5" font-size="13" font-weight="700">Prize coins</text>
+    <text x="1044" y="749" fill="#7F8EA3" font-size="11">Settled rewards appear in your account.</text>
+  </g>
+
+  <rect x="996" y="796" width="368" height="112" rx="8" fill="#171E28" stroke="#2C3B4E"/>
+  <circle cx="1020" cy="822" r="10" fill="#D7FF3F" fill-opacity="0.14"/>
+  <path d="M1016 822h8M1020 818v8" stroke="#D7FF3F" stroke-width="2" stroke-linecap="round"/>
+  <text x="1040" y="826" fill="#E7EDF5" font-family="DejaVu Sans" font-size="12" font-weight="700">Virtual credits only</text>
+  <text x="1016" y="852" fill="#7F8EA3" font-family="DejaVu Sans" font-size="11">Credits are for play on NUZEK Games.</text>
+  <text x="1016" y="870" fill="#7F8EA3" font-family="DejaVu Sans" font-size="11">They have no cash value and cannot be withdrawn.</text>
+  <text x="1016" y="892" fill="#D7FF3F" font-family="DejaVu Sans" font-size="11" font-weight="700">Read the credit rules →</text>
+</svg>
