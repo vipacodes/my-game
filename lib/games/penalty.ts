@@ -400,6 +400,7 @@ export const penalty: GameModule<PenaltyConfig, PenaltyState> = {
   slug: "penalty",
   name: "Penalty Shootout",
   tagline: "Swipe to shoot. Dive to save. Win the shootout.",
+  unavailable: "Penalty Shootout is being rebuilt in 3D — coming soon.",
   maxPlayers: 2,
   defaults: DEFAULT_CONFIG,
 

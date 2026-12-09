@@ -18,7 +18,7 @@ import { PracticeDifficultyControl } from "./games/PracticeButton";
 const POLL_MS: Record<string, number> = {
   quiz: 650,
   match3: 1000,
-  chess: 900,
+  chess: 600,
   pool: 950,
   penalty: 900,
   wordfrenzy: 1000,
@@ -505,28 +505,9 @@ export function GameClient({
             </p>
           </div>
           {view.isPractice && (
-            <div className="flex shrink-0 items-center gap-0.5 rounded-lg border border-zinc-700 bg-zinc-900/70 p-0.5" aria-label="Practice bot difficulty">
-              {(["easy", "medium", "hard"] as const).map((difficulty) => (
-                <button
-                  key={difficulty}
-                  type="button"
-                  aria-label={`${difficulty} bot difficulty`}
-                  title={`${difficulty} bot difficulty`}
-                  disabled={sending}
-                  onClick={() => {
-                    if (difficulty !== (view.practiceDifficulty ?? "medium"))
-                      void post({ op: "set-difficulty", difficulty });
-                  }}
-                  className={`rounded-md px-1.5 py-1 text-[9px] font-black uppercase transition-colors disabled:opacity-50 ${
-                    (view.practiceDifficulty ?? "medium") === difficulty
-                      ? "bg-[#2EC5FF]/15 text-[#7FE3FF]"
-                      : "text-zinc-500 hover:text-white"
-                  }`}
-                >
-                  {difficulty === "medium" ? "MED" : difficulty.toUpperCase()}
-                </button>
-              ))}
-            </div>
+            <span className="shrink-0 rounded-[8px] border border-white/15 bg-[#18212C] px-2.5 py-1.5 text-[10px] font-bold capitalize text-[#93A1B3]" title="Bot level chosen before the game">
+              Bot · {view.practiceDifficulty ?? "medium"}
+            </span>
           )}
           <button
             type="button"
@@ -695,21 +676,36 @@ export function GameClient({
 
         {view.isPractice && state !== "finished" && (
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <PracticeDifficultyControl
-              value={view.practiceDifficulty ?? "medium"}
-              onChange={(d) => {
-                // Remember the chosen bot level for future practice rooms.
-                try {
-                  const m = document.cookie.match(/(?:^|; )nuzek_prefs=([^;]*)/);
-                  const prefs = m ? JSON.parse(decodeURIComponent(m[1])) : {};
-                  document.cookie = `nuzek_prefs=${encodeURIComponent(JSON.stringify({ ...prefs, difficulty: d }))}; path=/; max-age=31536000; SameSite=Lax`;
-                } catch {
-                  /* ignore */
-                }
-                void post({ op: "set-difficulty", difficulty: d });
-              }}
-            />
-            <span className="text-[11px] text-zinc-500">House-bot level — applies from its next move.</span>
+            <span className="rounded-[8px] border border-white/15 bg-[#18212C] px-3 py-1.5 text-[11px] font-bold capitalize text-[#93A1B3]">
+              Bot level: {view.practiceDifficulty ?? "medium"}
+            </span>
+            <span className="text-[11px] text-zinc-500">Chosen before the game — change it on the Games page.</span>
+            {view.game === "chess" && (chessState?.moves?.length ?? 0) === 0 && mySeat !== null && (
+              <span className="flex items-center gap-2" role="group" aria-label="Play as colour">
+                <span className="text-[11px] font-semibold text-zinc-400">Play as</span>
+                {(["w", "b"] as const).map((c) => {
+                  const mine = (chessState?.whiteSeat === mySeat) === (c === "w");
+                  return (
+                    <button
+                      key={c}
+                      type="button"
+                      disabled={sending}
+                      aria-pressed={mine}
+                      onClick={() => {
+                        if (!mine) void post({ op: "set-color", color: c });
+                      }}
+                      className={`min-h-9 cursor-pointer rounded-[8px] border px-3 py-1.5 text-xs font-bold transition-all active:translate-y-px disabled:opacity-50 ${
+                        mine
+                          ? "border-[#2EC5FF] bg-[#2EC5FF] text-[#0B0F14]"
+                          : "border-white/15 bg-white/[0.04] text-[#F5F7FA]/70 hover:border-[#2EC5FF]/60 hover:text-white"
+                      }`}
+                    >
+                      {c === "w" ? "White" : "Black"}
+                    </button>
+                  );
+                })}
+              </span>
+            )}
           </div>
         )}
 
@@ -839,13 +835,6 @@ export function GameClient({
                     setChatOpen(true);
                   }}
                   onRequestExit={() => setResignConfirmOpen(true)}
-                  onSetDifficulty={
-                    view.isPractice
-                      ? (difficulty) => {
-                          void post({ op: "set-difficulty", difficulty });
-                        }
-                      : undefined
-                  }
                   unreadChat={unreadChat}
                 />
               )}
@@ -868,13 +857,6 @@ export function GameClient({
                     setChatOpen(true);
                   }}
                   onRequestExit={() => setResignConfirmOpen(true)}
-                  onSetDifficulty={
-                    view.isPractice
-                      ? (difficulty) => {
-                          void post({ op: "set-difficulty", difficulty });
-                        }
-                      : undefined
-                  }
                   onClockExpired={() => {
                     void refresh();
                   }}

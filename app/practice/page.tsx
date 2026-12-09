@@ -1,5 +1,6 @@
 import { GAME_LIST } from "@/lib/games";
 import { PracticeButton } from "@/components/games/PracticeButton";
+import { DifficultyPicker } from "@/components/DifficultyPicker";
 import { createPracticeAction } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,10 @@ export default function PracticePage() {
           Sharpen up across every open game at your own pace with zero entry credits at stake. Chess
           practice includes move hints and undo.
         </p>
+        <div className="mt-4">
+          <DifficultyPicker />
+          <p className="mt-1.5 text-[11px] text-[#93A1B3]">Chosen here, applies when the practice match starts — remembered for next time.</p>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

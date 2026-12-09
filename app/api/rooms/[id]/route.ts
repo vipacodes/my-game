@@ -10,6 +10,7 @@ import {
   sendChat,
   rematchRoom,
   setPracticeDifficulty,
+  setPracticeColor,
   undoRoom,
 } from "@/lib/gameRuntime";
 import { botStep } from "@/lib/practiceBot";
@@ -74,6 +75,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
         break;
       case "set-difficulty":
         await setPracticeDifficulty(roomId, uid, String(body.difficulty ?? ""));
+        break;
+      case "set-color":
+        await setPracticeColor(roomId, uid, String(body.color ?? ""));
         break;
       case "undo":
         await undoRoom(roomId, uid);

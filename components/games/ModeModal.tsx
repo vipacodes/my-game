@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { PracticeButton } from "@/components/games/PracticeButton";
+import { DifficultyPicker } from "@/components/DifficultyPicker";
 
 type PracticeAction = (formData: FormData) => void | Promise<void>;
 
@@ -90,6 +91,12 @@ export function GameModeModal({
         <div className="space-y-2 p-4">
           <ModeRow href={`/games?join=${encodeURIComponent(game)}#open`} title="Join match" detail={joinDetail} />
           <ModeRow href={`/games?host=${encodeURIComponent(game)}#host`} title="Host a room" detail="Pick your entry fee" />
+          {game === "match3" && (
+            <ModeRow href="/levels" title="Adventure levels" detail="24 levels · stars, coins & lives" />
+          )}
+          <div className="rounded-[8px] border border-white/12 bg-white/[0.03] px-4 py-3">
+            <DifficultyPicker label="Practice bot level" />
+          </div>
           <PracticeButton
             game={game}
             action={practiceAction}

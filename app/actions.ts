@@ -294,6 +294,21 @@ export async function createPracticeAction(formData: FormData) {
       practice: true,
       config: { difficulty },
     });
+    // Practice chess colour choice (form field or remembered): the host is
+    // seat 0, and chess colours come from seed parity (even = seat 0 White).
+    // Adjust the seed before the bot joins (joining auto-starts the match).
+    if (game === "chess") {
+      const pref = String(formData.get("preferred_color") || "");
+      if (pref === "w" || pref === "b") {
+        const room = await runtime.getRoom(roomId);
+        if (room) {
+          let seed = Number(room.seed ?? 1);
+          const wantEven = pref === "w";
+          if ((seed % 2 === 0) !== wantEven) seed += 1;
+          await run("UPDATE game_rooms SET seed=$1 WHERE id=$2", [seed, roomId]);
+        }
+      }
+    }
     await runtime.joinRoom(roomId, botId);
     await runtime.startRoom(roomId, Number(user.id));
     revalidatePath("/games");

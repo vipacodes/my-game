@@ -24,9 +24,9 @@ const MAX_SPEED = 7.4;
 const BALL_RESTITUTION = 0.955;
 const CUSHION_RESTITUTION = 0.81;
 const JAW_RESTITUTION = 0.65;
-const DRAG = 0.9968; // per step linear cloth damping (lively championship worsted cloth)
-const ROLL_DECEL = 0.16; // constant rolling resistance (units / s^2)
-const STOP_SPEED = 0.004;
+const DRAG = 0.9985; // per-step cloth drag (gentle; rolling resistance below does most of the work, like real worsted cloth)
+const ROLL_DECEL = 0.30; // constant rolling resistance (units / s^2) — near-linear roll-out instead of an exponential crawl
+const STOP_SPEED = 0.012;
 const DT = 1 / 240;
 const MAX_STEPS = 4800;
 
@@ -301,10 +301,10 @@ function nearestPocketIndex(x: number, y: number): number {
   return bestIdx;
 }
 
-/** Deterministic animation playback time matching `PoolTable` replay speed. */
+/** Deterministic animation playback time matching `PoolTable` replay speed (true-speed 60fps frames). */
 export function animDurationForSteps(stepsUsed: number): number {
   const frames = Math.max(2, Math.ceil(stepsUsed / 4) + 1);
-  return Math.min(3900, Math.max(650, Math.round(frames * 14)));
+  return Math.min(6000, Math.max(600, Math.round(frames * (1000 / 60))));
 }
 
 /**
@@ -507,8 +507,15 @@ export function simulate(
         if (vn >= 0) continue;
 
         const rest = seg.isJaw ? JAW_RESTITUTION : CUSHION_RESTITUTION;
+        // Tangential cloth grip: the cushion bites a little speed off along
+        // the rail as well as rebounding the normal component.
+        const tvx = b.vx - vn * nx;
+        const tvy = b.vy - vn * ny;
         b.vx -= (1 + rest) * vn * nx;
         b.vy -= (1 + rest) * vn * ny;
+        const grip = seg.isJaw ? 0.97 : 0.92;
+        b.vx -= tvx * (1 - grip);
+        b.vy -= tvy * (1 - grip);
 
         // Apply side english deflection on flat rails for the cue ball.
         if (b.id === 0 && !seg.isJaw && Math.abs(cueSpinX) > 0.02) {
@@ -543,9 +550,19 @@ export function simulate(
       let capturedIdx = -1;
       for (let pi = 0; pi < POCKET_WELLS.length; pi++) {
         const w = POCKET_WELLS[pi];
-        if (Math.hypot(b.x - w.x, b.y - w.y) < w.r) {
+        const pdx = w.x - b.x;
+        const pdy = w.y - b.y;
+        const pdist = Math.hypot(pdx, pdy);
+        if (pdist < w.r) {
           capturedIdx = pi;
           break;
+        }
+        // Pocket gravity: a ball hanging over the jaw drops instead of
+        // balancing on the knuckle — gentle pull toward the well centre.
+        if (pdist < w.r * 1.6 && pdist > 1e-6) {
+          const pull = 2.4 * DT;
+          b.vx += (pdx / pdist) * pull;
+          b.vy += (pdy / pdist) * pull;
         }
       }
       if (

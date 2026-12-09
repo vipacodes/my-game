@@ -127,6 +127,20 @@ console.log("\n=== CHESS ===");
   const v = chessView(s);
   check("view exposes board + clocks", Array.isArray(v.board) && !!v.clocks);
 
+  // Resignation: the OTHER seat always wins, whichever colour resigns.
+  for (const seed of [2, 3]) {
+    // seed 2 -> seat0 White; seed 3 -> seat1 White
+    for (const seat of [0, 1] as const) {
+      const g = chess.init(seed, cfg);
+      chess.action(g, seat, actor(seat), { type: "resign" });
+      check(
+        `resign: seat ${seat} loses (seed ${seed}, whiteSeat ${g.whiteSeat})`,
+        g.result?.winner === 1 - seat,
+        JSON.stringify(g.result)
+      );
+    }
+  }
+
   // --- Regression suite: move legality edge cases ---
   const crafted = (
     pieces: Record<number, string>,
@@ -885,6 +899,19 @@ console.log("\n=== POOL ===");
   const atRest = s.balls.every((b) => b.potted || (b.vx === 0 && b.vy === 0));
   check("simulation comes to rest", atRest);
   check("shot recorded", s.lastShot !== null && s.shots === 1);
+
+  // Roll-out realism: a soft strike rolls a believable distance and stops,
+  // and a full-power strike never escapes the table.
+  const softBalls = [{ id: 0, x: 0.3, y: 0.5, vx: 0, vy: 0, potted: false }];
+  const soft = simulate(softBalls, { angle: 0, power: 1 / 7.4 }, 1);
+  const softDist = softBalls[0].x - 0.3;
+  check("soft shot rolls ~0.6–1.3 units then stops", softDist > 0.55 && softDist < 1.3 && softBalls[0].vx === 0, `dist ${softDist.toFixed(3)}`);
+  const hardBalls = [{ id: 0, x: 0.3, y: 0.5, vx: 0, vy: 0, potted: false }];
+  simulate(hardBalls, { angle: 25, power: 1 }, 1);
+  check(
+    "hard shot stays on the table and settles",
+    hardBalls[0].x >= BALL_R - 0.01 && hardBalls[0].x <= TABLE_W - BALL_R + 0.01 && hardBalls[0].vx === 0
+  );
 
   // Determinism: same state + same shot -> identical outcome
   const a = pool.init(42, { maxPower: 1 });

@@ -426,7 +426,10 @@ export const chess: GameModule<ChessConfig, ChessState> = {
     if (payload?.type === "resign") {
       state.resigned = { seat, by: actor.userId };
       state.result = {
-        winner: seat === state.whiteSeat ? 1 : 0,
+        // The OTHER seat wins — independent of who holds White (the old
+        // `seat === whiteSeat ? 1 : 0` awarded the win to a resigning
+        // Black player whenever White belonged to seat 1).
+        winner: (1 - seat) as Seat,
         reason: `${actor.name} resigned`,
       };
       return;

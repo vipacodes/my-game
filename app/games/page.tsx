@@ -10,6 +10,7 @@ import { SubmitButton } from "@/components/SubmitOverlay";
 import { createRoomAction, createPracticeAction } from "../actions";
 import { PracticeButton } from "@/components/games/PracticeButton";
 import { GameModeLauncher } from "@/components/games/ModeModal";
+import { DifficultyPicker } from "@/components/DifficultyPicker";
 
 export const dynamic = "force-dynamic";
 
@@ -110,6 +111,11 @@ export default async function GamesPage({
           <p className="mt-2 text-sm text-[#93A1B3]">Host a room, join a lobby, or warm up free.</p>
         </div>
         {wallet && <DotBadge tone="amber">Balance: {Number(wallet.entry_credits).toLocaleString()} credits</DotBadge>}
+      </div>
+
+      <div className="-mt-4 flex flex-wrap items-center justify-between gap-3">
+        <DifficultyPicker />
+        <span className="text-[11px] text-[#93A1B3]">Bot level for free practice — set before you play, remembered for next time.</span>
       </div>
 
       {error && (

@@ -926,6 +926,7 @@ export function PoolTable({
                     anim.lastCushionAt = nowTs;
                     sfx.poolCushion(ev.intensity);
                   }
+                  if (ev.intensity > 0.18) renderer.addImpact(wp.x, wp.y, ev.intensity * 0.55);
                 } else if (ev.kind === "pocket" && !anim.pottedSeen.has(ev.ballId)) {
                   anim.pottedSeen.add(ev.ballId);
                   sfx.poolPocket();

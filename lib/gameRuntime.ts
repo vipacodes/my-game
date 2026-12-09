@@ -771,7 +771,20 @@ export async function rematchRoom(roomId: number, userId: number): Promise<void>
         }
         config.bank = await loadQuestionBank(config, r, players);
       }
-      const seed = newSeed();
+      let seed = newSeed();
+      // Chess colours rotate every rematch: flip White to the other seat
+      // (seed parity decides colours: even = seat 0 White).
+      if (room.game === "chess" && room.game_state_json) {
+        try {
+          const prev = JSON.parse(room.game_state_json);
+          if (prev && Number.isFinite(prev.whiteSeat)) {
+            const wantWhite = 1 - Number(prev.whiteSeat);
+            if ((seed % 2 === 0 ? 0 : 1) !== wantWhite) seed += 1;
+          }
+        } catch {
+          /* legacy snapshot — random colours are fine */
+        }
+      }
       const state = mod.init(seed, config);
       await r.run(
         `UPDATE game_rooms
@@ -812,6 +825,26 @@ export async function setPracticeDifficulty(roomId: number, userId: number, diff
   }
   config.difficulty = difficulty;
   await run("UPDATE game_rooms SET config_json=$1 WHERE id=$2", [JSON.stringify(config), roomId]);
+}
+
+/**
+ * Practice chess colour choice: before the first move, the human may swap
+ * who holds White. In hosted matches the seed decides colours (fair coin
+ * toss) and this is refused.
+ */
+export async function setPracticeColor(roomId: number, userId: number, color: string): Promise<void> {
+  if (color !== "w" && color !== "b") throw new Error("Colour must be White or Black.");
+  const room = await getRoom(roomId);
+  if (!room) throw new Error("Match not found.");
+  if (room.game !== "chess" || Number(room.is_practice) !== 1) throw new Error("Colour choice is for practice chess only.");
+  if (room.state !== "playing") throw new Error("This match is not being played.");
+  const players = await roomPlayers(roomId);
+  const me = players.find((p) => Number(p.user_id) === Number(userId));
+  if (!me) throw new Error("You are not a player in this match.");
+  const state = JSON.parse(room.game_state_json || "{}");
+  if ((state.moves?.length ?? 0) > 0) throw new Error("Colour can only be chosen before the first move.");
+  state.whiteSeat = color === "w" ? Number(me.seat) : 1 - Number(me.seat);
+  await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(state), roomId]);
 }
 
 export async function listOpenRooms(filter?: {
