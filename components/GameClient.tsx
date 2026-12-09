@@ -519,7 +519,7 @@ export function GameClient({
                   }}
                   className={`rounded-md px-1.5 py-1 text-[9px] font-black uppercase transition-colors disabled:opacity-50 ${
                     (view.practiceDifficulty ?? "medium") === difficulty
-                      ? "bg-amber-400/20 text-amber-200"
+                      ? "bg-[#2EC5FF]/15 text-[#7FE3FF]"
                       : "text-zinc-500 hover:text-white"
                   }`}
                 >
@@ -536,7 +536,7 @@ export function GameClient({
               setSoundEnabled(next);
               if (next) sfx.tap();
             }}
-            className="press grid h-8 w-8 shrink-0 place-items-center rounded-full border border-zinc-700 bg-zinc-900 text-zinc-200"
+            className={`press grid h-9 w-9 shrink-0 place-items-center rounded-[8px] border transition-colors ${soundOn ? "border-[#2EC5FF]/60 bg-[#2EC5FF]/10 text-[#2EC5FF]" : "border-white/15 bg-[#18212C] text-[#93A1B3] hover:border-white/40 hover:text-white"}`}
             aria-label={soundOn ? "Sound on — tap to mute" : "Sound off — tap to unmute"}
             title={soundOn ? "Sound on" : "Sound off"}
           >
@@ -577,7 +577,7 @@ export function GameClient({
               setSoundEnabled(v);
               if (v) sfx.tap();
             }}
-            className="press grid h-8 w-8 shrink-0 place-items-center rounded-full border border-zinc-700 bg-zinc-900 text-zinc-300"
+            className={`press grid h-9 w-9 shrink-0 place-items-center rounded-[8px] border transition-colors ${soundOn ? "border-[#2EC5FF]/60 bg-[#2EC5FF]/10 text-[#2EC5FF]" : "border-white/15 bg-[#18212C] text-[#93A1B3] hover:border-white/40 hover:text-white"}`}
             aria-label={soundOn ? "Sound on — tap to mute" : "Sound off — tap to unmute"}
           >
             {soundOn ? (
@@ -650,7 +650,7 @@ export function GameClient({
                 setSoundEnabled(v);
                 if (v) sfx.tap();
               }}
-              className="press grid h-7 w-7 place-items-center rounded-full border border-zinc-700 bg-zinc-900 text-xs"
+              className={`press grid h-9 w-9 shrink-0 place-items-center rounded-[8px] border transition-colors ${soundOn ? "border-[#2EC5FF]/60 bg-[#2EC5FF]/10 text-[#2EC5FF]" : "border-white/15 bg-[#18212C] text-[#93A1B3] hover:border-white/40 hover:text-white"}`}
               aria-label={soundOn ? "Sound on — tap to mute" : "Sound off — tap to unmute"}
               title={soundOn ? "Sound on" : "Sound off"}
             >
@@ -743,7 +743,7 @@ export function GameClient({
             )}
             {mySeat !== null && !view.canStart && (
               <p className="text-sm text-zinc-400">
-                Waiting for the host to start · {view.players.length}/{view.maxPlayers} players
+                {view.players.length >= view.maxPlayers ? "Full — starting…" : `Waiting for opponent · ${view.players.length}/${view.maxPlayers} players`}
               </p>
             )}
             {!signedIn && (

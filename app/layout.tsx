@@ -12,7 +12,7 @@ import "./globals.css";
 import { currentUser } from "@/lib/session";
 import { get as dbGet } from "@/lib/db";
 import { getUserLevel } from "@/lib/leaderboard";
-import { MobileNav } from "@/components/MobileNav";
+import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { HeaderNav } from "@/components/HeaderNav";
 import { BottomNav } from "@/components/BottomNav";
 import { LogoLockup } from "@/components/Logo";
@@ -60,13 +60,39 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <LogoLockup markSize={38} />
             </Link>
 
-            <MobileNav
-              isAdmin={!!user && Number(user.is_admin) === 1}
-              signedIn={!!user}
-              guest={!!user && String(user.username ?? "").startsWith("guest_")}
-              username={String(user?.username ?? "")}
-              avatarKey={avatarKeyForUser(user?.avatar_key, user?.id)}
-            />
+            {/* Mobile header action: notifications + profile (navigation lives in the bottom bar) */}
+            <div className="ml-auto flex items-center gap-2 md:hidden">
+              {user ? (
+                <>
+                  <Link
+                    href="/profile#notifications"
+                    aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+                    className="relative grid h-10 w-10 place-items-center rounded-[8px] border border-white/15 bg-[#18212C] text-[#F5F7FA] transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" aria-hidden>
+                      <path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15Z" strokeLinejoin="round" />
+                      <path d="M10 21a2.2 2.2 0 0 0 4 0" />
+                    </svg>
+                    {unread > 0 && (
+                      <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#2EC5FF] px-1 font-data text-[11px] font-black tabular-nums text-[#0B0F14]">
+                        {unread > 99 ? "99+" : unread}
+                      </span>
+                    )}
+                  </Link>
+                  <Link
+                    href="/profile"
+                    aria-label="Open your profile"
+                    className="grid h-10 w-10 place-items-center overflow-hidden rounded-[8px] border border-white/15 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
+                  >
+                    <PlayerAvatar avatarKey={avatarKeyForUser(user.avatar_key, user.id)} label={`${String(user.username ?? "Player")} avatar`} size={40} />
+                  </Link>
+                </>
+              ) : (
+                <Link href="/login" className="club-matchpoint min-h-10 px-4 text-xs">
+                  Sign in
+                </Link>
+              )}
+            </div>
 
             <HeaderNav
               signedIn={!!user}

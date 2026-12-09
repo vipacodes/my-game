@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { get } from "@/lib/db";
 import { avatarKeyForUser, AVATARS } from "@/lib/avatars";
+import { currentUser } from "@/lib/session";
 import { getPlayerStats } from "@/lib/leaderboard";
 import { badgesFor } from "@/lib/leaderboardMath";
+import { reportUserAction } from "@/app/actions";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { GameIcon } from "@/components/GameIcon";
 
@@ -11,10 +13,14 @@ export const dynamic = "force-dynamic";
 
 export default async function PublicPlayerPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ username: string }>;
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { username } = await params;
+  const sp = await searchParams;
+  const viewer = await currentUser();
   const decoded = decodeURIComponent(username);
   const user = await get<any>(
     "SELECT id, username, display_name, avatar_key, country, trust_badge, created_at FROM users WHERE username=$1",
@@ -130,6 +136,35 @@ export default async function PublicPlayerPage({
           ))}
         </ul>
       </section>
+
+      {viewer && Number(viewer.id) !== userId && (
+        <section aria-labelledby="report-heading" className="rounded-[8px] border border-white/10 bg-[#121821] p-4 sm:p-5">
+          <h2 id="report-heading" className="font-display text-[22px] font-extrabold italic uppercase leading-none text-[#F5F7FA]">
+            Report {displayName}
+          </h2>
+          <p className="mt-1.5 text-sm text-[#93A1B3]">
+            Reports go to the platform admin queue. The NUZEK team can restrict or delete abusive accounts.
+          </p>
+          {sp.reported && (
+            <p role="status" className="mt-3 rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-3.5 py-2.5 text-sm font-semibold text-[#2EC5FF]">
+              Report submitted. Thank you — an admin will review it.
+            </p>
+          )}
+          {typeof sp.error === "string" && (
+            <p role="alert" className="mt-3 rounded-[8px] border border-rose-400/40 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-300">
+              {String(sp.error)}
+            </p>
+          )}
+          <form action={reportUserAction} className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto]">
+            <input type="hidden" name="reported_id" value={userId} />
+            <input type="hidden" name="back" value={`/players/${encodeURIComponent(String(user.username))}`} />
+            <input required name="reason" minLength={10} maxLength={500} placeholder="What happened? (cheating, abuse, spam…)" className="club-field" />
+            <button type="submit" className="min-h-11 rounded-[8px] border border-rose-400/50 bg-rose-500/10 px-4 text-sm font-bold text-rose-200 transition-all hover:bg-rose-500/20 active:translate-y-px">
+              Submit report
+            </button>
+          </form>
+        </section>
+      )}
 
       <p className="text-center text-xs text-[#93A1B3]">
         Points and hours come only from finished, verified matches. Practice play never affects rankings.

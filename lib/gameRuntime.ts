@@ -4,6 +4,7 @@ import { undo as chessUndo } from "./games/chess";
 import { newSeed, Seat } from "./games/types";
 import { ledgerTx, notify, getWallet } from "./engine";
 import { avatarKeyForUser } from "./avatars";
+import { assertNotRestricted } from "./accounts";
 
 /**
  * Room runtime: owns the lifecycle of a first-party match.
@@ -69,6 +70,7 @@ export async function createRoom(input: {
   tournamentId?: number | null;
   practice?: boolean;
 }): Promise<number> {
+  await assertNotRestricted(input.hostId);
   if (!hasGame(input.game)) throw new Error(`Unknown game: ${input.game}`);
   const mod = getGame(input.game);
   if (mod.unavailable) throw new Error(mod.unavailable);
@@ -146,6 +148,7 @@ export async function joinRoom(roomId: number, userId: number): Promise<{ seat: 
   const existing = players.find((p) => Number(p.user_id) === Number(userId));
   if (existing) return { seat: existing.seat };
   if (players.length >= room.max_players) throw new Error("This match is full.");
+  await assertNotRestricted(userId);
 
   // Never strand a joiner in a lobby whose host has left: the host is the
   // first seat (creator) and must be present (heartbeat < 90s) to accept
@@ -497,6 +500,7 @@ export async function sendChat(roomId: number, userId: number, body: string): Pr
   if (!room) throw new Error("Match not found.");
   const p = await get("SELECT 1 FROM game_room_players WHERE room_id=$1 AND user_id=$2", [roomId, userId]);
   if (!p) throw new Error("You are not in this match.");
+  await assertNotRestricted(userId);
   await run("INSERT INTO game_chat (room_id, user_id, body) VALUES ($1,$2,$3)", [roomId, userId, clean]);
 }
 
@@ -747,7 +751,11 @@ export async function rematchRoom(roomId: number, userId: number): Promise<void>
     votes[String(userId)] = now;
 
     const stamps = players.map((p) => Number(votes[String(p.user_id)] ?? 0));
-    const bothVoted = players.length >= 2 && stamps.every((stamp) => stamp > 0);
+    // Practice rooms: the house bot never votes, so the human's single tap
+    // restarts immediately instead of waiting on an opponent who can't act.
+    const bothVoted =
+      Number((room as any).is_practice) === 1 ||
+      (players.length >= 2 && stamps.every((stamp) => stamp > 0));
     if (bothVoted && Math.max(...stamps) - Math.min(...stamps) <= 10_000) {
       const config = JSON.parse(room.config_json || "{}");
       if (room.game === "quiz") {

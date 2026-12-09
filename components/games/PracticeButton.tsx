@@ -60,7 +60,7 @@ export function PracticeDifficultyControl({
           disabled={disabled}
           className={`press cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-bold capitalize transition-colors disabled:opacity-50 ${
             value === d
-              ? "border-amber-400 bg-amber-400/15 text-amber-300"
+              ? "border-[#2EC5FF] bg-[#2EC5FF]/15 text-[#7FE3FF]"
               : "border-[#232E47] bg-[#111726] text-slate-400 hover:border-[#3A4C75] hover:text-white"
           }`}
         >

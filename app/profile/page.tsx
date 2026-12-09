@@ -6,7 +6,8 @@ import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { GameIcon } from "@/components/GameIcon";
 import { getPlayerStats } from "@/lib/leaderboard";
 import { badgesFor } from "@/lib/leaderboardMath";
-import { setAvatarAction } from "@/app/actions";
+import { all } from "@/lib/db";
+import { setAvatarAction, deleteAccountAction } from "@/app/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,8 @@ export default async function ProfilePage({
   const selected = avatarKeyForUser(user.avatar_key, user.id);
   const selectedAvatar = AVATARS.find((avatar) => avatar.key === selected)!;
   const displayName = String(user.display_name ?? user.username ?? "Player");
+  const notifs = (await all("SELECT * FROM notifications WHERE user_id=$1 ORDER BY id DESC LIMIT 15", [Number(user.id)])) as any[];
+  const isGuestAccount = String(user.username ?? "").startsWith("guest_");
   const rankStats = await getPlayerStats(Number(user.id));
   const myGlobal = rankStats.global;
   const myBadges = badgesFor({
@@ -142,6 +145,33 @@ export default async function ProfilePage({
         <div role="alert" className="rounded-[8px] border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{String(params.error)}</div>
       )}
 
+      <section id="notifications" aria-labelledby="notifications-heading" className="nz-card scroll-mt-24 p-4 sm:p-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="club-kicker club-kicker--light">Account updates</p>
+            <h2 id="notifications-heading" className="mt-2 font-display text-[26px] font-extrabold italic uppercase leading-none text-[#F5F7FA]">
+              Notifications
+            </h2>
+          </div>
+          <span className="text-xs font-semibold tabular-nums text-[#F5F7FA]/45">{notifs.length} latest</span>
+        </div>
+        {notifs.length === 0 ? (
+          <p className="mt-3 text-sm text-[#93A1B3]">No notifications yet. Match results, credits and moderation decisions land here.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-white/[0.06]">
+            {notifs.map((n) => (
+              <li key={n.id} className="py-3">
+                <p className="text-sm leading-relaxed text-[#F5F7FA]/85">{String(n.body)}</p>
+                <p className="mt-1 text-[11px] tabular-nums text-[#93A1B3]">
+                  {new Date(n.created_at).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                  {Number(n.is_read) === 0 ? " · unread" : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section aria-labelledby="avatar-picker-heading">
         <div className="club-rule mb-4 flex flex-wrap items-end justify-between gap-3 pt-5">
           <div>
@@ -162,12 +192,12 @@ export default async function ProfilePage({
                   aria-pressed={isSelected}
                   className={`group relative flex min-h-[180px] w-full flex-col items-center justify-center overflow-hidden rounded-[8px] border p-4 text-center transition duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0F14] ${
                     isSelected
-                      ? "border-[#10382b] bg-white/[0.06] shadow-[0_0_0_2px_rgba(16,56,43,0.12)]"
+                      ? "border-[#2EC5FF] bg-white/[0.06] shadow-[0_0_0_2px_rgba(46,197,255,0.25)]"
                       : "border-white/10 bg-[#121821] hover:border-white/20"
                   }`}
                 >
                   <span className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/70 to-transparent" />
-                  <PlayerAvatar avatarKey={avatar.key} userId={Number(user.id)} label={avatar.name} size={84} className={`relative z-10 border-2 ${isSelected ? "border-[#10382b]" : "border-white group-hover:ring-2 group-hover:ring-[#d6cfbe]"}`} />
+                  <PlayerAvatar avatarKey={avatar.key} userId={Number(user.id)} label={avatar.name} size={84} className={`relative z-10 border-2 ${isSelected ? "border-[#2EC5FF]" : "border-white/30 group-hover:ring-2 group-hover:ring-[#2EC5FF]/50"}`} />
                   <span className="relative z-10 mt-3 font-display text-[19px] leading-none text-[#F5F7FA]">{avatar.name}</span>
                   <span className="relative z-10 mt-1 text-[11px] text-[#93A1B3]">{avatar.title}</span>
                   <span className={`relative z-10 mt-3 rounded-full px-3 py-1 text-[10px] font-bold ${isSelected ? "bg-[#18212C] text-[#2EC5FF]" : "bg-[#121821] text-[#93A1B3] group-hover:bg-white/[0.06]"}`}>
@@ -178,6 +208,34 @@ export default async function ProfilePage({
             );
           })}
         </div>
+      </section>
+
+      <section aria-labelledby="danger-heading" className="rounded-[8px] border border-rose-400/40 bg-rose-500/[0.04] p-4 sm:p-5">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-rose-300">Danger zone</p>
+        <h2 id="danger-heading" className="mt-1.5 font-display text-[26px] font-extrabold italic uppercase leading-none text-[#F5F7FA]">
+          Delete account
+        </h2>
+        <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#F5F7FA]/65">
+          Permanently wipes your NUZEK account — profile, wallets, match history, rankings and
+          tournament entries — from the platform database. Opponents in rooms you host are refunded
+          first. This cannot be undone.
+        </p>
+        {Number(user.is_admin) === 1 ? (
+          <p className="mt-3 text-sm font-semibold text-rose-200">Platform owner accounts cannot be deleted from here.</p>
+        ) : (
+          <form action={deleteAccountAction} className="mt-4 grid max-w-xl gap-2.5">
+            {!isGuestAccount && (
+              <input required name="password" type="password" placeholder="Confirm your password" autoComplete="current-password" className="club-field" />
+            )}
+            <label className="flex items-start gap-2.5 text-sm text-[#F5F7FA]/75">
+              <input required type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#FF5C5C]" />
+              <span>I understand my account and data will be permanently deleted.</span>
+            </label>
+            <button type="submit" className="min-h-11 w-fit rounded-[8px] border border-rose-400/60 bg-rose-500/15 px-5 text-sm font-bold text-rose-200 transition-all hover:bg-rose-500/25 active:translate-y-px">
+              Delete my account permanently
+            </button>
+          </form>
+        )}
       </section>
     </div>
   );

@@ -4,6 +4,7 @@ import { currentUser } from "@/lib/session";
 import { GAME_LIST } from "@/lib/games";
 import { listOpenRooms, roomPlayers } from "@/lib/gameRuntime";
 import { getActiveSlides } from "@/lib/slides";
+import { getPlatformAd } from "@/lib/ads";
 import { getGlobalLeaderboard } from "@/lib/leaderboard";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { avatarKeyForUser } from "@/lib/avatars";
@@ -163,9 +164,7 @@ export default async function Home({
     }))
   );
 
-  const wallet = user
-    ? await get<any>("SELECT entry_credits, pending_credits FROM wallets WHERE user_id=$1", [user.id])
-    : null;
+  const platformAd = await getPlatformAd();
 
   const { rows: globalTop } = await getGlobalLeaderboard("all");
 
@@ -356,22 +355,52 @@ export default async function Home({
               </h1>
             </div>
           </div>
-          {wallet ? (
-            <Link
-              href="/wallet"
-              className="flex shrink-0 items-center gap-3 rounded-[8px] border border-white/15 bg-white/[0.06] px-4 py-3 transition-colors hover:bg-white/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
-            >
-              <span className="grid h-10 w-10 place-items-center rounded-lg bg-[#2EC5FF] font-data text-base font-bold text-[#0B0F14]">cr</span>
-              <span>
-                <span className="block text-[11px] font-semibold text-[#f7f4e9]/55">Entry credits</span>
-                <span className="block font-data text-[24px] font-bold leading-none tabular-nums text-[#f7f4e9]">{Number(wallet.entry_credits).toLocaleString()}</span>
-              </span>
-              <span className="ml-1 border-l border-white/15 pl-3 text-xs font-bold text-[#2EC5FF]">Ledger</span>
-            </Link>
-          ) : (
+          {!user && (
             <Link href="/login" className="nz-ghost self-start sm:self-auto">
               Save your player profile
             </Link>
+          )}
+        </section>
+
+        {/* Paid advertisement slot (admin-managed; house placeholder until sold) */}
+        <section
+          aria-label="Advertisement"
+          className="nz-card relative flex flex-wrap items-center gap-3 overflow-hidden px-4 py-3.5 sm:px-5"
+        >
+          <span className="rounded-[4px] border border-white/20 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-[0.18em] text-[#F5F7FA]/50">
+            Ad
+          </span>
+          {platformAd ? (
+            <>
+              {platformAd.imageUrl && (
+                <img src={platformAd.imageUrl} alt="" className="h-10 w-16 shrink-0 rounded-[6px] object-cover" />
+              )}
+              <span className="min-w-[200px] flex-1">
+                <span className="block font-display text-[20px] font-extrabold italic uppercase leading-none text-[#F5F7FA]">{platformAd.title}</span>
+                {platformAd.body && <span className="mt-1 block text-sm text-[#F5F7FA]/65">{platformAd.body}</span>}
+              </span>
+              {platformAd.ctaLabel && platformAd.ctaHref && (
+                <a
+                  href={platformAd.ctaHref}
+                  {...(platformAd.ctaHref.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                  className="club-matchpoint min-h-10 shrink-0 px-4 text-xs uppercase"
+                >
+                  {platformAd.ctaLabel}
+                </a>
+              )}
+            </>
+          ) : (
+            <>
+              <span className="min-w-[200px] flex-1">
+                <span className="block font-display text-[20px] font-extrabold italic uppercase leading-none text-[#F5F7FA]">
+                  Your brand here
+                </span>
+                <span className="mt-1 block text-sm text-[#F5F7FA]/65">Paid advertising space on NUZEK — reach competitive players every day.</span>
+              </span>
+              <a href="mailto:ads@nuzek.games?subject=NUZEK%20advertising%20space" className="nz-ghost min-h-10 shrink-0 text-xs uppercase">
+                Book this space
+              </a>
+            </>
           )}
         </section>
 

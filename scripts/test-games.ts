@@ -13,6 +13,7 @@ import {
   badgesFor,
 } from "../lib/leaderboardMath";
 import { isHostOnline, roomIsJoinable, HOST_ONLINE_WINDOW_MS } from "../lib/presence";
+import { currencyOption, formatCreditValue } from "../lib/currency";
 import {
   wordfrenzy,
   formableWords,
@@ -2332,6 +2333,15 @@ console.log("\n=== WORD FRENZY ===");
   }
   check("submissions after time-up rejected", /time is up/i.test(lateErr), lateErr);
   check("finished state detected", wordfrenzy.isFinished(s2));
+}
+
+// ---------------------------------------------------------------- CURRENCY DISPLAY
+console.log("\n=== CURRENCY ===");
+{
+  check("unknown currency falls back to NGN", currencyOption("XXX").code === "NGN" && currencyOption(null).code === "NGN");
+  check("500 credits = ₦7,500 at reference rate", formatCreditValue(500, "NGN").includes("7,500"));
+  check("500 credits = $5.00", formatCreditValue(500, "USD").includes("5.00"));
+  check("zero balance formats cleanly", formatCreditValue(0, "USD").includes("0.00"));
 }
 
 // ---------------------------------------------------------------- PRESENCE / LOBBY VISIBILITY

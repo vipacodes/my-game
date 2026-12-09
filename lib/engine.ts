@@ -120,6 +120,8 @@ export async function createTournament(input: {
 }
 
 export async function registerTournament(userId: number, tid: number) {
+  const me = (await get<any>("SELECT is_restricted FROM users WHERE id=$1", [userId])) as Row;
+  if (me && Number(me.is_restricted) === 1) throw new Error("Your account is restricted by the NUZEK team.");
   const t = (await get("SELECT * FROM tournaments WHERE id=$1", [tid])) as Row;
   if (!t) throw new Error("Tournament not found.");
   if (!["registration_open", "gathering_players"].includes(t.state)) throw new Error("Registration is closed for this event.");

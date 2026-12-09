@@ -397,3 +397,197 @@ export async function adminMarkPaid(formData: FormData) {
   revalidatePath("/admin");
   redirect("/admin");
 }
+
+/** Self-service account deletion: wipes the user and all their data from Supabase. */
+export async function deleteAccountAction(formData: FormData) {
+  const user = await currentUser();
+  if (!user) redirect("/login?error=Sign+in+to+delete+your+account");
+  const isGuest = String(user.username).startsWith("guest_");
+  try {
+    if (!isGuest) {
+      const password = String(formData.get("password") || "");
+      const fresh = await get<any>("SELECT password_hash FROM users WHERE id=$1", [Number(user.id)]);
+      if (!fresh || !verifyPassword(password, fresh.password_hash)) throw new Error("Password is incorrect.");
+    }
+    const { deleteUserEverywhere } = await import("@/lib/accounts");
+    await deleteUserEverywhere(Number(user.id));
+    const { clearSession } = await import("@/lib/session");
+    await clearSession();
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/profile?error=${encodeURIComponent(e?.message || "Could not delete account")}`);
+    return;
+  }
+  revalidatePath("/", "layout");
+  redirect("/login?deleted=1");
+}
+
+/** Report another player. Landed in the admin moderation queue. */
+export async function reportUserAction(formData: FormData) {
+  const user = await currentUser();
+  if (!user) redirect("/login?error=Sign+in+to+report+a+player");
+  const reportedId = Number(formData.get("reported_id"));
+  const reason = String(formData.get("reason") || "").trim().slice(0, 500);
+  const back = String(formData.get("back") || "/");
+  try {
+    if (!Number.isInteger(reportedId) || reportedId <= 0) throw new Error("Invalid player.");
+    if (reportedId === Number(user.id)) throw new Error("You cannot report yourself.");
+    if (reason.length < 10) throw new Error("Please describe what happened (at least 10 characters).");
+    const target = await get<any>("SELECT username FROM users WHERE id=$1", [reportedId]);
+    if (!target) throw new Error("Player not found.");
+    await run("INSERT INTO user_reports (reporter_id, reported_id, reason) VALUES ($1,$2,$3)", [
+      Number(user.id),
+      reportedId,
+      reason,
+    ]);
+    const admins = (await all("SELECT id FROM users WHERE is_admin=1")) as any[];
+    for (const a of admins) {
+      await engine.notify(Number(a.id), "user_report", `New report against @${target.username}. Review it in Admin.`);
+    }
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`${back.startsWith("/") ? back : "/"}?error=${encodeURIComponent(e?.message || "Could not submit report")}`);
+    return;
+  }
+  redirect(`${back.startsWith("/") ? back : "/"}?reported=1`);
+}
+
+/** Admin: restrict or unrestrict a user (recorded against the report, if any). */
+export async function adminRestrictUserAction(formData: FormData) {
+  const admin = await requireAdmin();
+  const targetId = Number(formData.get("user_id"));
+  const restrict = String(formData.get("restrict") || "1") === "1";
+  const reportId = Number(formData.get("report_id") || 0);
+  try {
+    const target = await get<any>("SELECT * FROM users WHERE id=$1", [targetId]);
+    if (!target) throw new Error("User not found.");
+    if (Number(target.is_admin) === 1) throw new Error("Admin accounts cannot be restricted.");
+    const { setRestricted } = await import("@/lib/accounts");
+    await setRestricted(targetId, restrict, Number(admin.id));
+    if (reportId) {
+      await run("UPDATE user_reports SET status='actioned', action_taken=$1, reviewed_by=$2, reviewed_at=now() WHERE id=$3", [
+        restrict ? "restricted" : "unrestricted",
+        Number(admin.id),
+        reportId,
+      ]);
+    }
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/admin?error=${encodeURIComponent(e?.message || "Restriction failed")}`);
+    return;
+  }
+  revalidatePath("/admin");
+  revalidatePath("/leaderboard");
+  redirect("/admin?saved=moderation");
+}
+
+/** Admin: dismiss a report without action. */
+export async function adminDismissReportAction(formData: FormData) {
+  const admin = await requireAdmin();
+  const reportId = Number(formData.get("report_id"));
+  await run("UPDATE user_reports SET status='dismissed', action_taken='dismissed', reviewed_by=$1, reviewed_at=now() WHERE id=$2 AND status='open'", [
+    Number(admin.id),
+    reportId,
+  ]);
+  revalidatePath("/admin");
+  redirect("/admin?saved=moderation");
+}
+
+/** Admin: delete a reported account entirely (same wipe as self-deletion). */
+export async function adminDeleteUserAction(formData: FormData) {
+  const admin = await requireAdmin();
+  const targetId = Number(formData.get("user_id"));
+  const reportId = Number(formData.get("report_id") || 0);
+  try {
+    if (targetId === Number(admin.id)) throw new Error("You cannot delete your own admin account here.");
+    const target = await get<any>("SELECT username FROM users WHERE id=$1", [targetId]);
+    if (!target) throw new Error("User not found.");
+    const { deleteUserEverywhere } = await import("@/lib/accounts");
+    await deleteUserEverywhere(targetId);
+    if (reportId) {
+      // Reporter may be gone with the wipe if targets overlapped; best-effort.
+      await run("UPDATE user_reports SET status='actioned', action_taken='account deleted', reviewed_by=$1, reviewed_at=now() WHERE id=$2", [
+        Number(admin.id),
+        reportId,
+      ]).catch(() => {});
+    }
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/admin?error=${encodeURIComponent(e?.message || "Deletion failed")}`);
+    return;
+  }
+  revalidatePath("/admin");
+  revalidatePath("/leaderboard");
+  revalidatePath("/");
+  redirect("/admin?saved=moderation");
+}
+
+/** Transfer Entry Credits to a friend by username (atomic ledger both sides). */
+export async function transferCreditsAction(formData: FormData) {
+  const user = await currentUser();
+  if (!user) redirect("/login?error=Sign+in+to+send+credits");
+  const targetName = String(formData.get("username") || "").trim().replace(/^@/, "").toLowerCase();
+  const amount = Math.floor(Number(formData.get("amount")));
+  try {
+    if (!targetName) throw new Error("Enter your friend's username.");
+    if (!Number.isInteger(amount) || amount <= 0) throw new Error("Enter a positive whole number of credits.");
+    const target = await get<any>("SELECT id, username, display_name FROM users WHERE lower(username)=$1", [targetName]);
+    if (!target) throw new Error(`No player found with username @${targetName}.`);
+    if (Number(target.id) === Number(user.id)) throw new Error("You cannot send credits to yourself.");
+    if (String(target.username).startsWith("guest_") || target.username === "practice_bot")
+      throw new Error("Credits can only be sent to registered players.");
+    const targetRestricted = await get<any>("SELECT is_restricted FROM users WHERE id=$1", [Number(target.id)]);
+    if (targetRestricted && Number(targetRestricted.is_restricted) === 1) throw new Error("That player's account is restricted and cannot receive credits.");
+
+    const wallet = await engine.getWallet(Number(user.id));
+    let remaining = amount;
+    const fromEntry = Math.min(Number(wallet.entry_credits ?? 0), remaining);
+    const ref = `transfer-${Date.now()}-${Number(user.id)}-${Number(target.id)}`;
+    if (fromEntry > 0) {
+      await engine.ledgerTx(Number(user.id), "entry_credits", "transfer_out", fromEntry, "debit", ref, `Sent to @${target.username}`);
+      remaining -= fromEntry;
+    }
+    if (remaining > 0) {
+      await engine.ledgerTx(Number(user.id), "pending_credits", "transfer_out", remaining, "debit", `${ref}-p`, `Sent to @${target.username}`);
+    }
+    await engine.ledgerTx(Number(target.id), "entry_credits", "transfer_in", amount, "credit", ref, `Received from @${user.username}`);
+    await engine.notify(Number(target.id), "credits_received", `@${user.username} sent you ${amount} credits.`);
+    await engine.notify(Number(user.id), "credits_sent", `You sent ${amount} credits to @${target.username}.`);
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/wallet?error=${encodeURIComponent(e?.message || "Transfer failed")}`);
+    return;
+  }
+  revalidatePath("/wallet");
+  redirect("/wallet?sent=1");
+}
+
+/** Admin: save the homepage advertisement slot (single row). */
+export async function adminSaveAdAction(formData: FormData) {
+  await requireAdmin();
+  const title = String(formData.get("title") || "").trim().slice(0, 120);
+  const body = String(formData.get("body") || "").trim().slice(0, 280);
+  const imageUrl = String(formData.get("image_url") || "").trim().slice(0, 400);
+  const ctaLabel = String(formData.get("cta_label") || "").trim().slice(0, 60);
+  const ctaHref = String(formData.get("cta_href") || "").trim().slice(0, 400);
+  const isActive = formData.get("is_active") ? 1 : 0;
+  if (ctaHref && !ctaHref.startsWith("/") && !ctaHref.startsWith("https://") && !ctaHref.startsWith("mailto:")) {
+    redirect("/admin?error=" + encodeURIComponent("Ad link must be a site path, https URL, or mailto."));
+    return;
+  }
+  const existing = await get<any>("SELECT id FROM platform_ads ORDER BY id ASC LIMIT 1");
+  if (existing) {
+    await run(
+      "UPDATE platform_ads SET title=$1, body=$2, image_url=$3, cta_label=$4, cta_href=$5, is_active=$6, updated_at=now() WHERE id=$7",
+      [title, body, imageUrl, ctaLabel, ctaHref, isActive, Number(existing.id)]
+    );
+  } else {
+    await run(
+      "INSERT INTO platform_ads (title, body, image_url, cta_label, cta_href, is_active) VALUES ($1,$2,$3,$4,$5,$6)",
+      [title, body, imageUrl, ctaLabel, ctaHref, isActive]
+    );
+  }
+  revalidatePath("/admin");
+  revalidatePath("/");
+  redirect("/admin?saved=ad");
+}

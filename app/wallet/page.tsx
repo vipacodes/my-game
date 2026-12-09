@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { get, all } from "@/lib/db";
 import { currentUser } from "@/lib/session";
+import { CurrencySelect } from "@/components/CurrencySelect";
+import { currencyOption, formatCreditValue } from "@/lib/currency";
+import { transferCreditsAction } from "@/app/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -35,18 +39,20 @@ function formatStamp(value: unknown): string {
   return d.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-function visibleNotice(body: unknown): string {
-  // Existing account notices may predate the removal of the old credit boilerplate.
-  return String(body ?? "").replace(/\s*\(no cash value\)/gi, "").trim();
-}
-
-export default async function WalletPage() {
+export default async function WalletPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   const user = await currentUser();
   if (!user) redirect("/login?error=Sign+in+to+view+wallet");
+  const sp = await searchParams;
+  const currencyCode = (await cookies()).get("nuzek_currency")?.value || "NGN";
+  const currency = currencyOption(currencyCode);
 
   const w = (await get("SELECT * FROM wallets WHERE user_id=$1", [user.id])) as any;
   const ledger = (await all("SELECT * FROM ledger_entries WHERE user_id=$1 ORDER BY id DESC LIMIT 40", [user.id])) as any[];
-  const notifs = (await all("SELECT * FROM notifications WHERE user_id=$1 ORDER BY id DESC LIMIT 12", [user.id])) as any[];
+  const entryCredits = Number(w?.entry_credits ?? 0);
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
@@ -67,9 +73,18 @@ export default async function WalletPage() {
               <span className="grid h-9 w-9 place-items-center rounded-md bg-[#2EC5FF] font-data text-base font-bold text-[#0B0F14]">cr</span>
             </div>
             <p className="mt-3 font-data text-[52px] font-bold leading-none tabular-nums text-[#f7f4e9] sm:text-[60px]">
-              {Number(w?.entry_credits ?? 0).toLocaleString()} <span className="font-sans text-[16px] font-semibold text-[#f7f4e9]/55">credits</span>
+              {entryCredits.toLocaleString()} <span className="font-sans text-[16px] font-semibold text-[#f7f4e9]/55">credits</span>
             </p>
-            <p className="mt-2 max-w-sm text-xs leading-relaxed text-[#f7f4e9]/60">Used for 1v1 match and tournament entries.</p>
+            <p className="mt-1.5 font-data text-lg font-bold tabular-nums text-[#2EC5FF]">
+              ≈ {formatCreditValue(entryCredits, currency.code)}
+              <span className="ml-2 align-middle font-sans text-[10px] font-semibold uppercase tracking-wider text-[#f7f4e9]/40">
+                indicative · virtual credits have no cash value
+              </span>
+            </p>
+            <div className="mt-2.5">
+              <CurrencySelect value={currency.code} />
+            </div>
+            <p className="mt-2 max-w-sm text-xs leading-relaxed text-[#f7f4e9]/60">Used for 1v1 match and tournament entries. Pending credits can also be sent.</p>
           </div>
           <div className="mt-5 flex flex-wrap gap-2.5">
             <Link href="/games" className="club-matchpoint min-h-10 px-4 text-xs">Find a match</Link>
@@ -92,12 +107,33 @@ export default async function WalletPage() {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      {typeof sp.error === "string" && (
+        <div role="alert" className="rounded-[8px] border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{String(sp.error)}</div>
+      )}
+      {sp.sent && (
+        <div role="status" className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
+          Credits sent. They are in your friend&apos;s wallet now.
+        </div>
+      )}
+
+      <section className="club-card p-5">
+        <h2 className="font-display text-[27px] leading-none text-[#F5F7FA]">Send credits to a friend</h2>
+        <p className="mt-1.5 max-w-xl text-sm text-[#93A1B3]">
+          Deducted from your Entry Credits first, then Pending Credits. Your friend is notified instantly.
+        </p>
+        <form action={transferCreditsAction} className="mt-4 grid gap-2 sm:grid-cols-[1fr_160px_auto]">
+          <input required name="username" placeholder="Friend's username (e.g. tunde_pro)" autoComplete="off" className="club-field" />
+          <input required name="amount" type="number" min="1" step="1" placeholder="Amount (credits)" className="club-field" />
+          <button type="submit" className="club-matchpoint min-h-11 px-5 text-sm">Send credits</button>
+        </form>
+      </section>
+
+      <div className="space-y-5">
         <section className="club-card overflow-hidden">
           <div className="club-rule flex flex-wrap items-end justify-between gap-2 px-4 py-4 sm:px-5">
             <div>
-              <h2 className="font-display text-[27px] leading-none text-[#F5F7FA]">Activity</h2>
-              <p className="mt-1 text-xs text-[#93A1B3]">A read-only record of changes to your virtual balances.</p>
+              <h2 className="font-display text-[27px] leading-none text-[#F5F7FA]">Transactions</h2>
+              <p className="mt-1 text-xs text-[#93A1B3]">Every credit movement on your account, newest first.</p>
             </div>
             <span className="text-[11px] font-semibold text-[#93A1B3]">Latest 40 entries</span>
           </div>
@@ -106,7 +142,7 @@ export default async function WalletPage() {
           ) : (
             <>
               <div className="hidden grid-cols-[minmax(0,1fr)_100px_120px] gap-3 border-b border-white/10 bg-[#121821]/70 px-5 py-2.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#93A1B3] sm:grid">
-                <span>Activity</span><span>Type</span><span className="text-right">Change</span>
+                <span>Transaction</span><span>Type</span><span className="text-right">Change</span>
               </div>
               <ul className="max-h-[560px] divide-y divide-white/[0.06] overflow-y-auto">
                 {ledger.map((e) => {
@@ -134,25 +170,6 @@ export default async function WalletPage() {
                 })}
               </ul>
             </>
-          )}
-        </section>
-
-        <section className="club-card flex flex-col overflow-hidden">
-          <div className="club-rule px-4 py-4 sm:px-5">
-            <h2 className="font-display text-[27px] leading-none text-[#F5F7FA]">Notices</h2>
-            <p className="mt-1 text-xs text-[#93A1B3]">Updates about your account and results.</p>
-          </div>
-          {notifs.length === 0 ? (
-            <p className="px-5 py-10 text-center text-sm text-[#93A1B3]">No notices yet.</p>
-          ) : (
-            <ul className="divide-y divide-white/[0.06]">
-              {notifs.map((n) => (
-                <li key={n.id} className="px-4 py-3.5 sm:px-5">
-                  <p className="text-sm leading-relaxed text-[#93A1B3]">{visibleNotice(n.body)}</p>
-                  <p className="mt-1.5 text-[11px] text-[#93A1B3]">{formatStamp(n.created_at)}</p>
-                </li>
-              ))}
-            </ul>
           )}
         </section>
       </div>

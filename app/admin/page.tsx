@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { all } from "@/lib/db";
+import { all, get } from "@/lib/db";
 import { currentUser } from "@/lib/session";
-import { adminFinalize, adminSettle, adminMarkPaid, adminSettleRoomAction, adminAdjustPointsAction, adminApproveTournamentAction, adminRejectTournamentAction } from "../actions";
+import { adminFinalize, adminSettle, adminMarkPaid, adminSettleRoomAction, adminAdjustPointsAction, adminApproveTournamentAction, adminRejectTournamentAction, adminRestrictUserAction, adminDismissReportAction, adminDeleteUserAction, adminSaveAdAction } from "../actions";
 import { listOpenRooms, roomPlayers } from "@/lib/gameRuntime";
 import { getGlobalLeaderboard } from "@/lib/leaderboard";
 import { GAME_LIST } from "@/lib/games";
@@ -51,6 +51,18 @@ export default async function AdminPage({
      JOIN games g ON g.id=t.game_id JOIN users u ON u.id=t.host_id
      WHERE t.state='pending_approval' ORDER BY t.id ASC`
   )) as any[];
+
+  const openReports = (await all(
+    `SELECT r.*, ru.username AS reporter_name, tu.username AS reported_name, tu.is_restricted AS reported_restricted
+     FROM user_reports r JOIN users ru ON ru.id=r.reporter_id JOIN users tu ON tu.id=r.reported_id
+     WHERE r.status='open' ORDER BY r.id ASC LIMIT 50`
+  ).catch(() => [])) as any[];
+  const managedUsers = (await all(
+    `SELECT u.id, u.username, u.display_name, u.is_admin, u.is_restricted, u.created_at,
+            (SELECT COUNT(*) FROM game_room_players p JOIN game_rooms rm ON rm.id=p.room_id WHERE p.user_id=u.id AND rm.state='finished' AND rm.is_practice=0) AS matches
+     FROM users u ORDER BY u.id DESC LIMIT 100`
+  ).catch(() => [])) as any[];
+  const platformAd = (await get<any>("SELECT * FROM platform_ads ORDER BY id ASC LIMIT 1").catch(() => null)) as any;
 
   const topGlobal = (await getGlobalLeaderboard("all")).rows.slice(0, 15);
   let adjustments: any[] = [];
@@ -121,6 +133,118 @@ export default async function AdminPage({
             ))}
           </ul>
         )}
+      </section>
+
+      {/* Moderation: reports */}
+      <section className="club-card overflow-hidden">
+        <div className="club-rule px-5 py-4">
+          <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Player reports</h2>
+          <p className="mt-1 text-xs text-[#93A1B3]">Restrict stops hosting/joining/registering/chatting. Deletion wipes the account completely.</p>
+        </div>
+        {openReports.length === 0 ? (
+          <p className="px-5 py-8 text-center text-sm text-[#93A1B3]">No open reports.</p>
+        ) : (
+          <ul className="divide-y divide-white/[0.06]">
+            {openReports.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+                <div className="min-w-[240px] flex-1">
+                  <p className="text-sm font-bold text-[#F5F7FA]">
+                    @{r.reported_name}
+                    {Number(r.reported_restricted) === 1 && <span className="ml-2 rounded border border-rose-400/50 px-1.5 py-0.5 text-[10px] font-black text-rose-300">RESTRICTED</span>}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#93A1B3]">
+                    by @{r.reporter_name} · {new Date(r.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                  </p>
+                  <p className="mt-1 max-w-xl text-sm text-[#F5F7FA]/80">“{r.reason}”</p>
+                </div>
+                <form action={adminRestrictUserAction} className="flex gap-1.5">
+                  <input type="hidden" name="user_id" value={r.reported_id} />
+                  <input type="hidden" name="report_id" value={r.id} />
+                  <input type="hidden" name="restrict" value={Number(r.reported_restricted) === 1 ? "0" : "1"} />
+                  <button className="club-ghost px-3 py-1.5 text-xs">{Number(r.reported_restricted) === 1 ? "Lift restriction" : "Restrict user"}</button>
+                </form>
+                <form action={adminDeleteUserAction}>
+                  <input type="hidden" name="user_id" value={r.reported_id} />
+                  <input type="hidden" name="report_id" value={r.id} />
+                  <button className="rounded-[8px] border border-rose-400/50 px-3 py-1.5 text-xs font-bold text-rose-300 transition-colors hover:bg-rose-500/10">Delete account</button>
+                </form>
+                <form action={adminDismissReportAction}>
+                  <input type="hidden" name="report_id" value={r.id} />
+                  <button className="club-ghost px-3 py-1.5 text-xs">Dismiss</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* User management */}
+      <section className="club-card overflow-hidden">
+        <div className="club-rule px-5 py-4">
+          <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Users</h2>
+          <p className="mt-1 text-xs text-[#93A1B3]">Latest 100 accounts. Restricting blocks hosting, joining, tournament registration and chat.</p>
+        </div>
+        <ul className="divide-y divide-white/[0.06]">
+          {managedUsers.map((u) => (
+            <li key={u.id} className="flex flex-wrap items-center gap-2.5 px-5 py-2.5 text-sm">
+              <span className="min-w-[180px] flex-1">
+                <span className="font-bold text-[#F5F7FA]">@{u.username}</span>{" "}
+                <span className="text-xs tabular-nums text-[#93A1B3]">
+                  {u.display_name} · {Number(u.matches ?? 0)} matches{Number(u.is_admin) === 1 ? " · ADMIN" : ""}
+                </span>
+                {Number(u.is_restricted) === 1 && <span className="ml-2 rounded border border-rose-400/50 px-1.5 py-0.5 text-[10px] font-black text-rose-300">RESTRICTED</span>}
+              </span>
+              {Number(u.is_admin) !== 1 && (
+                <>
+                  <form action={adminRestrictUserAction}>
+                    <input type="hidden" name="user_id" value={u.id} />
+                    <input type="hidden" name="restrict" value={Number(u.is_restricted) === 1 ? "0" : "1"} />
+                    <button className="club-ghost px-3 py-1.5 text-xs">{Number(u.is_restricted) === 1 ? "Unrestrict" : "Restrict"}</button>
+                  </form>
+                  <form action={adminDeleteUserAction}>
+                    <input type="hidden" name="user_id" value={u.id} />
+                    <button className="rounded-[8px] border border-rose-400/50 px-3 py-1.5 text-xs font-bold text-rose-300 transition-colors hover:bg-rose-500/10">Delete</button>
+                  </form>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Homepage advertisement slot */}
+      <section className="club-card p-5">
+        <div className="club-rule mb-4 pb-3">
+          <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Homepage advertisement</h2>
+          <p className="mt-1 text-xs text-[#93A1B3]">Paid slot shown above the slideshow. Leave inactive to show the house placeholder.</p>
+        </div>
+        <form action={adminSaveAdAction} className="grid gap-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Advertiser / headline</span>
+            <input name="title" defaultValue={platformAd?.title ?? ""} className="club-field" placeholder="e.g. Turbo Energy Drink" maxLength={120} />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Button label</span>
+            <input name="cta_label" defaultValue={platformAd?.cta_label ?? ""} className="club-field" placeholder="Visit sponsor" maxLength={60} />
+          </label>
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Line</span>
+            <input name="body" defaultValue={platformAd?.body ?? ""} className="club-field" placeholder="Short advert copy" maxLength={280} />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Button link</span>
+            <input name="cta_href" defaultValue={platformAd?.cta_href ?? ""} className="club-field" placeholder="/tournaments or https://…" maxLength={400} />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Image URL (optional)</span>
+            <input name="image_url" defaultValue={platformAd?.image_url ?? ""} className="club-field" placeholder="/games/wordfrenzy.jpg" maxLength={400} />
+          </label>
+          <label className="flex items-center gap-2 text-sm font-semibold text-[#F5F7FA]/80 sm:col-span-2">
+            <input type="checkbox" name="is_active" value="1" defaultChecked={Number(platformAd?.is_active ?? 0) === 1} className="h-4 w-4 accent-[#2EC5FF]" />
+            Show advertisement on homepage
+          </label>
+          <button type="submit" className="club-solid w-fit px-4 py-2 text-sm">Save advertisement</button>
+        </form>
       </section>
 
       {/* Game room settlement */}

@@ -68,9 +68,9 @@ export function HeaderNav({
             </Link>
           )}
           <Link
-            href="/wallet"
+            href="/profile#notifications"
             aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
-            title="Notifications in your wallet"
+            title="Your notifications"
             className="relative grid h-9 w-9 place-items-center rounded-lg border border-white/15 bg-white/[0.06] text-[#f7f4e9]/80 transition-colors hover:border-[#2EC5FF]/60 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
           >
             <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" aria-hidden>
