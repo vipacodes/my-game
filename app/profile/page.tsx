@@ -6,9 +6,11 @@ import { AVATARS, avatarKeyForUser } from "@/lib/avatars";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { GameIcon } from "@/components/GameIcon";
 import { getPlayerStats } from "@/lib/leaderboard";
-import { earnedAchievements, levelProgress, pointsForLevel } from "@/lib/achievements";
+import { earnedAchievements, levelProgress, pointsForLevel, recordAndGetUnlocks } from "@/lib/achievements";
 import { getFollowCounts, getFollowers, getFollowing, getRecentMatches } from "@/lib/profileData";
-import { setAvatarAction, deleteAccountAction, updateProfileAction } from "@/app/actions";
+import { AchievementGrid } from "@/components/AchievementGrid";
+import { EditProfileButton } from "@/components/EditProfileModal";
+import { setAvatarAction, deleteAccountAction } from "@/app/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -114,7 +116,8 @@ export default async function ProfilePage({
     gamesPlayed: myGlobal?.gamesPlayed ?? 0,
     hours: myGlobal?.hours ?? 0,
   };
-  const achievements = earnedAchievements(stats);
+  const unlockDates = await recordAndGetUnlocks(Number(user.id), stats);
+  const achievements = earnedAchievements(stats).map((a) => ({ ...a, earnedAt: unlockDates[a.id] ?? null }));
   const earnedOnly = achievements.filter((a) => a.earned);
   const progress = levelProgress(stats.points, stats.level);
   const nextLevelPoints = pointsForLevel(stats.level + 1);
@@ -157,10 +160,10 @@ export default async function ProfilePage({
             "radial-gradient(70% 120% at 85% 0%, rgba(124,58,237,0.35), transparent 60%), radial-gradient(50% 100% at 10% 0%, rgba(46,197,255,0.20), transparent 55%), linear-gradient(120deg, #121821 0%, #0B0F14 100%)",
         }}
       >
-        <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+        <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:gap-6 sm:text-left">
           <div className="relative shrink-0">
             <div className="rounded-full bg-gradient-to-tr from-[#2EC5FF] via-[#7C3AED] to-[#D7FF3F] p-[3px]">
-              <PlayerAvatar avatarKey={selected} userId={Number(user.id)} label={`${selectedAvatar.name} avatar`} size={104} className="border-4 border-[#0B0F14]" />
+              <PlayerAvatar avatarKey={selected} userId={Number(user.id)} label={`${selectedAvatar.name} avatar`} size={128} className="border-4 border-[#0B0F14]" />
             </div>
             <span
               aria-hidden
@@ -178,7 +181,7 @@ export default async function ProfilePage({
           </div>
 
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
               <h1 className="truncate font-display text-[36px] font-extrabold italic leading-none text-[#F5F7FA] sm:text-[44px]">{displayName}</h1>
               {verified && (
                 <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0 text-[#2EC5FF]" fill="currentColor" aria-label="Verified player" role="img">
@@ -195,7 +198,7 @@ export default async function ProfilePage({
             <p className="mt-1.5 text-sm text-[#F5F7FA]/70">
               @{username} · {bio}
             </p>
-            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-[#F5F7FA]/55">
+            <p className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs font-semibold text-[#F5F7FA]/55 sm:justify-start">
               <span>{onlineNow ? <span className="text-[#3DDC84]">● Online now</span> : "Offline"}</span>
               {country && <span>{country}</span>}
               {joined && <span>Joined {joined}</span>}
@@ -203,18 +206,26 @@ export default async function ProfilePage({
             </p>
           </div>
 
-          <a href="#edit-profile" className="club-matchpoint min-h-11 shrink-0 px-5 text-sm uppercase">
+          <EditProfileButton
+            displayName={displayName}
+            country={country}
+            bio={String(fresh?.bio ?? "")}
+            className="club-matchpoint min-h-12 w-full shrink-0 px-5 text-sm uppercase sm:w-auto"
+          >
             ✎ Edit profile
-          </a>
+          </EditProfileButton>
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-[8px] border border-white/10 bg-white/[0.06] sm:grid-cols-5">
-          {statRow.map(([label, value, icon, tone]) => (
-            <div key={label} className="flex items-center gap-3 bg-[#0E141E]/90 px-4 py-3.5">
+          {statRow.map(([label, value, icon, tone], i) => (
+            <div
+              key={label}
+              className={`flex items-center gap-3 bg-[#0E141E]/90 px-4 py-4 ${i === 0 ? "col-span-2 justify-center sm:col-span-1 sm:justify-start" : ""}`}
+            >
               <span className={tone}><StatIcon kind={icon} /></span>
               <span className="min-w-0">
-                <span className="block font-data text-[22px] font-black leading-none tabular-nums text-[#F5F7FA]">{value}</span>
-                <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-wider text-[#F5F7FA]/45">{label}</span>
+                <span className="block font-data text-[26px] font-black leading-none tabular-nums text-[#F5F7FA]">{value}</span>
+                <span className="mt-1 block text-[11px] font-semibold uppercase tracking-wider text-[#F5F7FA]/50">{label}</span>
               </span>
             </div>
           ))}
@@ -246,7 +257,9 @@ export default async function ProfilePage({
               <section className="nz-card p-4 sm:p-5" aria-labelledby="about-heading">
                 <div className="flex items-center justify-between gap-2">
                   <h2 id="about-heading" className="font-display text-[20px] font-bold italic uppercase text-[#F5F7FA]">About me</h2>
-                  <a href="#edit-profile" className="nz-ghost min-h-8 px-2.5 py-1 text-[11px]">Edit</a>
+                  <EditProfileButton displayName={displayName} country={country} bio={String(fresh?.bio ?? "")} className="nz-ghost min-h-9 px-3 py-1.5 text-[11px]">
+                    Edit
+                  </EditProfileButton>
                 </div>
                 <p className="mt-2 text-sm leading-relaxed text-[#F5F7FA]/75">{bio}</p>
                 <p className="mt-2 text-xs font-bold text-[#2EC5FF]">
@@ -269,12 +282,17 @@ export default async function ProfilePage({
                           type="submit"
                           aria-label={isSelected ? `${avatar.name} — selected` : `Choose ${avatar.name}`}
                           aria-pressed={isSelected}
-                          className={`flex w-full flex-col items-center gap-1 rounded-[8px] border p-2 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] ${
+                          className={`flex min-h-[118px] w-full flex-col items-center justify-center gap-1.5 rounded-[8px] border p-2.5 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] ${
                             isSelected ? "border-[#2EC5FF] bg-[#2EC5FF]/10" : "border-white/10 bg-white/[0.03] hover:border-white/30"
                           }`}
                         >
-                          <PlayerAvatar avatarKey={avatar.key} userId={Number(user.id)} label={avatar.name} size={48} />
-                          <span className="max-w-full truncate text-[10px] font-bold text-[#F5F7FA]/80">{avatar.name}</span>
+                          <PlayerAvatar avatarKey={avatar.key} userId={Number(user.id)} label={avatar.name} size={60} />
+                          <span className="max-w-full truncate text-[11px] font-bold text-[#F5F7FA]/85">{avatar.name}</span>
+                          {isSelected ? (
+                            <span className="rounded-full bg-[#2EC5FF] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#0B0F14]">Equipped</span>
+                          ) : (
+                            <span className="text-[10px] font-semibold text-[#93A1B3]">Cosmetic · free</span>
+                          )}
                         </button>
                       </form>
                     );
@@ -290,12 +308,15 @@ export default async function ProfilePage({
                     {stats.points.toLocaleString()} / {nextLevelPoints.toLocaleString()} XP
                   </span>
                 </div>
-                <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label={`Level ${stats.level} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+                <div className="mt-3 h-3.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label={`Level ${stats.level} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
                   <div className="h-full rounded-full bg-gradient-to-r from-[#2EC5FF] to-[#D7FF3F]" style={{ width: `${Math.round(progress * 100)}%` }} />
                 </div>
-                <p className="mt-2 text-xs text-[#93A1B3]">
-                  {stats.level >= 1 ? `${Math.max(0, nextLevelPoints - stats.points).toLocaleString()} XP to Level ${stats.level + 1}` : ""}
-                </p>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-[#93A1B3]">
+                    {Math.max(0, nextLevelPoints - stats.points).toLocaleString()} XP to Level {stats.level + 1}
+                  </p>
+                  <span className="font-data text-sm font-black tabular-nums text-[#2EC5FF]">{Math.round(progress * 100)}%</span>
+                </div>
               </section>
             </div>
 
@@ -310,10 +331,12 @@ export default async function ProfilePage({
                 ) : (
                   <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {earnedOnly.slice(0, 8).map((a) => (
-                      <li key={a.id} className="flex flex-col items-center gap-1 rounded-[8px] border border-[#F5C542]/30 bg-[#F5C542]/[0.06] px-2 py-3 text-center">
+                      <li key={a.id} className="flex flex-col items-center gap-1.5 rounded-[8px] border border-[#F5C542]/30 bg-[#F5C542]/[0.06] px-2 py-3.5 text-center">
                         <span className="text-[#F5C542]"><AchIcon id={a.id} /></span>
                         <span className="text-xs font-bold leading-tight text-[#F5F7FA]">{a.label}</span>
-                        <span className="text-[10px] text-[#F5F7FA]/45">Earned</span>
+                        <span className="text-[10px] text-[#F5F7FA]/50">
+                          {a.earnedAt ? new Date(a.earnedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "Earned"}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -331,10 +354,10 @@ export default async function ProfilePage({
                   <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {favourites.map(({ slug, name, row }) => (
                       <li key={slug}>
-                        <Link href={`/leaderboard?game=${encodeURIComponent(slug)}`} className="group flex flex-col items-center gap-1.5 rounded-[8px] border border-white/10 bg-white/[0.03] px-2 py-3 text-center transition-colors hover:border-[#2EC5FF]/60">
-                          <img src={`/games/${slug}.jpg`} alt="" className="h-14 w-14 rounded-[8px] object-cover transition-transform group-hover:scale-105" />
-                          <span className="text-xs font-bold text-[#F5F7FA]">{name}</span>
-                          <span className="text-[10px] tabular-nums text-[#93A1B3]">{row!.points.toLocaleString()} pts · Lv {row!.level}</span>
+                        <Link href={`/leaderboard?game=${encodeURIComponent(slug)}`} className="group flex h-full flex-col overflow-hidden rounded-[8px] border border-white/10 bg-white/[0.03] text-center transition-colors hover:border-[#2EC5FF]/60">
+                          <img src={`/games/${slug}.jpg`} alt="" className="h-20 w-full object-cover transition-transform group-hover:scale-105" />
+                          <span className="px-2 pt-2 text-xs font-bold text-[#F5F7FA]">{name}</span>
+                          <span className="px-2 pb-2.5 text-[11px] font-semibold tabular-nums text-[#93A1B3]">{row!.points.toLocaleString()} pts · Lv {row!.level}</span>
                         </Link>
                       </li>
                     ))}
@@ -390,26 +413,45 @@ export default async function ProfilePage({
                 </div>
               ))}
             </div>
-            <ul className="mt-4 divide-y divide-white/[0.06] rounded-[8px] border border-white/10">
+            <ul className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
               {rankStats.perGame.map(({ slug, name, row }) => (
                 <li key={slug}>
-                  <Link href={`/leaderboard?game=${encodeURIComponent(slug)}`} className="flex items-center gap-3 px-3.5 py-2.5 transition-colors hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2EC5FF]">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[8px] bg-white/[0.06] text-[#2EC5FF]">
-                      <GameIcon slug={slug} className="h-4.5 w-4.5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-bold text-[#F5F7FA]">{name}</span>
-                      <span className="block text-xs tabular-nums text-[#F5F7FA]/50">
-                        {row ? `${row.points.toLocaleString()} pts · ${row.wins}W / ${row.matches}M` : "No verified matches yet"}
+                  <Link
+                    href={`/leaderboard?game=${encodeURIComponent(slug)}`}
+                    className="flex h-full flex-col gap-2.5 rounded-[8px] border border-white/10 bg-white/[0.03] p-3.5 transition-colors hover:border-[#2EC5FF]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[8px] bg-white/[0.06] text-[#2EC5FF]">
+                        <GameIcon slug={slug} className="h-5 w-5" />
                       </span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-bold text-[#F5F7FA]">{name}</span>
+                      {row ? (
+                        <span className="shrink-0 rounded-md border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-2 py-0.5 font-data text-sm font-bold tabular-nums text-[#2EC5FF]">Lv {row.level}</span>
+                      ) : (
+                        <span className="shrink-0 text-[11px] font-semibold text-[#F5F7FA]/40">Unranked</span>
+                      )}
                     </span>
                     {row ? (
-                      <span className="shrink-0 text-right">
-                        <span className="rounded-md border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-2 py-0.5 font-data text-sm font-bold tabular-nums text-[#2EC5FF]">Lv {row.level}</span>
-                        <span className="block text-[11px] font-semibold tabular-nums text-[#F5F7FA]/50">Rank #{row.rank}</span>
-                      </span>
+                      <>
+                        <span className="flex items-baseline gap-2">
+                          <span className="font-data text-[26px] font-black leading-none tabular-nums text-[#F5F7FA]">{row.points.toLocaleString()}</span>
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#93A1B3]">points · rank #{row.rank}</span>
+                        </span>
+                        <span className="grid grid-cols-3 gap-1.5 text-center">
+                          {[
+                            ["Wins", row.wins],
+                            ["Matches", row.matches],
+                            ["Win rate", `${row.winRate}%`],
+                          ].map(([label, value]) => (
+                            <span key={label} className="rounded-[6px] bg-white/[0.04] px-1 py-1.5">
+                              <span className="block font-data text-sm font-bold tabular-nums text-[#F5F7FA]">{value}</span>
+                              <span className="block text-[9px] font-semibold uppercase tracking-wider text-[#93A1B3]">{label}</span>
+                            </span>
+                          ))}
+                        </span>
+                      </>
                     ) : (
-                      <span className="shrink-0 text-xs font-semibold text-[#F5F7FA]/40">Unranked</span>
+                      <span className="text-xs text-[#93A1B3]">No verified matches yet — play one to get ranked.</span>
                     )}
                   </Link>
                 </li>
@@ -428,23 +470,10 @@ export default async function ProfilePage({
             </h2>
             <span className="text-xs font-semibold text-[#93A1B3]">Earned from verified play only</span>
           </div>
-          <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-            {achievements.map((a) => (
-              <li
-                key={a.id}
-                className={`flex flex-col items-center gap-1.5 rounded-[8px] border px-3 py-4 text-center ${
-                  a.earned ? "border-[#F5C542]/40 bg-[#F5C542]/[0.06]" : "border-white/[0.08] bg-white/[0.02] opacity-55"
-                }`}
-              >
-                <span className={a.earned ? "text-[#F5C542]" : "text-[#93A1B3]"}><AchIcon id={a.id} /></span>
-                <span className="text-sm font-bold leading-tight text-[#F5F7FA]">{a.label}</span>
-                <span className="text-[11px] leading-snug text-[#93A1B3]">{a.requirement}</span>
-                <span className={`mt-1 rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider ${a.earned ? "bg-[#F5C542] text-[#0B0F14]" : "border border-white/15 text-[#93A1B3]"}`}>
-                  {a.earned ? "Earned" : "Locked"}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-4">
+            <AchievementGrid achievements={achievements} />
+          </div>
+
         </section>
       )}
 
@@ -468,7 +497,36 @@ export default async function ProfilePage({
               </div>
             ))}
           </div>
-          <h3 className="mt-5 text-sm font-bold text-[#F5F7FA]">Latest transactions</h3>
+          <h3 className="mt-6 font-display text-[20px] font-bold italic uppercase text-[#F5F7FA]">Cosmetics</h3>
+          <p className="mt-1 text-xs text-[#93A1B3]">Avatar mascots — purely cosmetic, no gameplay advantages. Tap one to equip it.</p>
+          <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+            {AVATARS.map((avatar) => {
+              const isSelected = avatar.key === selected;
+              return (
+                <form key={avatar.key} action={setAvatarAction}>
+                  <input type="hidden" name="avatar_key" value={avatar.key} />
+                  <button
+                    type="submit"
+                    aria-label={isSelected ? `${avatar.name} — equipped` : `Equip ${avatar.name}`}
+                    aria-pressed={isSelected}
+                    className={`flex min-h-[128px] w-full flex-col items-center justify-center gap-1.5 rounded-[8px] border p-2.5 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] ${
+                      isSelected ? "border-[#2EC5FF] bg-[#2EC5FF]/10" : "border-white/10 bg-white/[0.03] hover:border-white/30"
+                    }`}
+                  >
+                    <PlayerAvatar avatarKey={avatar.key} userId={Number(user.id)} label={avatar.name} size={60} />
+                    <span className="max-w-full truncate text-[11px] font-bold text-[#F5F7FA]/85">{avatar.name}</span>
+                    {isSelected ? (
+                      <span className="rounded-full bg-[#2EC5FF] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#0B0F14]">Equipped</span>
+                    ) : (
+                      <span className="text-[10px] font-semibold text-[#93A1B3]">Tap to equip</span>
+                    )}
+                  </button>
+                </form>
+              );
+            })}
+          </div>
+
+          <h3 className="mt-6 text-sm font-bold text-[#F5F7FA]">Latest transactions</h3>
           {ledger.length === 0 ? (
             <p className="mt-2 text-sm text-[#93A1B3]">No credit movements yet.</p>
           ) : (
@@ -552,27 +610,6 @@ export default async function ProfilePage({
       )}
 
       {/* Edit profile */}
-      <section id="edit-profile" className="nz-card scroll-mt-24 p-4 sm:p-5" aria-labelledby="edit-heading">
-        <h2 id="edit-heading" className="font-display text-[24px] font-bold italic uppercase text-[#F5F7FA]">Edit profile</h2>
-        <form action={updateProfileAction} className="mt-4 grid max-w-2xl gap-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block">
-              <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Display name</span>
-              <input name="display_name" defaultValue={displayName} maxLength={40} required className="club-field" />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Country / region</span>
-              <input name="country" defaultValue={country} maxLength={60} placeholder="e.g. Nigeria" className="club-field" />
-            </label>
-          </div>
-          <label className="block">
-            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Bio</span>
-            <textarea name="bio" defaultValue={String(fresh?.bio ?? "")} rows={3} maxLength={280} placeholder="A line about you — playstyle, favourite game, call-outs…" className="club-field resize-none" />
-          </label>
-          <button type="submit" className="club-matchpoint min-h-11 w-fit px-5 text-sm uppercase">Save profile</button>
-        </form>
-      </section>
-
       <section aria-labelledby="danger-heading" className="rounded-[8px] border border-rose-400/40 bg-rose-500/[0.04] p-4 sm:p-5">
         <p className="text-[11px] font-bold uppercase tracking-wider text-rose-300">Danger zone</p>
         <h2 id="danger-heading" className="mt-1.5 font-display text-[26px] font-extrabold italic uppercase leading-none text-[#F5F7FA]">

@@ -61,7 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </Link>
 
             {/* Mobile header action: notifications + profile (navigation lives in the bottom bar) */}
-            <div className="ml-auto flex items-center gap-2 md:hidden">
+            <div className="ml-auto flex items-center gap-2 lg:hidden">
               {user ? (
                 <>
                   <Link

@@ -35,7 +35,7 @@ export function HeaderNav({
     }`;
 
   return (
-    <nav className="ml-auto hidden items-center gap-1 md:flex" aria-label="Main navigation">
+    <nav className="ml-auto hidden items-center gap-1 lg:flex" aria-label="Main navigation">
       <Link href="/games" className={linkCls("/games")}>Games</Link>
       <Link href="/tournaments" className={linkCls("/tournaments")}>Tournaments</Link>
       <Link href="/leaderboard" className={linkCls("/leaderboard")}>Leaderboard</Link>

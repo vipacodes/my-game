@@ -2386,6 +2386,11 @@ console.log("\n=== ACHIEVEMENTS ===");
   );
   check("level points curve matches levelForPoints", pointsForLevel(1) === 0 && pointsForLevel(2) === 100 && pointsForLevel(3) === 400 && pointsForLevel(11) === 10000);
   check("progress is 0 at level start, ~half mid-level", levelProgress(0, 1) === 0 && levelProgress(250, 2) === 0.5 && levelProgress(99999, 2) === 1);
+  const mid = earnedAchievements({ wins: 7, matches: 20, points: 400, level: 3, gamesPlayed: 2, hours: 3 });
+  const tenWins = mid.find((a) => a.id === "ten-wins")!;
+  check("achievement progress tracks current/target", tenWins.progress.current === 7 && tenWins.progress.target === 10 && Math.abs(tenWins.progress.ratio - 0.7) < 1e-9 && !tenWins.earned);
+  const firstWin = mid.find((a) => a.id === "first-victory")!;
+  check("earned achievement progress is full", firstWin.earned && firstWin.progress.ratio === 1);
 }
 
 // ---------------------------------------------------------------- PRESENCE / LOBBY VISIBILITY
