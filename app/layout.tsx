@@ -65,7 +65,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {user ? (
                 <>
                   <Link
-                    href="/profile#notifications"
+                    href="/notifications"
                     aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
                     className="relative grid h-10 w-10 place-items-center rounded-[8px] border border-white/15 bg-[#18212C] text-[#F5F7FA] transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
                   >
@@ -107,7 +107,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] px-4 pb-24 pt-6 sm:px-6 md:pb-10 lg:pt-10">{children}</main>
+        <main className="mx-auto w-full max-w-[1440px] px-4 pb-24 pt-5 sm:px-6 lg:pb-10 lg:pt-6">{children}</main>
 
         <footer className="border-t border-white/10 bg-[#0b0e0c] text-[#f7f4e9]/60">
           <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs sm:px-6">

@@ -55,7 +55,7 @@ export default async function WalletPage({
   const entryCredits = Number(w?.entry_credits ?? 0);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8">
+    <div className="w-full space-y-8">
       <div className="club-enter club-rule flex flex-wrap items-end justify-between gap-3 pb-4 pt-5">
         <div>
           <p className="club-kicker">Player account</p>

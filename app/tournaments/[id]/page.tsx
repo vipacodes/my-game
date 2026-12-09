@@ -55,7 +55,7 @@ export default async function TournamentPage({
   const showRoom = isRegistered && locked && t.room_code;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="w-full space-y-6">
       {sp.error && (
         <div className="rounded-[8px] border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{String(sp.error)}</div>
       )}

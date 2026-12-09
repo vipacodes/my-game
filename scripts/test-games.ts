@@ -14,6 +14,7 @@ import {
 } from "../lib/leaderboardMath";
 import { isHostOnline, roomIsJoinable, HOST_ONLINE_WINDOW_MS } from "../lib/presence";
 import { currencyOption, formatCreditValue } from "../lib/currency";
+import { earnedAchievements, levelProgress, pointsForLevel } from "../lib/achievements";
 import {
   wordfrenzy,
   formableWords,
@@ -2369,6 +2370,22 @@ console.log("\n=== CURRENCY ===");
   check("500 credits = ₦7,500 at reference rate", formatCreditValue(500, "NGN").includes("7,500"));
   check("500 credits = $5.00", formatCreditValue(500, "USD").includes("5.00"));
   check("zero balance formats cleanly", formatCreditValue(0, "USD").includes("0.00"));
+}
+
+// ---------------------------------------------------------------- ACHIEVEMENTS
+console.log("\n=== ACHIEVEMENTS ===");
+{
+  const rookie = earnedAchievements({ wins: 0, matches: 0, points: 0, level: 1, gamesPlayed: 0, hours: 0 });
+  check("rookie earns nothing", rookie.every((a) => !a.earned));
+  const pro = earnedAchievements({ wins: 30, matches: 60, points: 1500, level: 12, gamesPlayed: 4, hours: 12 });
+  const earnedIds = pro.filter((a) => a.earned).map((a) => a.id);
+  check(
+    "veteran earns the full set",
+    ["first-victory", "ten-wins", "twentyfive-wins", "fifty-matches", "all-rounder", "rising-star", "pro-gamer", "centurion", "marathon"].every((id) => earnedIds.includes(id)),
+    earnedIds.join(",")
+  );
+  check("level points curve matches levelForPoints", pointsForLevel(1) === 0 && pointsForLevel(2) === 100 && pointsForLevel(3) === 400 && pointsForLevel(11) === 10000);
+  check("progress is 0 at level start, ~half mid-level", levelProgress(0, 1) === 0 && levelProgress(250, 2) === 0.5 && levelProgress(99999, 2) === 1);
 }
 
 // ---------------------------------------------------------------- PRESENCE / LOBBY VISIBILITY

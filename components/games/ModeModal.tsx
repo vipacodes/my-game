@@ -4,7 +4,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { PracticeButton } from "@/components/games/PracticeButton";
-import { DifficultyPicker } from "@/components/DifficultyPicker";
+import { readPrefsCookie, setPreference } from "@/lib/preferencesClient";
+
+const BOT_LEVELS = ["easy", "medium", "hard"] as const;
+type BotLevel = (typeof BOT_LEVELS)[number];
 
 type PracticeAction = (formData: FormData) => void | Promise<void>;
 
@@ -46,8 +49,19 @@ export function GameModeModal({
   openRooms: number;
   practiceAction: PracticeAction;
 }) {
+  // Practice is a two-step flow: tap "Free practice" first, THEN the bot
+  // level picker appears — the level is chosen after selecting practice,
+  // before the game starts.
+  const [practiceOpen, setPracticeOpen] = useState(false);
+  const [botLevel, setBotLevel] = useState<BotLevel>("medium");
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setPracticeOpen(false);
+      return;
+    }
+    const saved = readPrefsCookie().difficulty;
+    if (saved === "easy" || saved === "medium" || saved === "hard") setBotLevel(saved);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -94,23 +108,59 @@ export function GameModeModal({
           {game === "match3" && (
             <ModeRow href="/levels" title="Adventure levels" detail="24 levels · stars, coins & lives" />
           )}
-          <div className="rounded-[8px] border border-white/12 bg-white/[0.03] px-4 py-3">
-            <DifficultyPicker label="Practice bot level" />
-          </div>
-          <PracticeButton
-            game={game}
-            action={practiceAction}
-            loadingLabel="Starting free practice…"
-            className={rowCls}
-          >
-            <span className="min-w-0">
-              <span className="block text-[15px] font-bold text-[#F5F7FA]">Free practice</span>
-              <span className="mt-0.5 block text-xs text-[#93A1B3]">Against the house bot · 0 credits</span>
-            </span>
-            <span aria-hidden className="shrink-0 text-lg text-[#F5F7FA]/40 transition-transform group-hover:translate-x-0.5">
-              ›
-            </span>
-          </PracticeButton>
+          {!practiceOpen ? (
+            <button type="button" onClick={() => setPracticeOpen(true)} aria-expanded={practiceOpen} className={rowCls}>
+              <span className="min-w-0">
+                <span className="block text-[15px] font-bold text-[#F5F7FA]">Free practice</span>
+                <span className="mt-0.5 block text-xs text-[#93A1B3]">Against the house bot · 0 credits</span>
+              </span>
+              <span aria-hidden className="shrink-0 text-lg text-[#F5F7FA]/40 transition-transform group-hover:translate-x-0.5">
+                ›
+              </span>
+            </button>
+          ) : (
+            <div className="animate-pop rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/[0.06] p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-bold text-[#F5F7FA]">Choose bot level</p>
+                <button
+                  type="button"
+                  onClick={() => setPracticeOpen(false)}
+                  className="text-xs font-bold text-[#93A1B3] transition-colors hover:text-white"
+                >
+                  Back
+                </button>
+              </div>
+              <div className="mt-2.5 grid grid-cols-3 gap-1.5" role="group" aria-label="Practice bot level">
+                {BOT_LEVELS.map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    aria-pressed={botLevel === lvl}
+                    onClick={() => {
+                      setBotLevel(lvl);
+                      setPreference({ difficulty: lvl });
+                    }}
+                    className={`min-h-11 cursor-pointer rounded-[8px] border px-2 py-2 text-sm font-bold capitalize transition-all active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] ${
+                      botLevel === lvl
+                        ? "border-[#2EC5FF] bg-[#2EC5FF] text-[#0B0F14]"
+                        : "border-white/15 bg-white/[0.04] text-[#F5F7FA]/70 hover:border-[#2EC5FF]/60 hover:text-white"
+                    }`}
+                  >
+                    {lvl}
+                  </button>
+                ))}
+              </div>
+              <PracticeButton
+                game={game}
+                action={practiceAction}
+                loadingLabel="Starting free practice…"
+                className="club-matchpoint mt-3 min-h-11 w-full px-4 text-sm uppercase"
+              >
+                Start practice — {botLevel} bot
+              </PracticeButton>
+              <p className="mt-2 text-center text-[11px] text-[#F5F7FA]/50">Level applies when the match starts. Remembered for next time.</p>
+            </div>
+          )}
           <p className="px-1 pt-1 text-center text-[11px] leading-snug text-[#F5F7FA]/45">
             Join uses the room&apos;s entry fee. Practice never spends credits.
           </p>

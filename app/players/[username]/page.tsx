@@ -5,7 +5,9 @@ import { avatarKeyForUser, AVATARS } from "@/lib/avatars";
 import { currentUser } from "@/lib/session";
 import { getPlayerStats } from "@/lib/leaderboard";
 import { badgesFor } from "@/lib/leaderboardMath";
-import { reportUserAction } from "@/app/actions";
+import { followUserAction, reportUserAction } from "@/app/actions";
+import { getFollowCounts, isFollowing } from "@/lib/profileData";
+import { levelProgress, pointsForLevel } from "@/lib/achievements";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { GameIcon } from "@/components/GameIcon";
 
@@ -23,7 +25,7 @@ export default async function PublicPlayerPage({
   const viewer = await currentUser();
   const decoded = decodeURIComponent(username);
   const user = await get<any>(
-    "SELECT id, username, display_name, avatar_key, country, trust_badge, created_at FROM users WHERE username=$1",
+    "SELECT id, username, display_name, avatar_key, country, trust_badge, bio, last_seen_at, created_at FROM users WHERE username=$1",
     [decoded]
   );
   if (!user || String(user.username).startsWith("guest_")) notFound();
@@ -40,18 +42,25 @@ export default async function PublicPlayerPage({
     gamesPlayed: g?.gamesPlayed ?? 0,
     level: g?.level ?? 1,
   });
+  const followCounts = await getFollowCounts(userId);
+  const viewerFollowing = viewer && Number(viewer.id) !== userId ? await isFollowing(Number(viewer.id), userId) : false;
+  const onlineNow = user.last_seen_at ? Date.now() - new Date(user.last_seen_at).getTime() <= 90_000 : false;
+  const joinedLabel = user.created_at
+    ? new Date(user.created_at).toLocaleDateString("en-GB", { month: "short", year: "numeric" })
+    : null;
+  const bioText = String(user.bio ?? "").trim();
+  const xpProgress = levelProgress(g?.points ?? 0, g?.level ?? 1);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <section className="nz-panel p-5 sm:p-7">
         <div className="flex flex-wrap items-center gap-4 sm:gap-5">
-          <PlayerAvatar
-            avatarKey={avatarKey}
-            userId={userId}
-            label={`${displayName} avatar`}
-            size={88}
-            className="border-2 border-[#2EC5FF] shadow-[0_0_0_4px_rgba(201,240,75,0.14)]"
-          />
+          <div className="relative shrink-0">
+            <div className="rounded-full bg-gradient-to-tr from-[#2EC5FF] via-[#7C3AED] to-[#D7FF3F] p-[3px]">
+              <PlayerAvatar avatarKey={avatarKey} userId={userId} label={`${displayName} avatar`} size={96} className="border-4 border-[#0B0F14]" />
+            </div>
+            <span aria-hidden className={`absolute bottom-1.5 right-1.5 h-4 w-4 rounded-full border-2 border-[#0B0F14] ${onlineNow ? "bg-[#3DDC84]" : "bg-zinc-500"}`} />
+          </div>
           <div className="min-w-0 flex-1">
             <p className="club-kicker club-kicker--light">Public player profile</p>
             <h1 className="mt-2 truncate font-display text-[36px] leading-none text-[#f7f4e9] sm:text-[44px]">
@@ -59,8 +68,16 @@ export default async function PublicPlayerPage({
             </h1>
             <p className="mt-1.5 text-sm text-[#f7f4e9]/60">
               @{user.username} · {avatarName}
-              {user.country ? ` · ${user.country}` : ""}
               {user.trust_badge ? ` · ${user.trust_badge}` : ""}
+            </p>
+            {bioText && <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-[#f7f4e9]/75">{bioText}</p>}
+            <p className="mt-1.5 flex flex-wrap gap-x-3 text-xs font-semibold text-[#f7f4e9]/50">
+              <span className={onlineNow ? "text-[#3DDC84]" : ""}>{onlineNow ? "Online now" : "Offline"}</span>
+              {user.country ? <span>{user.country}</span> : null}
+              {joinedLabel ? <span>Joined {joinedLabel}</span> : null}
+              <span>
+                Global rank {g ? `#${g.rank}` : "—"} · {(g?.hours ?? 0).toFixed(1)}h verified
+              </span>
             </p>
             {badges.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Achievements">
@@ -72,18 +89,37 @@ export default async function PublicPlayerPage({
               </div>
             )}
           </div>
-          <Link href="/leaderboard" className="nz-ghost min-h-10 text-xs">
-            Full rankings
-          </Link>
+          <div className="flex shrink-0 flex-col gap-2">
+            <Link href="/leaderboard" className="nz-ghost min-h-10 text-xs">
+              Full rankings
+            </Link>
+            {viewer && Number(viewer.id) !== userId && (
+              <form action={followUserAction}>
+                <input type="hidden" name="target_id" value={userId} />
+                <input type="hidden" name="follow" value={viewerFollowing ? "0" : "1"} />
+                <input type="hidden" name="back" value={`/players/${encodeURIComponent(String(user.username))}`} />
+                <button
+                  type="submit"
+                  className={`min-h-10 w-full rounded-[8px] border px-4 text-xs font-bold uppercase transition-all active:translate-y-px ${
+                    viewerFollowing
+                      ? "border-white/20 bg-white/[0.06] text-[#F5F7FA] hover:border-rose-400/60 hover:text-rose-200"
+                      : "border-[#1FB6F2] bg-[#2EC5FF] text-[#0B0F14] hover:bg-[#1FB6F2]"
+                  }`}
+                >
+                  {viewerFollowing ? "Following" : "Follow"}
+                </button>
+              </form>
+            )}
+          </div>
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-5">
           {[
-            ["Global rank", g ? `#${g.rank}` : "—"],
-            ["Overall level", g ? `Lv ${g.level}` : "Lv 1"],
-            ["Verified hours", g ? `${g.hours.toFixed(1)}h` : "0.0h"],
-            ["Games played", g ? String(g.gamesPlayed) : "0"],
-            ["Verified points", g ? g.points.toLocaleString() : "0"],
+            ["Total points", g ? g.points.toLocaleString() : "0"],
+            ["Total wins", g ? String(g.wins) : "0"],
+            ["Games played", g ? String(g.matches) : "0"],
+            ["Followers", String(followCounts.followers)],
+            ["Following", String(followCounts.following)],
           ].map(([label, value], i) => (
             <div
               key={label}
@@ -93,6 +129,18 @@ export default async function PublicPlayerPage({
               <div className="mt-0.5 text-[10px] font-semibold text-[#f7f4e9]/50">{label}</div>
             </div>
           ))}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <span className="font-display text-[20px] font-extrabold italic uppercase leading-none text-[#F5F7FA]">
+            Level {g?.level ?? 1}
+          </span>
+          <div className="h-2.5 min-w-[160px] flex-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Level progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(xpProgress * 100)}>
+            <div className="h-full rounded-full bg-gradient-to-r from-[#2EC5FF] to-[#D7FF3F]" style={{ width: `${Math.round(xpProgress * 100)}%` }} />
+          </div>
+          <span className="text-xs font-semibold tabular-nums text-[#F5F7FA]/55">
+            {(g?.points ?? 0).toLocaleString()} / {pointsForLevel((g?.level ?? 1) + 1).toLocaleString()} XP
+          </span>
         </div>
       </section>
 

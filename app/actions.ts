@@ -578,6 +578,63 @@ export async function transferCreditsAction(formData: FormData) {
   redirect("/wallet?sent=1");
 }
 
+/** Update own public profile fields (display name, country, bio). */
+export async function updateProfileAction(formData: FormData) {
+  const user = await currentUser();
+  if (!user) redirect("/login?error=Sign+in+to+edit+your+profile");
+  const displayName = String(formData.get("display_name") || "").trim().slice(0, 40);
+  const country = String(formData.get("country") || "").trim().slice(0, 60);
+  const bio = String(formData.get("bio") || "").trim().slice(0, 280);
+  try {
+    if (displayName.length < 1) throw new Error("Display name cannot be empty.");
+    await run("UPDATE users SET display_name=$1, country=$2, bio=$3 WHERE id=$4", [
+      displayName,
+      country,
+      bio,
+      Number(user.id),
+    ]);
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/profile?error=${encodeURIComponent(e?.message || "Could not save profile")}`);
+    return;
+  }
+  revalidatePath("/profile");
+  revalidatePath(`/players/${encodeURIComponent(String(user.username))}`);
+  redirect("/profile?saved=profile");
+}
+
+/** Follow or unfollow a registered player. */
+export async function followUserAction(formData: FormData) {
+  const user = await currentUser();
+  if (!user) redirect("/login?error=Sign+in+to+follow+players");
+  const targetId = Number(formData.get("target_id"));
+  const follow = String(formData.get("follow") || "1") === "1";
+  const back = String(formData.get("back") || "/");
+  try {
+    if (!Number.isInteger(targetId) || targetId <= 0) throw new Error("Invalid player.");
+    if (targetId === Number(user.id)) throw new Error("You cannot follow yourself.");
+    const target = await get<any>("SELECT username FROM users WHERE id=$1", [targetId]);
+    if (!target) throw new Error("Player not found.");
+    if (String(target.username).startsWith("guest_")) throw new Error("Guest test accounts cannot be followed.");
+    if (follow) {
+      await run(
+        "INSERT INTO user_follows (follower_id, following_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+        [Number(user.id), targetId]
+      );
+      await engine.notify(targetId, "new_follower", `@${user.username} started following you.`);
+    } else {
+      await run("DELETE FROM user_follows WHERE follower_id=$1 AND following_id=$2", [Number(user.id), targetId]);
+    }
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`${back.startsWith("/") ? back : "/"}?error=${encodeURIComponent(e?.message || "Could not update follow")}`);
+    return;
+  }
+  revalidatePath(back.startsWith("/") ? back : "/");
+  revalidatePath("/profile");
+  redirect(back.startsWith("/") ? back : "/");
+}
+
 /** Admin: save the homepage advertisement slot (single row). */
 export async function adminSaveAdAction(formData: FormData) {
   await requireAdmin();

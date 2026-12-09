@@ -25,7 +25,7 @@ export default function PracticePage() {
   // Catalogue placeholders have no bot to practise against.
   const playable = GAME_LIST.filter((g) => !g.unavailable);
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <div className="club-enter club-rule pb-4 pt-5">
         <p className="club-kicker">Free play · zero stakes</p>
         <h1 className="mt-2 font-display text-[40px] leading-none text-[#F5F7FA] sm:text-[50px]">

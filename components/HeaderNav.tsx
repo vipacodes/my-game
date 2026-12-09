@@ -30,7 +30,7 @@ export function HeaderNav({
   const linkCls = (href: string) =>
     `rounded-lg px-2.5 py-2 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] ${
       pathname === href || (href !== "/" && pathname.startsWith(href + "/"))
-        ? "bg-[#F5C542] text-[#0B0F14]"
+        ? "bg-[#2EC5FF] text-[#0B0F14]"
         : "text-[#f7f4e9]/70 hover:bg-white/10 hover:text-white"
     }`;
 
@@ -43,6 +43,19 @@ export function HeaderNav({
       {signedIn && <Link href="/create" className={linkCls("/create")}>Host</Link>}
       {signedIn && <Link href="/wallet" className={linkCls("/wallet")}>Wallet</Link>}
       {isAdmin && <Link href="/admin" className={linkCls("/admin")}>Admin</Link>}
+
+      <form action="/search" method="get" className="relative mx-2 hidden w-56 xl:block" role="search">
+        <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#93A1B3]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+          <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+        </svg>
+        <input
+          name="q"
+          type="search"
+          placeholder="Search players, games, rooms…"
+          aria-label="Search players, games and rooms"
+          className="club-field min-h-9 py-1.5 pl-8 text-xs"
+        />
+      </form>
 
       <span className="mx-2 h-5 w-px bg-white/15" aria-hidden />
 
@@ -68,7 +81,7 @@ export function HeaderNav({
             </Link>
           )}
           <Link
-            href="/profile#notifications"
+            href="/notifications"
             aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
             title="Your notifications"
             className="relative grid h-9 w-9 place-items-center rounded-lg border border-white/15 bg-white/[0.06] text-[#f7f4e9]/80 transition-colors hover:border-[#2EC5FF]/60 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"

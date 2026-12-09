@@ -79,7 +79,7 @@ export default async function AdminPage({
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8">
+    <div className="w-full space-y-8">
       <div className="club-rule pb-4 pt-5">
         <p className="club-kicker">Operations</p>
         <h1 className="mt-2 font-display text-[40px] leading-none text-[#F5F7FA] sm:text-[50px]">Admin</h1>
