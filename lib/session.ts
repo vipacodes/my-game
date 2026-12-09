@@ -92,6 +92,8 @@ export async function currentUser(): Promise<any | null> {
       return u ?? null;
     }
     if (process.env.GUEST_PLAY !== "1") return null;
+    // Deleted-account marker: never resurrect a guest from the old cookie.
+    if (c.get("nuzek_deleted")?.value === "1") return null;
     const gid = c.get(GUEST_COOKIE)?.value;
     if (!gid || !/^[a-f0-9]{24}$/.test(gid)) return null;
     return await ensureGuest(gid);
@@ -107,6 +109,8 @@ export async function currentUserId(): Promise<number | null> {
 
 export async function setSession(userId: number) {
   const c = await cookies();
+  // Signing in again lifts the deleted-account guest suppression marker.
+  c.set("nuzek_deleted", "", { path: "/", expires: new Date(0) });
   c.set(COOKIE, makeSessionValue(userId), {
     httpOnly: true,
     sameSite: "lax",
@@ -120,4 +124,16 @@ export async function setSession(userId: number) {
 export async function clearSession() {
   const c = await cookies();
   c.set(COOKIE, "", { httpOnly: true, sameSite: "lax", path: "/", expires: new Date(0) });
+}
+
+/**
+ * After account deletion: kill the guest cookie and set the 30-day
+ * suppression marker so middleware/session never resurrect the deleted
+ * guest (the old bug: guest_id cookie alone recreated the same account).
+ */
+export async function suppressGuestAfterDeletion() {
+  const c = await cookies();
+  c.set(GUEST_COOKIE, "", { httpOnly: true, sameSite: "lax", path: "/", expires: new Date(0) });
+  c.set("nuzek_deleted", "1", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
+  c.set("nuzek_visited", "1", { sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
 }

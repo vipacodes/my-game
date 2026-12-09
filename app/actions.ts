@@ -426,15 +426,16 @@ export async function deleteAccountAction(formData: FormData) {
     }
     const { deleteUserEverywhere } = await import("@/lib/accounts");
     await deleteUserEverywhere(Number(user.id));
-    const { clearSession } = await import("@/lib/session");
+    const { clearSession, suppressGuestAfterDeletion } = await import("@/lib/session");
     await clearSession();
+    await suppressGuestAfterDeletion();
   } catch (e: any) {
     if (isRedirect(e)) throw e;
     redirect(`/profile?error=${encodeURIComponent(e?.message || "Could not delete account")}`);
     return;
   }
   revalidatePath("/", "layout");
-  redirect("/login?deleted=1");
+  redirect("/?deleted=1");
 }
 
 /** Report another player. Landed in the admin moderation queue. */

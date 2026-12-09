@@ -305,7 +305,7 @@ export default async function Home({
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {GAME_LIST.map((g) => {
           const tile = GAME_META[g.slug] ?? { accent: "bg-[#18212C]", scale: "scale-105", tag: "Head-to-head" };
           const selected = openGameSlug === g.slug;
@@ -361,6 +361,12 @@ export default async function Home({
             </Link>
           )}
         </section>
+
+        {params.deleted && (
+          <div role="status" className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
+            Your account has been permanently deleted. You are browsing signed-out — create a new account any time.
+          </div>
+        )}
 
         {/* Paid advertisement slot (admin-managed; house placeholder until sold) */}
         <section

@@ -8,6 +8,13 @@ import { NextRequest, NextResponse } from "next/server";
  */
 export function middleware(req: NextRequest) {
   if (process.env.GUEST_PLAY !== "1") return NextResponse.next();
+  // Recently deleted account: do NOT resurrect a guest identity (session.ts
+  // honours the same marker) and drop any stale guest cookie.
+  if (req.cookies.get("nuzek_deleted")?.value === "1") {
+    const res = NextResponse.next();
+    if (req.cookies.get("guest_id")?.value) res.cookies.set("guest_id", "", { path: "/", maxAge: 0 });
+    return res;
+  }
   if (req.cookies.get("guest_id")?.value) return NextResponse.next();
 
   const res = NextResponse.next();

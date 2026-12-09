@@ -93,6 +93,12 @@ export async function deleteUserEverywhere(userId: number): Promise<{ username: 
 
   await refundHostedObligations(userId);
 
+  // Adventure tables carry plain user ids (no FK): wipe them OUTSIDE the
+  // core transaction so a stray schema difference can never abort the wipe.
+  for (const t of ["match3_scores", "match3_progress", "match3_attempts", "match3_economy"]) {
+    await run(`DELETE FROM ${t} WHERE user_id=$1`, [userId]).catch(() => {});
+  }
+
   await tx(async (r) => {
     // Order matters: NO ACTION foreign keys first, the user row last.
     await r.run("DELETE FROM game_chat WHERE user_id=$1", [userId]);
@@ -112,10 +118,6 @@ export async function deleteUserEverywhere(userId: number): Promise<{ username: 
     await r.run("DELETE FROM payouts WHERE user_id=$1", [userId]);
     await r.run("DELETE FROM user_reports WHERE reporter_id=$1 OR reported_id=$1", [userId]);
     await r.run("DELETE FROM wallets WHERE user_id=$1", [userId]);
-    // Adventure tables carry plain user ids (no FK): wipe defensively.
-    for (const t of ["match3_scores", "match3_progress", "match3_attempts", "match3_economy"]) {
-      await r.run(`DELETE FROM ${t} WHERE user_id=$1`, [userId]).catch(() => {});
-    }
     await r.run("DELETE FROM users WHERE id=$1", [userId]);
   });
 
