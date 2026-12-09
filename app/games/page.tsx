@@ -9,6 +9,7 @@ import { btn, DotBadge } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitOverlay";
 import { createRoomAction, createPracticeAction } from "../actions";
 import { PracticeButton } from "@/components/games/PracticeButton";
+import { GameModeLauncher } from "@/components/games/ModeModal";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ const GAME_BLURB: Record<string, string> = {
   quiz: "3:00 blitz — identical unique questions; first correct answer scores +1.",
   pool: "Standard 8-ball with deterministic physics.",
   penalty: "Swipe to shoot, then dive in real time as the ball flies — goals and saves both score points.",
+  wordfrenzy: "Same 7 letters for everyone. Most valid words in 60–180 seconds wins.",
 };
 
 const TILE_FRAME: Record<string, { accent: string; scale: string; tag: string }> = {
@@ -26,6 +28,7 @@ const TILE_FRAME: Record<string, { accent: string; scale: string; tag: string }>
   quiz: { accent: "bg-[#247AA5]", scale: "scale-[1.12]", tag: "Trivia" },
   pool: { accent: "bg-[#27836C]", scale: "scale-[1.10]", tag: "Billiards" },
   penalty: { accent: "bg-[#BE543E]", scale: "scale-[1.18]", tag: "Sports" },
+  wordfrenzy: { accent: "bg-[#5B4BC4]", scale: "scale-[1.02]", tag: "Word" },
 };
 
 const FIELD = "club-field";
@@ -164,9 +167,16 @@ export default async function GamesPage({
                         {entryRange && <span className="tabular-nums text-[#2EC5FF]">{entryRange}</span>}
                       </div>
                       <div className="mt-2.5 flex gap-2">
-                        <Link href={`/games?join=${encodeURIComponent(g.slug)}#open`} className={`${btn.matchpoint} press flex-1 justify-center uppercase`}>
+                        <GameModeLauncher
+                          game={g.slug}
+                          name={g.name}
+                          image={`/games/${g.slug}.jpg`}
+                          openRooms={gameRooms.length}
+                          practiceAction={createPracticeAction}
+                          triggerClassName={`${btn.matchpoint} press flex-1 justify-center uppercase`}
+                        >
                           Play
-                        </Link>
+                        </GameModeLauncher>
                         <PracticeButton
                           game={g.slug}
                           action={createPracticeAction}
@@ -273,7 +283,7 @@ export default async function GamesPage({
             <div>
               <p className="club-kicker">Host match</p>
               <h2 className="mt-2 font-display text-[30px] leading-none text-[#F5F7FA]">Host — {hostGame.name}</h2>
-              <p className="mt-1 text-xs text-[#93A1B3]">2 seats. Create the match, then share the invite link.</p>
+              <p className="mt-1 text-xs text-[#93A1B3]">Create the match, then share the invite link.</p>
             </div>
             <Link href="/games" className={btn.ghostSm}>
               Close
@@ -353,6 +363,32 @@ export default async function GamesPage({
                     Goals and saves both score points · roles alternate every kick · sudden-death pairs if level.
                   </span>
                 </label>
+              )}
+              {hostGame.slug === "wordfrenzy" && (
+                <>
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Round length</span>
+                    <select name="seconds" defaultValue="120" className={FIELD}>
+                      <option value="60">60 seconds — blitz</option>
+                      <option value="120">120 seconds — standard</option>
+                      <option value="180">180 seconds — marathon</option>
+                    </select>
+                    <span className="mt-1 block text-xs leading-relaxed text-[#93A1B3]">
+                      Server-timed for everyone. Most points wins; longest word breaks ties.
+                    </span>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Seats</span>
+                    <select name="max_players" defaultValue="4" className={FIELD}>
+                      <option value="2">2 players</option>
+                      <option value="3">3 players</option>
+                      <option value="4">4 players</option>
+                    </select>
+                    <span className="mt-1 block text-xs leading-relaxed text-[#93A1B3]">
+                      The match starts automatically when the last seat fills — or you can start it once at least 2 are in.
+                    </span>
+                  </label>
+                </>
               )}
 
               <label className="block">

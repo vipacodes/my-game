@@ -252,6 +252,7 @@ async function initBackend() {
   await pool.query("ALTER TABLE public.users ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ");
   await pool.query("CREATE INDEX IF NOT EXISTS tournaments_state_idx ON public.tournaments(state)");
   await pool.query("CREATE INDEX IF NOT EXISTS users_last_seen_idx ON public.users(last_seen_at)");
+  await pool.query("UPDATE public.games SET name='Penalty Shootout' WHERE slug='penalty' AND name='Penalty Duel'");
   await pool.query("ALTER TABLE public.quiz_questions ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now()");
   await pool.query(`
     CREATE TABLE IF NOT EXISTS public.quiz_seen_questions (
@@ -472,6 +473,7 @@ async function seedIfEmpty() {
     ["Quiz Duel", "quiz", "active", "3:00 blitz — identical unique trivia and emoji puzzles"],
     ["Eight-Ball", "pool", "active", "Classic 8-ball pool"],
     ["Penalty Duel", "penalty", "active", "Shootout mind games"],
+    ["Word Frenzy", "wordfrenzy", "active", "Form words. Score high. Win!"],
   ];
   for (const [name, slug, status, note] of gameRows) {
     await rawRun(

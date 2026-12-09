@@ -605,6 +605,25 @@ export async function botStep(roomId: number, force = false): Promise<void> {
       }
       break;
     }
+    case "wordfrenzy": {
+      // Submit real formable words. Easy: short ones. Hard: hunts the longest.
+      const { formableWords } = await import("./games/wordfrenzy");
+      const letters: string[] = Array.isArray(state.letters) ? state.letters : [];
+      const mine: string[] = Array.isArray(state.words?.[Number(bot.seat)]) ? state.words[Number(bot.seat)] : [];
+      const candidates = formableWords(letters).filter((w: string) => !mine.includes(w));
+      if (!candidates.length) return;
+      const rnd = rng(((now >>> 0) ^ Math.imul(roomId, 2246822519)) >>> 0);
+      const byLen = (list: string[]) => list.sort((a, b) => b.length - a.length);
+      let poolWords = candidates;
+      if (diff === "easy") poolWords = candidates.filter((w: string) => w.length <= 4);
+      else if (diff === "medium") poolWords = candidates.filter((w: string) => w.length <= 5);
+      if (!poolWords.length) poolWords = candidates;
+      const sorted = byLen([...poolWords]);
+      const top = sorted.slice(0, Math.max(1, Math.floor(sorted.length * (diff === "hard" ? 0.15 : 0.4))));
+      const word = top[Math.floor(rnd() * top.length)];
+      payload = { word };
+      break;
+    }
     default:
       return;
   }

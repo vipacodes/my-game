@@ -75,6 +75,18 @@ export function GameIcon({ slug, className = "h-6 w-6" }: { slug: string; classN
           <path d="M12 17.2l1 0.8-0.4 1.2h-1.2L11 18z" fill="#0b0d10" />
         </svg>
       );
+    case "wordfrenzy":
+      // Three letter tiles tumbling together
+      return (
+        <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+          <rect x="2.5" y="7" width="8" height="8" rx="1.6" fill="currentColor" opacity="0.95" />
+          <rect x="10.5" y="2.8" width="8" height="8" rx="1.6" fill="currentColor" opacity="0.7" />
+          <rect x="13.5" y="12.2" width="8" height="8" rx="1.6" fill="currentColor" opacity="0.5" />
+          <text x="6.5" y="13.4" textAnchor="middle" fontSize="5.4" fontWeight="800" fill="#0B0F14" fontFamily="ui-sans-serif, system-ui, sans-serif">W</text>
+          <text x="14.5" y="9.2" textAnchor="middle" fontSize="5.4" fontWeight="800" fill="#0B0F14" fontFamily="ui-sans-serif, system-ui, sans-serif">F</text>
+          <text x="17.5" y="18.6" textAnchor="middle" fontSize="5.4" fontWeight="800" fill="#0B0F14" fontFamily="ui-sans-serif, system-ui, sans-serif">Z</text>
+        </svg>
+      );
     default:
       return (
         <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">

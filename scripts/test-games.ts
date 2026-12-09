@@ -14,6 +14,13 @@ import {
 } from "../lib/leaderboardMath";
 import { isHostOnline, roomIsJoinable, HOST_ONLINE_WINDOW_MS } from "../lib/presence";
 import {
+  wordfrenzy,
+  formableWords,
+  isDictionaryWord,
+  canFormWord,
+  SCORE_BY_LENGTH,
+} from "../lib/games/wordfrenzy";
+import {
   quiz,
   quizView,
   isCorrect,
@@ -2235,6 +2242,96 @@ console.log("\n=== LEADERBOARD MATH ===");
     badgesFor({ wins: 25, matches: 50, gamesPlayed: 3, level: 10 }).join(",") ===
       "First victory,10 wins,25 wins,50 matches,All-rounder,Level 5,Level 10"
   );
+}
+
+// ---------------------------------------------------------------- WORD FRENZY
+console.log("\n=== WORD FRENZY ===");
+{
+  const wfActor = (seat: number) => ({ userId: seat + 1, name: `P${seat + 1}`, seat: seat as any });
+  const s = wordfrenzy.init(4242, { seconds: 120, seats: 4 });
+  const t0 = s.startedAt;
+  check("7 letters generated", s.letters.length === 7);
+  check("same seed = same letters", wordfrenzy.init(4242, { seconds: 120, seats: 4 }).letters.join("") === s.letters.join(""));
+  check("different seed = different letters", wordfrenzy.init(4243, { seconds: 120, seats: 4 }).letters.join("") !== s.letters.join(""));
+  let fair = true;
+  for (const seed of [1, 2, 3, 42, 999, 7777]) {
+    const st = wordfrenzy.init(seed, { seconds: 120, seats: 4 });
+    const words = formableWords(st.letters);
+    if (words.filter((w) => w.length >= 3).length < 12 || !words.some((w) => w.length >= 5)) fair = false;
+  }
+  check("letter sets are always playable (12+ words, one 5+)", fair);
+  check("deadline is server-set from config", s.deadline - s.startedAt === 120000);
+  const s60 = wordfrenzy.init(7, { seconds: 60, seats: 2 });
+  check("60s config clamped into deadline", s60.deadline - s60.startedAt === 60000);
+
+  const formable = formableWords(s.letters);
+  const four = formable.find((w) => w.length === 4)!;
+  const threeA = formable.find((w) => w.length === 3 && w !== four)!;
+  const threeB = formable.filter((w) => w.length === 3 && w !== threeA && w !== four)[1] ?? formable.find((w) => w.length === 3)!;
+
+  wordfrenzy.action(s, 0 as any, wfActor(0), { word: four.toUpperCase() }, t0);
+  check("valid word scores by length table", s.scores[0] === SCORE_BY_LENGTH[4] && s.words[0].includes(four));
+
+  let dupErr = "";
+  try {
+    wordfrenzy.action(s, 0 as any, wfActor(0), { word: four }, t0 + 1000);
+  } catch (e: any) {
+    dupErr = e.message;
+  }
+  check("duplicate submission rejected", /already/i.test(dupErr), dupErr);
+
+  let lettersErr = "";
+  try {
+    wordfrenzy.action(s, 0 as any, wfActor(0), { word: "zzzz" }, t0 + 2000);
+  } catch (e: any) {
+    lettersErr = e.message;
+  }
+  check("unavailable letters rejected", /letters you don't have/i.test(lettersErr), lettersErr);
+
+  // A 3-letter permutation of the set that is NOT in the dictionary.
+  let nonsense = "";
+  outer: for (const a of s.letters)
+    for (const b of s.letters)
+      for (const c of s.letters) {
+        const w = a + b + c;
+        if (canFormWord(w, s.letters) && !isDictionaryWord(w)) {
+          nonsense = w;
+          break outer;
+        }
+      }
+  let dictErr = "";
+  try {
+    wordfrenzy.action(s, 0 as any, wfActor(0), { word: nonsense }, t0 + 3000);
+  } catch (e: any) {
+    dictErr = e.message;
+  }
+  check("non-dictionary word rejected", nonsense !== "" && /valid English/i.test(dictErr), dictErr || nonsense);
+
+  let shortErr = "";
+  try {
+    wordfrenzy.action(s, 1 as any, wfActor(1), { word: "a" }, t0 + 3000);
+  } catch (e: any) {
+    shortErr = e.message;
+  }
+  check("1-letter word rejected", /at least 2/i.test(shortErr), shortErr);
+
+  // Tiebreak: seat0 one 4-letter (4pts, best 4) vs seat1 two 3-letter (2+2=4pts, best 2)
+  const s2 = wordfrenzy.init(4242, { seconds: 120, seats: 4 });
+  wordfrenzy.action(s2, 0 as any, wfActor(0), { word: four }, t0);
+  wordfrenzy.action(s2, 1 as any, wfActor(1), { word: threeA }, t0);
+  wordfrenzy.action(s2, 1 as any, wfActor(1), { word: threeB }, t0 + 1000);
+  check("tied points use best-word tiebreak setup", s2.scores[0] === 4 && s2.scores[1] === 4 && s2.bestWordPoints[0] === 4 && s2.bestWordPoints[1] === 2);
+  wordfrenzy.tick?.(s2, t0 + 121000);
+  check("longest word breaks the tie", s2.result?.winner === 0, JSON.stringify(s2.result));
+
+  let lateErr = "";
+  try {
+    wordfrenzy.action(s2, 0 as any, wfActor(0), { word: threeA }, t0 + 122000);
+  } catch (e: any) {
+    lateErr = e.message;
+  }
+  check("submissions after time-up rejected", /time is up/i.test(lateErr), lateErr);
+  check("finished state detected", wordfrenzy.isFinished(s2));
 }
 
 // ---------------------------------------------------------------- PRESENCE / LOBBY VISIBILITY

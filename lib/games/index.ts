@@ -4,6 +4,7 @@ import { match3 } from "./match3";
 import { quiz } from "./quiz";
 import { pool } from "./pool";
 import { penalty } from "./penalty";
+import { wordfrenzy } from "./wordfrenzy";
 
 /**
  * Registry of first-party games. Adding a game = drop a module in this folder
@@ -15,6 +16,7 @@ export const GAMES: Record<string, GameModule> = {
   quiz,
   pool,
   penalty,
+  wordfrenzy,
 };
 
 export const GAME_LIST: GameModule[] = Object.values(GAMES);
@@ -39,4 +41,6 @@ export type { PenaltyState, PenaltyConfig, PenaltyKick, PenaltyTarget } from "./
 export type { ChessState, ChessConfig } from "./chess";
 export type { Match3State, Match3Config, Cell } from "./match3";
 export type { QuizState, QuizConfig, Question } from "./quiz";
+export { wordfrenzyView } from "./wordfrenzy";
+export type { WordFrenzyState, WordFrenzyConfig } from "./wordfrenzy";
 export type { PoolState, PoolConfig, Ball } from "./pool";

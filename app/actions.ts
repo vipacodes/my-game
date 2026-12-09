@@ -238,6 +238,12 @@ export async function createRoomAction(formData: FormData) {
     const kicks = num("kicks_per_player", 5);
     config.kicksPerPlayer = [3, 5, 10].includes(kicks) ? kicks : 5;
   }
+  if (game === "wordfrenzy") {
+    const secs = num("seconds", 120);
+    config.seconds = [60, 120, 180].includes(secs) ? secs : 120;
+    const seats = num("max_players", 4);
+    config.seats = seats >= 2 && seats <= 4 ? seats : 4;
+  }
   // pool: no clock setting exists
 
   let roomId: number;
@@ -248,7 +254,7 @@ export async function createRoomAction(formData: FormData) {
       hostId: Number(user.id),
       entryFee,
       prizeStructure: entryFee === 0 ? [] : structure,
-      maxPlayers: 2,
+      maxPlayers: game === "wordfrenzy" ? Number(config.seats ?? 4) : 2,
       config,
     });
   } catch (e: any) {

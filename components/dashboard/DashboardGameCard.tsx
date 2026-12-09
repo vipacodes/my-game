@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { PracticeButton } from "@/components/games/PracticeButton";
+import { GameModeModal } from "@/components/games/ModeModal";
 
 type PracticeAction = (formData: FormData) => void | Promise<void>;
 
@@ -12,24 +11,8 @@ const SHORT: Record<string, string> = {
   quiz: "Quiz",
   pool: "Pool",
   penalty: "Penalty",
+  wordfrenzy: "Word Frenzy",
 };
-
-function ModeRow({ href, title, detail }: { href: string; title: string; detail: string }) {
-  return (
-    <Link
-      href={href}
-      className="group flex items-center justify-between gap-3 border-b border-white/[0.08] px-1 py-3 transition-colors last:border-b-0 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2EC5FF]"
-    >
-      <span className="min-w-0">
-        <span className="block text-sm font-bold text-[#F5F7FA]">{title}</span>
-        <span className="mt-0.5 block text-xs text-[#F5F7FA]/50">{detail}</span>
-      </span>
-      <span aria-hidden className="shrink-0 text-[#F5F7FA]/40 transition-transform group-hover:translate-x-0.5">
-        ›
-      </span>
-    </Link>
-  );
-}
 
 export function DashboardGameCard({
   game,
@@ -59,9 +42,7 @@ export function DashboardGameCard({
   /** Catalogue placeholder: show name + cover only, no way to play. */
   unavailable?: string | null;
 }) {
-  const [open, setOpen] = useState(initialOpen);
-  const panelId = `play-options-${game}`;
-  const joinDetail = openRooms === 0 ? "No rooms" : `${openRooms} room${openRooms === 1 ? "" : "s"}`;
+  const [modalOpen, setModalOpen] = useState(initialOpen);
   const short = SHORT[game] ?? name;
 
   if (unavailable) {
@@ -91,10 +72,9 @@ export function DashboardGameCard({
     <article id={`game-card-${game}`} className="nz-card group flex flex-col overflow-hidden transition-colors hover:border-[#2EC5FF]/50">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        aria-label={`${open ? "Close" : "Choose how to play"} ${name}`}
+        onClick={() => setModalOpen(true)}
+        aria-haspopup="dialog"
+        aria-label={`Choose how to play ${name}`}
         className="relative block aspect-[4/5] w-full overflow-hidden bg-[#18212C] text-left transition-transform duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2EC5FF] sm:aspect-[3/4]"
       >
         <img
@@ -116,14 +96,6 @@ export function DashboardGameCard({
               {tagline}
             </span>
           )}
-          <span
-            className={`mt-2 grid h-8 w-8 place-items-center rounded-full border border-white/40 bg-white/10 text-white backdrop-blur-sm transition-transform ${open ? "rotate-45" : "group-hover:scale-105"}`}
-            aria-hidden
-          >
-            <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round">
-              <path d="M10 4v12M4 10h12" />
-            </svg>
-          </span>
         </span>
       </button>
 
@@ -136,39 +108,23 @@ export function DashboardGameCard({
         </div>
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          aria-controls={open ? panelId : undefined}
+          onClick={() => setModalOpen(true)}
+          aria-haspopup="dialog"
           className="club-matchpoint mt-2.5 min-h-11 w-full px-4 text-sm uppercase"
         >
           Play {short} <span aria-hidden>→</span>
         </button>
       </div>
 
-      {open && (
-        <div id={panelId} className="animate-pop border-t border-white/10 bg-white/[0.02] px-3 pb-3 pt-2">
-          <p className="mb-1 mt-1 text-[11px] font-bold uppercase tracking-wider text-[#F5F7FA]/50">Choose how to play</p>
-          <ModeRow href={`/games?join=${encodeURIComponent(game)}#open`} title="Join match" detail={joinDetail} />
-          <ModeRow href={`/games?host=${encodeURIComponent(game)}#host`} title="Host a room" detail="Pick your entry fee" />
-          <PracticeButton
-            game={game}
-            action={practiceAction}
-            loadingLabel="Starting free practice…"
-            className="group flex w-full items-center justify-between gap-3 px-1 py-3 text-left transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2EC5FF]"
-          >
-            <span className="min-w-0">
-              <span className="block text-sm font-bold text-[#F5F7FA]">Free practice</span>
-              <span className="mt-0.5 block text-xs text-[#F5F7FA]/50">Against the house bot · 0 credits</span>
-            </span>
-            <span aria-hidden className="shrink-0 text-[#F5F7FA]/40 transition-transform group-hover:translate-x-0.5">
-              ›
-            </span>
-          </PracticeButton>
-          <p className="mt-2 px-1 text-[10px] leading-snug text-[#F5F7FA]/45">
-            Join uses the room&apos;s entry fee. Practice never spends credits.
-          </p>
-        </div>
-      )}
+      <GameModeModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        game={game}
+        name={name}
+        image={image}
+        openRooms={openRooms}
+        practiceAction={practiceAction}
+      />
     </article>
   );
 }

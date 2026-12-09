@@ -22,6 +22,7 @@ const GAME_ART: Record<string, string> = {
   quiz: "/games/quiz.jpg",
   pool: "/games/pool.jpg",
   penalty: "/games/penalty.jpg",
+  wordfrenzy: "/games/wordfrenzy.jpg",
 };
 
 const GAME_META: Record<string, { accent: string; scale: string; tag: string }> = {
@@ -30,6 +31,7 @@ const GAME_META: Record<string, { accent: string; scale: string; tag: string }> 
   quiz: { accent: "bg-[#247AA5]", scale: "scale-[1.12]", tag: "Trivia" },
   pool: { accent: "bg-[#27836C]", scale: "scale-[1.10]", tag: "Billiards" },
   penalty: { accent: "bg-[#BE543E]", scale: "scale-[1.18]", tag: "Sports" },
+  wordfrenzy: { accent: "bg-[#5B4BC4]", scale: "scale-[1.02]", tag: "Word" },
 };
 
 const GAME_TAGLINE: Record<string, string> = {
@@ -38,6 +40,7 @@ const GAME_TAGLINE: Record<string, string> = {
   quiz: "Know more. Score more.",
   pool: "Pot. Position. Win.",
   penalty: "Take the shot. Beat the keeper.",
+  wordfrenzy: "Form words. Score high. Win!",
 };
 
 const GAME_NAME: Record<string, string> = Object.fromEntries(GAME_LIST.map((g) => [g.slug, g.name]));

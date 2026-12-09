@@ -9,6 +9,7 @@ import { Match3Board } from "./games/Match3Board";
 import { QuizBoard } from "./games/QuizBoard";
 import { PoolTable } from "./games/PoolTable";
 import { PenaltyBoard } from "./games/PenaltyBoard";
+import { WordFrenzyBoard } from "./games/WordFrenzyBoard";
 import { LoadingOverlay } from "./LoadingOverlay";
 import { sfx, soundEnabled, setSoundEnabled } from "./games/sound";
 import { PracticeDifficultyControl } from "./games/PracticeButton";
@@ -20,6 +21,7 @@ const POLL_MS: Record<string, number> = {
   chess: 900,
   pool: 950,
   penalty: 900,
+  wordfrenzy: 1000,
 };
 
 type View = any;
@@ -881,6 +883,9 @@ export function GameClient({
               )}
               {view.game === "penalty" && (
                 <PenaltyBoard view={view} me={me} onAct={act} busy={sending} />
+              )}
+              {view.game === "wordfrenzy" && (
+                <WordFrenzyBoard view={view} me={me} onAct={act} busy={sending} />
               )}
               </div>
             </div>
