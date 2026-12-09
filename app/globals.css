@@ -727,6 +727,71 @@ button {
   animation: tp-drift var(--dur, 7s) ease-in-out var(--delay, 0s) infinite alternate;
 }
 
+/* ── Animated bio styles (bought with Style Points, cosmetic only) ── */
+@keyframes nz-bio-pulse {
+  0%, 100% { text-shadow: 0 0 6px rgba(46, 197, 255, 0.75), 0 0 16px rgba(46, 197, 255, 0.4); }
+  50% { text-shadow: 0 0 10px rgba(46, 197, 255, 1), 0 0 26px rgba(46, 197, 255, 0.65); }
+}
+.bio-style-neon {
+  color: #7fe3ff;
+  animation: nz-bio-pulse 2.2s ease-in-out infinite;
+}
+@keyframes nz-bio-shine {
+  to { background-position: 200% center; }
+}
+.bio-style-gold {
+  background: linear-gradient(90deg, #d99a20, #ffe9a8, #f5c542, #fff6d5, #d99a20);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: nz-bio-shine 3s linear infinite;
+}
+.bio-style-royal {
+  background: linear-gradient(90deg, #c792ff, #2ec5ff, #d7ff3f, #c792ff);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: nz-bio-shine 4s linear infinite;
+}
+
+/* ── Earned achievements come alive: shine sweep + gentle pulse ── */
+@keyframes nz-ach-shine {
+  0% { transform: translateX(-130%) skewX(-18deg); }
+  60%, 100% { transform: translateX(260%) skewX(-18deg); }
+}
+.ach-shine {
+  background: linear-gradient(90deg, transparent, rgba(245, 197, 66, 0.28), transparent);
+  animation: nz-ach-shine 2.8s ease-in-out infinite;
+}
+@keyframes nz-ach-alive {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.09); }
+}
+.ach-alive {
+  animation: nz-ach-alive 2.2s ease-in-out infinite;
+  filter: drop-shadow(0 0 7px rgba(245, 197, 66, 0.5));
+}
+
+/* ── Instant press feedback on every interactive element ── */
+button, a {
+  transition-property: transform, filter, opacity, background-color, border-color, color;
+  transition-duration: 120ms;
+}
+button:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+button:not(:disabled):active, a:active {
+  transform: scale(0.97);
+  filter: brightness(1.15);
+}
+button.nz-busy, a.nz-busy {
+  opacity: 0.65;
+  pointer-events: none;
+  filter: saturate(0.7);
+}
+
 /* Hover scale only on real pointers (touch taps never leave a stuck hover). */
 @media (hover: hover) and (pointer: fine) {
   .sq-hover:hover {

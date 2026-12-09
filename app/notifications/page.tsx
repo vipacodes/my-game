@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { all, run } from "@/lib/db";
 import { currentUser } from "@/lib/session";
+import { clearNotificationsAction } from "@/app/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,12 @@ export const dynamic = "force-dynamic";
 export default async function NotificationsPage() {
   const user = await currentUser();
   if (!user) redirect("/login?error=Sign+in+to+see+notifications");
+
+  // Read notifications auto-clear after 7 days (unread ones stay until opened).
+  await run(
+    "DELETE FROM notifications WHERE user_id=$1 AND is_read=1 AND created_at < now() - interval '7 days'",
+    [Number(user.id)]
+  ).catch(() => {});
 
   const notifs = (await all(
     "SELECT * FROM notifications WHERE user_id=$1 ORDER BY id DESC LIMIT 60",
@@ -28,10 +35,20 @@ export default async function NotificationsPage() {
             Notifications
           </h1>
         </div>
-        <span className="rounded-[8px] border border-white/15 bg-[#18212C] px-3 py-1.5 text-xs font-bold tabular-nums text-[#93A1B3]">
-          {unread} unread · {notifs.length} total
+        <span className="flex items-center gap-2">
+          <span className="rounded-[8px] border border-white/15 bg-[#18212C] px-3 py-1.5 text-xs font-bold tabular-nums text-[#93A1B3]">
+            {unread} unread · {notifs.length} total
+          </span>
+          {notifs.length > 0 && (
+            <form action={clearNotificationsAction}>
+              <button type="submit" className="min-h-9 rounded-[8px] border border-rose-400/50 bg-rose-500/10 px-3 text-xs font-bold text-rose-200 transition-all hover:bg-rose-500/20 active:translate-y-px">
+                Clear all
+              </button>
+            </form>
+          )}
         </span>
       </header>
+      <p className="text-xs text-[#93A1B3]">Read notifications auto-clear after 7 days. Clearing here only deletes notifications — your transactions in Wallet are permanent records and can never be deleted.</p>
 
       {notifs.length === 0 ? (
         <div className="nz-card px-5 py-12 text-center">

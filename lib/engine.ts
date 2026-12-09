@@ -1,4 +1,5 @@
 import { all, get, run, tx } from "./db";
+import { assessCreditRisk, ageHoursSince } from "./creditReview";
 import crypto from "crypto";
 
 export type Row = any;
@@ -61,6 +62,137 @@ export async function ledgerTx(
 
 export async function notify(userId: number, type: string, body: string) {
   await run("INSERT INTO notifications (user_id, type, body) VALUES ($1,$2,$3)", [userId, type, body]);
+}
+
+/**
+ * Award a system prize credit. Clean credits land in entry_credits
+ * (the player's total balance) immediately; flagged ones are held in
+ * pending_credits with a credit_reviews row that only a platform admin
+ * can release or reject. Duplicate references never credit twice.
+ */
+export async function awardPrizeCredit(input: {
+  userId: number;
+  amount: number;
+  reference: string;
+  noteImmediate: string;
+  noteReview: string;
+  sourceType: string;
+  sourceId?: number | null;
+  expectedAmount?: number | null;
+}): Promise<{ status: "credited" | "review" | "duplicate"; reasons: string[] }> {
+  const amount = Math.floor(Number(input.amount));
+  if (!Number.isInteger(amount) || amount <= 0) return { status: "duplicate", reasons: [] };
+
+  const dup = await get<any>("SELECT id FROM ledger_entries WHERE user_id=$1 AND reference=$2 AND direction='credit' LIMIT 1", [
+    input.userId,
+    input.reference,
+  ]);
+  if (dup) return { status: "duplicate", reasons: [] };
+
+  const u = (await get<any>("SELECT created_at, is_restricted FROM users WHERE id=$1", [input.userId])) as Row;
+  let openReports = 0;
+  try {
+    openReports = Number((await get<any>("SELECT COUNT(*)::int c FROM user_reports WHERE reported_id=$1 AND status='open'", [input.userId]))?.c ?? 0);
+  } catch {
+    openReports = 0;
+  }
+  const lastHour = Number((await get<any>("SELECT COALESCE(SUM(amount),0) s FROM ledger_entries WHERE user_id=$1 AND direction='credit' AND created_at > now() - interval '1 hour'", [input.userId]))?.s ?? 0);
+  const last24 = Number((await get<any>("SELECT COALESCE(SUM(amount),0) s FROM ledger_entries WHERE user_id=$1 AND direction='credit' AND created_at > now() - interval '24 hours'", [input.userId]))?.s ?? 0);
+
+  const risk = assessCreditRisk({
+    amount,
+    expectedAmount: input.expectedAmount ?? amount,
+    accountAgeHours: ageHoursSince(u?.created_at),
+    isRestricted: Number(u?.is_restricted ?? 0) === 1,
+    openReports,
+    creditsLastHour: lastHour,
+    creditsLast24h: last24,
+  });
+
+  if (risk.needsReview) {
+    await ledgerTx(input.userId, "pending_credits", "prize_under_review", amount, "credit", input.reference, input.noteReview);
+    await run("INSERT INTO credit_reviews (user_id, source_type, source_id, reference, amount, reasons) VALUES ($1,$2,$3,$4,$5,$6)", [
+      input.userId,
+      input.sourceType,
+      input.sourceId ?? null,
+      input.reference,
+      amount,
+      JSON.stringify(risk.reasons),
+    ]).catch(() => {});
+    await notify(input.userId, "prize_under_review", `${amount} credits are being held for a quick safety review before they reach your balance. A platform admin will release them if everything checks out.`);
+    return { status: "review", reasons: risk.reasons };
+  }
+
+  await ledgerTx(input.userId, "entry_credits", "prize", amount, "credit", input.reference, input.noteImmediate);
+  return { status: "credited", reasons: [] };
+}
+
+/** Admin-only: release a held credit to the balance, or reject it. Idempotent per review row. */
+export async function reviewCreditDecision(reviewId: number, adminId: number, decision: "released" | "rejected"): Promise<void> {
+  const outcome = await tx(async (r) => {
+    const row = await r.get<any>("SELECT * FROM credit_reviews WHERE id=$1 FOR UPDATE", [reviewId]);
+    if (!row) throw new Error("Review credit not found.");
+    if (row.status !== "in_review") throw new Error("This credit has already been reviewed.");
+    const userId = Number(row.user_id);
+    const amount = Number(row.amount);
+    const afterPending = await r.get<any>(
+      "UPDATE wallets SET pending_credits = pending_credits - $1 WHERE user_id=$2 AND pending_credits >= $1 RETURNING pending_credits AS v",
+      [amount, userId]
+    );
+    if (!afterPending) throw new Error("The pending balance no longer covers this credit.");
+    const ref = decision === "released" ? `review-release-${reviewId}` : `review-rejected-${reviewId}`;
+    await r.run(
+      "INSERT INTO ledger_entries (user_id, account, type, amount, direction, reference, note, balance_before, balance_after) VALUES ($1,'pending_credits',$2,$3,'debit',$4,$5,$6,$7)",
+      [userId, decision === "released" ? "review_released" : "review_rejected", amount, ref, decision === "released" ? "Admin released held credit to your balance" : "Admin rejected held credit after review", Number(afterPending.v) + amount, Number(afterPending.v)]
+    );
+    if (decision === "released") {
+      const afterEntry = await r.get<any>("UPDATE wallets SET entry_credits = entry_credits + $1 WHERE user_id=$2 RETURNING entry_credits AS v", [amount, userId]);
+      if (!afterEntry) throw new Error("Recipient wallet not found.");
+      await r.run(
+        "INSERT INTO ledger_entries (user_id, account, type, amount, direction, reference, note, balance_before, balance_after) VALUES ($1,'entry_credits','review_released',$2,'credit',$3,$4,$5,$6)",
+        [userId, amount, ref, "Held credit released by a platform admin", Number(afterEntry.v) - amount, Number(afterEntry.v)]
+      );
+    }
+    await r.run("UPDATE credit_reviews SET status=$1, reviewed_by=$2, reviewed_at=now() WHERE id=$3", [decision, adminId, reviewId]);
+    return { userId, amount };
+  });
+  await notify(
+    outcome.userId,
+    decision === "released" ? "credit_released" : "credit_rejected",
+    decision === "released"
+      ? `${outcome.amount} credits that were held for review have been released to your balance.`
+      : `${outcome.amount} credits held for review were rejected by a platform admin and removed. If you think this is a mistake, contact support.`
+  );
+}
+
+/**
+ * Atomic peer transfer: one transaction debits the sender's Entry Credits
+ * and credits the exact recipient (resolved by unique username by the
+ * caller) — either both sides land or neither does.
+ */
+export async function transferCreditsAtomic(fromId: number, target: { id: number; username: string }, amount: number): Promise<string> {
+  const ref = `transfer-${Date.now()}-${fromId}-${target.id}`;
+  await tx(async (r) => {
+    const afterFrom = await r.get<any>(
+      "UPDATE wallets SET entry_credits = entry_credits - $1 WHERE user_id=$2 AND entry_credits >= $1 RETURNING entry_credits AS v",
+      [amount, fromId]
+    );
+    if (!afterFrom) throw new Error("Not enough Entry Credits for this transfer.");
+    const afterTo = await r.get<any>("UPDATE wallets SET entry_credits = entry_credits + $1 WHERE user_id=$2 RETURNING entry_credits AS v", [
+      amount,
+      target.id,
+    ]);
+    if (!afterTo) throw new Error("Recipient wallet not found.");
+    await r.run(
+      "INSERT INTO ledger_entries (user_id, account, type, amount, direction, reference, note, balance_before, balance_after) VALUES ($1,'entry_credits','transfer_out',$2,'debit',$3,$4,$5,$6)",
+      [fromId, amount, ref, `Sent to @${target.username} (NUZEK ID #${target.id})`, Number(afterFrom.v) + amount, Number(afterFrom.v)]
+    );
+    await r.run(
+      "INSERT INTO ledger_entries (user_id, account, type, amount, direction, reference, note, balance_before, balance_after) VALUES ($1,'entry_credits','transfer_in',$2,'credit',$3,$4,$5,$6)",
+      [target.id, amount, ref, `Received from NUZEK ID #${fromId}`, Number(afterTo.v) - amount, Number(afterTo.v)]
+    );
+  });
+  return ref;
 }
 
 /** Private financials - server-side only. NEVER exposed to players/hosts (spec 8.4). */
@@ -133,12 +265,11 @@ export async function registerTournament(userId: number, tid: number) {
   const fee = Number(t.entry_fee);
   if (fee > 0) {
     const w = await getWallet(userId);
-    const fromEntry = Math.min(Number(w.entry_credits), fee);
-    const fromPending = fee - fromEntry;
-    if (fromEntry + fromPending < fee)
-      throw new Error("Not enough Entry Credits (or Pending Credits) for the entry fee.");
-    if (fromEntry > 0) await ledgerTx(userId, "entry_credits", "entry_fee", fromEntry, "debit", `reg-${tid}-${userId}`, `Entry - ${t.title}`);
-    if (fromPending > 0) await ledgerTx(userId, "pending_credits", "entry_fee", fromPending, "debit", `reg-${tid}-${userId}-p`, `Entry paid with pending credits - ${t.title}`);
+    // Pending (in-review) credits are frozen: entries are paid from the
+    // spendable balance only. Only a platform admin can clear pending.
+    if (Number(w.entry_credits) < fee)
+      throw new Error("Not enough Entry Credits for the entry fee.");
+    await ledgerTx(userId, "entry_credits", "entry_fee", fee, "debit", `reg-${tid}-${userId}`, `Entry - ${t.title}`);
   }
   await run("INSERT INTO registrations (tournament_id, user_id, paid_credits) VALUES ($1,$2,$3)", [tid, userId, fee]);
 
@@ -176,15 +307,31 @@ export async function finalizeTournament(tid: number) {
     const allocs = allocationsFor(structure, pool);
     for (const a of allocs) {
       const uid = ordered[a.place - 1];
-      if (!uid) continue;
-      await ledgerTx(uid, "pending_credits", "prize_pending", a.amount, "credit", `prize-${tid}-${a.place}`, `#${a.place} prize - PENDING CONFIRMATION (entry-only until window closes)`);
-      await notify(uid, "prize_pending", `You placed #${a.place} in ${t.title}: ${a.amount} pending credits. Entry-only until the confirmation window closes.`);
+      if (!uid || a.amount <= 0) continue;
+      const res = await awardPrizeCredit({
+        userId: uid,
+        amount: a.amount,
+        expectedAmount: a.amount,
+        reference: `prize-${tid}-${a.place}-${uid}`,
+        noteImmediate: `#${a.place} prize - ${t.title} - credited to your balance`,
+        noteReview: `#${a.place} prize - ${t.title} - held for review`,
+        sourceType: "tournament",
+        sourceId: tid,
+      });
+      if (res.status === "credited") {
+        await notify(uid, "prize_credited", `You placed #${a.place} in ${t.title}: ${a.amount} credits added to your balance.`);
+      }
     }
   }
   await run("UPDATE tournaments SET state='awaiting_results' WHERE id=$1", [tid]);
 }
 
-/** Admin action: closes the confirmation window - pending matures into Prize Coins + payout queue. */
+/**
+ * Admin action: matures LEGACY pending prizes (awarded before instant
+ * crediting) into Prize Coins + payout queue. Prizes already credited
+ * immediately, or held under review, are left untouched here — reviewed
+ * credits are released/rejected per item in the admin review queue.
+ */
 export async function settleTournament(tid: number) {
   const t = (await get("SELECT * FROM tournaments WHERE id=$1", [tid])) as Row;
   if (!t) throw new Error("Tournament not found.");
@@ -198,10 +345,23 @@ export async function settleTournament(tid: number) {
   for (const a of allocs) {
     const uid = ordered[a.place - 1];
     if (!uid) continue;
-    await ledgerTx(uid, "pending_credits", "prize_matured", a.amount, "debit", `settle-${tid}-${a.place}`, "Confirmation window closed - pending matured");
-    await ledgerTx(uid, "prize_coins", "prize_matured", a.amount, "credit", `settle-${tid}-${a.place}`, "Prize Coins credited (withdrawal per rules - proposed 1,000 PC = N1,000, unconfirmed)");
-    await run("INSERT INTO payouts (user_id, tournament_id, amount_credits) VALUES ($1,$2,$3)", [uid, tid, a.amount]);
-    await notify(uid, "prize_settled", `Prize settled: ${a.amount} Prize Coins credited for ${t.title}. Added to the payout queue.`);
+    // Only legacy pending holds (old reference pattern) mature here.
+    const held = await get<any>(
+      "SELECT amount FROM ledger_entries WHERE user_id=$1 AND type='prize_pending' AND reference=$2 AND direction='credit' LIMIT 1",
+      [uid, `prize-${tid}-${a.place}`]
+    );
+    if (!held) continue;
+    const settled = await get<any>("SELECT id FROM ledger_entries WHERE user_id=$1 AND type='prize_matured' AND reference=$2 LIMIT 1", [
+      uid,
+      `settle-${tid}-${a.place}`,
+    ]);
+    if (settled) continue;
+    const heldAmount = Number(held.amount);
+    await ledgerTx(uid, "pending_credits", "prize_matured", heldAmount, "debit", `settle-${tid}-${a.place}`, "Confirmation window closed - pending matured");
+    await ledgerTx(uid, "prize_coins", "prize_matured", heldAmount, "credit", `settle-${tid}-${a.place}`, "Prize Coins credited (withdrawal per rules - proposed 1,000 PC = N1,000, unconfirmed)");
+    const existingPayout = await get<any>("SELECT id FROM payouts WHERE user_id=$1 AND tournament_id=$2 LIMIT 1", [uid, tid]);
+    if (!existingPayout) await run("INSERT INTO payouts (user_id, tournament_id, amount_credits) VALUES ($1,$2,$3)", [uid, tid, heldAmount]);
+    await notify(uid, "prize_settled", `Prize settled: ${heldAmount} Prize Coins credited for ${t.title}. Added to the payout queue.`);
   }
   await run("UPDATE tournaments SET state='completed' WHERE id=$1", [tid]);
 }

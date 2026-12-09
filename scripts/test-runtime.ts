@@ -30,6 +30,8 @@ async function startCluster() {
     password: PASS,
     port: PORT,
     persistent: true,
+    // Quiz seeds contain emoji; a WIN1252 cluster (Windows locale default) rejects them.
+    initdbFlags: ["--encoding=UTF8"],
   });
   // initdb is a one-time cost (~1-2 min in constrained sandboxes); reuse the
   // cluster directory on later runs. The rt_test database itself is recreated
@@ -90,11 +92,22 @@ const HOST = Number(users[0].id); // admin_kola
 const P1 = Number(users[1].id); // tunde_pro
 const P2 = Number(users[2].id); // chi_golden
 await run("UPDATE users SET avatar_key=$1 WHERE id=$2", ["dragon", P1]);
+// Simulate open tabs heartbeating for the whole suite (host-presence guard).
+await run("UPDATE users SET last_seen_at = now() + interval '3 hours'");
 console.log(`Users: host=${HOST} p1=${P1} p2=${P2}\n`);
 
 // ---------------------------------------------------------------- FREE MATCHES
-console.log("=== Free matches: all five games run end to end ===");
-for (const slug of ["chess", "match3", "quiz", "pool", "penalty"]) {
+console.log("=== Free matches: all live games run end to end ===");
+{
+  let penaltyBlocked = false;
+  try {
+    await rt.createRoom({ game: "penalty", hostId: HOST, title: "Penalty probe", entryFee: 0 });
+  } catch (e: any) {
+    penaltyBlocked = /coming soon/i.test(String(e?.message ?? ""));
+  }
+  check("penalty rooms are refused while Coming Soon", penaltyBlocked);
+}
+for (const slug of ["chess", "match3", "quiz", "pool"]) {
   const mod = getGame(slug);
   const roomId = await rt.createRoom({ game: slug, hostId: HOST, title: `Test ${slug}`, entryFee: 0 });
   const lobby = await rt.roomView(roomId, HOST);
@@ -227,6 +240,10 @@ console.log("\n=== Gem Rush: overtime, draw refund, resignation & 12×8 bot ==="
 // ---------------------------------------------------------- PENALTY PRACTICE
 console.log("\n=== Penalty practice bot ===");
 {
+  const penaltyMod: any = getGame("penalty");
+  if (penaltyMod.unavailable) {
+    check("penalty practice refused while Coming Soon", /coming soon/i.test(String(penaltyMod.unavailable)));
+  } else {
   const botId = await ensurePracticeBot();
   const roomId = await rt.createRoom({
     game: "penalty",
@@ -256,6 +273,7 @@ console.log("\n=== Penalty practice bot ===");
   const view = await rt.roomView(roomId, HOST);
   check("practice bot level is exposed to the human player", view?.practiceDifficulty === "hard");
   check("practice room view never exposes the bot's pending dive intent", !JSON.stringify(view).includes('"effort"'));
+  }
 }
 
 // ------------------------------------------------------------- POOL PRACTICE
@@ -562,32 +580,95 @@ console.log("\n=== Paid match: entry, pot, winner-takes-all, settlement ===");
     console.log(`\n================ ${pass} passed, ${fail} failed ================\n`);
     throw new Error("Paid quiz duel did not produce a winner.");
   }
-  check("winner received Pending Credits", (await wallet(winnerId)).pending_credits > 0, String((await wallet(winnerId)).pending_credits));
-  check("loser received nothing", (await wallet(winnerId === HOST ? P1 : HOST)).pending_credits === 0);
+  // Clean prizes credit the total balance immediately (no pending wait).
+  const winnerBefore = winnerId === HOST ? before.host : before.p1;
+  check(
+    "winner credited instantly to total balance",
+    (await wallet(winnerId)).entry_credits === winnerBefore - 100 + 160,
+    String((await wallet(winnerId)).entry_credits)
+  );
+  check("loser received nothing", (await wallet(winnerId === HOST ? P1 : HOST)).entry_credits === (winnerId === HOST ? before.p1 : before.host) - 100);
+  check("nothing sits in pending for a clean prize", (await wallet(winnerId)).pending_credits === 0);
 
-  // Commission must stay private: 20% of 200 gross = 40, pool = 160.
-  const pot = (await wallet(winnerId)).pending_credits;
-  check("pot is 80% of the gross entries (commission withheld)", pot === 160, `got ${pot}`);
-
-  // Admin settles: pending -> Prize Coins + payout queue.
-  await rt.settleRoomPrize(roomId);
-  check("pending matured into Prize Coins", (await wallet(winnerId)).prize_coins === 160, String((await wallet(winnerId)).prize_coins));
-  check("pending balance cleared", (await wallet(winnerId)).pending_credits === 0);
-  const payout = await get("SELECT * FROM payouts WHERE user_id=$1 ORDER BY id DESC LIMIT 1", [winnerId]);
-  check("payout queued", !!payout && payout.amount_credits === 160 && payout.status === "ready_to_pay");
+  // Commission must stay private: 20% of 200 gross = 40, pool = 160 (asserted via the +160 above).
+  // Admin settle is now an idempotent no-op for instant prizes — never double-credits.
+  const settleRes = await rt.settleRoomPrize(roomId);
+  check("admin settle reports already_credited", settleRes.status === "already_credited", settleRes.status);
+  check(
+    "settle did not double-credit",
+    (await wallet(winnerId)).entry_credits === winnerBefore - 100 + 160 && (await wallet(winnerId)).prize_coins === 0
+  );
 
   // Ledger must record every movement.
   const entries = (await all("SELECT * FROM ledger_entries WHERE user_id=$1 ORDER BY id", [winnerId])) as any[];
   check(
     "ledger recorded the whole lifecycle",
-    entries.some((e) => e.type === "entry_fee") && entries.some((e) => e.type === "prize_pending") && entries.some((e) => e.type === "prize_matured")
+    entries.some((e) => e.type === "entry_fee") && entries.some((e) => e.type === "prize" && e.account === "entry_credits")
   );
+}
+
+// ------------------------------------------------- CREDIT REVIEW + ATOMIC TRANSFER
+{
+  console.log("\n=== Flagged credit held for admin review, then released ===");
+  const target = P2;
+  const beforeW = await wallet(target);
+  const held = await engine.awardPrizeCredit({
+    userId: target,
+    amount: 6000,
+    expectedAmount: 6000,
+    reference: "test-held-prize-1",
+    noteImmediate: "test prize",
+    noteReview: "test prize held",
+    sourceType: "room",
+    sourceId: 999999,
+  });
+  check("large prize flagged for review", held.status === "review", held.status);
+  check("held credit sits in pending only", (await wallet(target)).pending_credits === beforeW.pending_credits + 6000 && (await wallet(target)).entry_credits === beforeW.entry_credits);
+  const dup = await engine.awardPrizeCredit({
+    userId: target,
+    amount: 6000,
+    expectedAmount: 6000,
+    reference: "test-held-prize-1",
+    noteImmediate: "test prize",
+    noteReview: "test prize held",
+    sourceType: "room",
+    sourceId: 999999,
+  });
+  check("duplicate reference never credits twice", dup.status === "duplicate" && (await wallet(target)).pending_credits === beforeW.pending_credits + 6000);
+
+  const review = await get<any>("SELECT * FROM credit_reviews WHERE user_id=$1 AND reference='test-held-prize-1'", [target]);
+  check("review queue row created", !!review && review.status === "in_review");
+  await engine.reviewCreditDecision(Number(review.id), HOST, "released");
+  check("admin release moves pending to total balance", (await wallet(target)).pending_credits === beforeW.pending_credits && (await wallet(target)).entry_credits === beforeW.entry_credits + 6000);
+  let doubleReleaseBlocked = false;
+  try {
+    await engine.reviewCreditDecision(Number(review.id), HOST, "released");
+  } catch {
+    doubleReleaseBlocked = true;
+  }
+  check("second release is blocked", doubleReleaseBlocked && (await wallet(target)).entry_credits === beforeW.entry_credits + 6000);
+
+  console.log("\n=== Atomic transfer lands on the exact account ===");
+  await run("UPDATE wallets SET entry_credits = entry_credits + 500 WHERE user_id=$1", [HOST]);
+  const fromBefore = (await wallet(HOST)).entry_credits;
+  const toBefore = (await wallet(P1)).entry_credits;
+  const tunde = (await get<any>("SELECT id, username FROM users WHERE id=$1", [P1])) as any;
+  await engine.transferCreditsAtomic(HOST, { id: Number(tunde.id), username: String(tunde.username) }, 77);
+  check("transfer debits sender exactly once", (await wallet(HOST)).entry_credits === fromBefore - 77);
+  check("transfer lands on the exact recipient", (await wallet(P1)).entry_credits === toBefore + 77);
+  let insufficientBlocked = false;
+  try {
+    await engine.transferCreditsAtomic(HOST, { id: P2, username: "nope" }, 999999999);
+  } catch {
+    insufficientBlocked = true;
+  }
+  check("insufficient transfer moves nothing", insufficientBlocked && (await wallet(HOST)).entry_credits === fromBefore - 77 && (await wallet(P2)).entry_credits === beforeW.entry_credits + 6000);
 }
 
 // ---------------------------------------------------------------- LEAK GUARD
 console.log("\n=== Client view leak guard ===");
 {
-  for (const slug of ["chess", "match3", "quiz", "pool", "penalty"]) {
+  for (const slug of ["chess", "match3", "quiz", "pool"]) {
     const roomId = await rt.createRoom({
       game: slug,
       hostId: HOST,
@@ -719,8 +800,9 @@ console.log("\n=== Guard rails ===");
   );
   check("non-participants cannot chat", chatBlocked);
 
-  // Leaving refunds the entry.
-  const r4 = await rt.createRoom({ game: "chess", hostId: HOST, title: "Refund test", entryFee: 30 });
+  // Leaving a lobby refunds the entry. (A 4-seat room stays in lobby —
+  // a full room would auto-start and refuse the leave.)
+  const r4 = await rt.createRoom({ game: "chess", hostId: HOST, title: "Refund test", entryFee: 30, maxPlayers: 4 });
   const balBefore = (await wallet(P1)).entry_credits;
   await rt.joinRoom(r4, P1);
   await rt.leaveRoom(r4, P1);

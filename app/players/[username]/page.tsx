@@ -7,6 +7,7 @@ import { getPlayerStats } from "@/lib/leaderboard";
 import { badgesFor } from "@/lib/leaderboardMath";
 import { followUserAction, reportUserAction } from "@/app/actions";
 import { getFollowCounts, isFollowing } from "@/lib/profileData";
+import { bioStyleClass } from "@/lib/bioStyles";
 import { levelProgress, pointsForLevel } from "@/lib/achievements";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { GameIcon } from "@/components/GameIcon";
@@ -25,7 +26,7 @@ export default async function PublicPlayerPage({
   const viewer = await currentUser();
   const decoded = decodeURIComponent(username);
   const user = await get<any>(
-    "SELECT id, username, display_name, avatar_key, country, trust_badge, bio, last_seen_at, created_at FROM users WHERE username=$1",
+    "SELECT id, username, display_name, avatar_key, country, trust_badge, bio, bio_style, is_admin, last_seen_at, created_at FROM users WHERE username=$1",
     [decoded]
   );
   if (!user || String(user.username).startsWith("guest_")) notFound();
@@ -63,20 +64,33 @@ export default async function PublicPlayerPage({
           </div>
           <div className="min-w-0 flex-1">
             <p className="club-kicker club-kicker--light">Public player profile</p>
-            <h1 className="mt-2 truncate font-display text-[36px] leading-none text-[#f7f4e9] sm:text-[44px]">
-              {displayName}
-            </h1>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <h1 className="max-w-full truncate pr-2 font-display text-[36px] leading-none text-[#f7f4e9] sm:text-[44px]">
+                {displayName}
+              </h1>
+              {(Number(user.is_admin) === 1 || (g?.wins ?? 0) >= 50) && (
+                <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0 text-[#2EC5FF]" fill="currentColor" aria-label="Verified player" role="img">
+                  <title>Verified — platform admin or 50+ wins</title>
+                  <path d="M12 1.8 14.5 4l3.2-.3.9 3.1 2.9 1.6-1.3 3 1.3 3-2.9 1.6-.9 3.1-3.2-.3L12 21l-2.5-2.2-3.2.3-.9-3.1L2.5 14.4l1.3-3-1.3-3 2.9-1.6.9-3.1 3.2.3Z" />
+                  <path d="m8.8 12.2 2.1 2.1 4.3-4.4" stroke="#0B0F14" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </div>
             <p className="mt-1.5 text-sm text-[#f7f4e9]/60">
               @{user.username} · {avatarName}
               {user.trust_badge ? ` · ${user.trust_badge}` : ""}
             </p>
-            {bioText && <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-[#f7f4e9]/75">{bioText}</p>}
+            {bioText && (
+              <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-[#f7f4e9]/75">
+                <span className={bioStyleClass(user.bio_style)}>{bioText}</span>
+              </p>
+            )}
             <p className="mt-1.5 flex flex-wrap gap-x-3 text-xs font-semibold text-[#f7f4e9]/50">
               <span className={onlineNow ? "text-[#3DDC84]" : ""}>{onlineNow ? "Online now" : "Offline"}</span>
               {user.country ? <span>{user.country}</span> : null}
               {joinedLabel ? <span>Joined {joinedLabel}</span> : null}
               <span>
-                Global rank {g ? `#${g.rank}` : "—"} · {(g?.hours ?? 0).toFixed(1)}h verified
+                Global rank {g ? `#${g.rank}` : "—"} · {(g?.hours ?? 0).toFixed(1)}h verified · NUZEK ID #{userId}
               </span>
             </p>
             {badges.length > 0 && (
@@ -109,6 +123,11 @@ export default async function PublicPlayerPage({
                   {viewerFollowing ? "Following" : "Follow"}
                 </button>
               </form>
+            )}
+            {viewer && Number(viewer.id) !== userId && (
+              <Link href={`/messages/${encodeURIComponent(String(user.username))}`} className="nz-ghost min-h-10 text-xs uppercase">
+                Message
+              </Link>
             )}
           </div>
         </div>

@@ -40,6 +40,7 @@ export function HeaderNav({
       <Link href="/tournaments" className={linkCls("/tournaments")}>Tournaments</Link>
       <Link href="/leaderboard" className={linkCls("/leaderboard")}>Leaderboard</Link>
       <Link href="/practice" className={linkCls("/practice")}>Practice</Link>
+      {signedIn && <Link href="/messages" className={linkCls("/messages")}>Messages</Link>}
       {signedIn && <Link href="/create" className={linkCls("/create")}>Host</Link>}
       {signedIn && <Link href="/wallet" className={linkCls("/wallet")}>Wallet</Link>}
       {isAdmin && <Link href="/admin" className={linkCls("/admin")}>Admin</Link>}

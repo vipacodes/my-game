@@ -71,9 +71,17 @@ export async function deleteUserEverywhere(userId: number): Promise<{ username: 
   if (!user) throw new Error("User not found.");
   if (Number(user.is_admin) === 1) throw new Error("Platform admin accounts cannot be deleted here.");
 
+  // Abandoned practice rooms (closed tab mid-game vs the bot) must never
+  // trap an account: clear them out first — nobody human is waiting on them.
+  await run(
+    `DELETE FROM game_room_players WHERE user_id=$1 AND room_id IN (SELECT id FROM game_rooms WHERE is_practice=1 AND state='playing')`,
+    [userId]
+  ).catch(() => {});
+  await run("DELETE FROM game_rooms WHERE host_id=$1 AND is_practice=1 AND state='playing'", [userId]).catch(() => {});
+
   const playing = await get<any>(
     `SELECT r.id FROM game_room_players p JOIN game_rooms r ON r.id=p.room_id
-      WHERE p.user_id=$1 AND r.state='playing' LIMIT 1`,
+      WHERE p.user_id=$1 AND r.state='playing' AND r.is_practice=0 LIMIT 1`,
     [userId]
   );
   if (playing) throw new Error("You are in an unfinished match. Finish or resign it, then delete your account.");

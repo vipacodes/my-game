@@ -463,6 +463,12 @@ export function GameClient({
   const unreadChat = chatOpen ? 0 : Math.max(0, (view.chat?.length ?? 0) - seenChatCount);
   const chessState = view.gameState;
   const practiceTurn = chessState?.turn === (mySeat === chessState?.whiteSeat ? "w" : "b");
+  const chessPlayers: any[] = view.players ?? [];
+  const oppPlayer = chessPlayers.find((p) => Number(p.seat) !== mySeat);
+  const myPlayerChip = chessPlayers.find((p) => Number(p.seat) === mySeat) ?? me;
+  const chessFinished = view.state === "finished";
+  const oppIsWhite = chessState ? Number(oppPlayer?.seat) === Number(chessState.whiteSeat) : false;
+  const myIsWhite = chessState ? mySeat !== null && Number(mySeat) === Number(chessState.whiteSeat) : false;
 
   return (
     <div
@@ -488,27 +494,52 @@ export function GameClient({
       {loadingLabel && <LoadingOverlay label={loadingLabel} />}
       {immersiveQuiz || immersivePool ? null : immersiveChess ? (
         <header className="flex shrink-0 items-center gap-2 border-b border-white/10 px-1 py-1.5">
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xs font-black uppercase tracking-[0.12em] text-white">
-              {view.isPractice ? "Chess · Practice" : view.title}
+          {/* Opponent (left) */}
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {oppPlayer && (
+              <>
+                <PlayerAvatar avatarKey={oppPlayer.avatarKey} userId={Number(oppPlayer.userId)} label={`${oppPlayer.name} avatar`} size={34} className="shrink-0 border border-white/20" />
+                <span className="min-w-0">
+                  <span className="block max-w-[110px] truncate text-xs font-bold text-white">{oppPlayer.name}</span>
+                  <span className="block truncate text-[9px] font-semibold uppercase tracking-wider text-zinc-400">
+                    {oppIsWhite ? "White" : "Black"} · {view.isPractice ? `House bot · ${view.practiceDifficulty ?? "medium"}` : "Opponent"}
+                  </span>
+                </span>
+              </>
+            )}
+          </div>
+          <div className="min-w-0 shrink text-center">
+            <h1 className="truncate text-[10px] font-black uppercase tracking-[0.14em] text-zinc-400">
+              {view.isPractice ? "Chess · Practice" : "Chess"}
             </h1>
-            <p className="truncate text-[10px] text-zinc-400">
+            <p className={`truncate text-[11px] font-bold ${chessState?.check && !chessFinished ? "animate-pulse text-rose-300" : practiceTurn ? "text-[#7FE3FF]" : "text-zinc-400"}`}>
               {view.isPractice
                 ? chessState?.check
-                  ? "Check"
+                  ? "Check!"
                   : practiceTurn
                     ? "Your move"
-                    : "House bot thinking…"
-                : view.entryFee > 0
-                  ? `Live match · ${view.entryFee} entry`
-                  : "Live match"}
+                    : "Bot thinking…"
+                : chessFinished
+                  ? "Finished"
+                  : practiceTurn
+                    ? "Your move"
+                    : "Opponent's move"}
             </p>
           </div>
-          {view.isPractice && (
-            <span className="shrink-0 rounded-[8px] border border-white/15 bg-[#18212C] px-2.5 py-1.5 text-[10px] font-bold capitalize text-[#93A1B3]" title="Bot level chosen before the game">
-              Bot · {view.practiceDifficulty ?? "medium"}
-            </span>
-          )}
+          {/* You (right) */}
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+            {myPlayerChip && (
+              <>
+                <span className="min-w-0 text-right">
+                  <span className="block max-w-[110px] truncate text-xs font-bold text-white">{myPlayerChip.name}</span>
+                  <span className="block truncate text-[9px] font-semibold uppercase tracking-wider text-zinc-400">
+                    {myIsWhite ? "White" : "Black"} · You
+                  </span>
+                </span>
+                <PlayerAvatar avatarKey={myPlayerChip.avatarKey} userId={Number(myPlayerChip.userId)} label={`${myPlayerChip.name} avatar`} size={34} className="shrink-0 border border-[#2EC5FF]/50" />
+              </>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -810,7 +841,8 @@ export function GameClient({
                   onAct={(p: any) => act(p, (v) => chessOptimistic(v, p))}
                   onUndo={view.isPractice ? undoChess : undefined}
                   onRequestExit={() => setResignConfirmOpen(true)}
-                  onOpenChat={() => setChatOpen(true)}
+                  chatMessages={view.chat ?? []}
+                  onSendChat={(body: string) => void post({ op: "chat", body })}
                 />
               )}
               {view.game === "match3" && (

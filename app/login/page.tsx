@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { all } from "@/lib/db";
 import { currentUser } from "@/lib/session";
@@ -29,6 +30,11 @@ export default async function LoginPage({
 
       {error && (
         <div className="rounded-[8px] border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>
+      )}
+      {sp.reset && (
+        <div role="status" className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
+          Password updated. Sign in with your new password.
+        </div>
       )}
 
       <section className="club-card p-5">
@@ -64,12 +70,16 @@ export default async function LoginPage({
               Sign in
             </button>
           </form>
+          <p className="mt-3 text-right text-sm">
+            <Link href="/forgot-password" className="font-semibold text-[#2EC5FF] underline-offset-2 hover:underline">Forgot password?</Link>
+          </p>
         </section>
 
         <section className="club-card p-5">
           <h2 className="mb-4 font-display text-[22px] leading-none text-[#F5F7FA]">Create account</h2>
           <form action={registerUser} className="space-y-3">
             <input name="username" placeholder="Choose a username" required className={FIELD} />
+            <input name="email" type="email" placeholder="Email (for password recovery)" required className={FIELD} />
             <input name="password" type="password" placeholder="Password (min 6 chars)" required className={FIELD} />
             <button className="club-matchpoint w-full py-2.5 text-sm">
               Register — get 500 virtual credits

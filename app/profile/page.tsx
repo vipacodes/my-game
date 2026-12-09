@@ -2,23 +2,23 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { all, get } from "@/lib/db";
-import { AVATARS, avatarKeyForUser } from "@/lib/avatars";
+import { AVATARS, avatarKeyForUser, parseOwnedAvatars } from "@/lib/avatars";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { GameIcon } from "@/components/GameIcon";
 import { getPlayerStats } from "@/lib/leaderboard";
 import { earnedAchievements, levelProgress, pointsForLevel, recordAndGetUnlocks } from "@/lib/achievements";
-import { getFollowCounts, getFollowers, getFollowing, getRecentMatches } from "@/lib/profileData";
+import { getFollowCounts, getMutuals } from "@/lib/profileData";
 import { AchievementGrid } from "@/components/AchievementGrid";
 import { EditProfileButton } from "@/components/EditProfileModal";
-import { setAvatarAction, deleteAccountAction } from "@/app/actions";
+import { AvatarPickerButton } from "@/components/AvatarPickerModal";
+import { bioStyleClass } from "@/lib/bioStyles";
+import { deleteAccountAction } from "@/app/actions";
 
 export const dynamic = "force-dynamic";
 
 const TABS: [string, string][] = [
   ["overview", "Overview"],
   ["achievements", "Achievements"],
-  ["inventory", "Inventory"],
-  ["history", "History"],
   ["friends", "Friends"],
 ];
 
@@ -89,7 +89,7 @@ export default async function ProfilePage({
   const tab = TABS.some(([k]) => k === tabParam) ? tabParam : "overview";
 
   const fresh = await get<any>(
-    "SELECT display_name, country, trust_badge, bio, avatar_key, is_admin, last_seen_at, created_at FROM users WHERE id=$1",
+    "SELECT display_name, country, trust_badge, bio, bio_style, bio_styles, avatar_key, owned_avatars, is_admin, last_seen_at, created_at FROM users WHERE id=$1",
     [Number(user.id)]
   );
   const selected = avatarKeyForUser(fresh?.avatar_key ?? user.avatar_key, user.id);
@@ -104,8 +104,6 @@ export default async function ProfilePage({
     : null;
   const lastSeenMs = fresh?.last_seen_at ? new Date(fresh.last_seen_at).getTime() : 0;
   const onlineNow = Date.now() - lastSeenMs <= 90_000;
-  const verified = Boolean(String(fresh?.trust_badge ?? "").trim()) || Number(fresh?.is_admin) === 1;
-
   const rankStats = await getPlayerStats(Number(user.id));
   const myGlobal = rankStats.global;
   const stats = {
@@ -118,6 +116,8 @@ export default async function ProfilePage({
   };
   const unlockDates = await recordAndGetUnlocks(Number(user.id), stats);
   const achievements = earnedAchievements(stats).map((a) => ({ ...a, earnedAt: unlockDates[a.id] ?? null }));
+  // Verified badge: platform admins, or players with 50+ verified wins.
+  const verified = Number(fresh?.is_admin) === 1 || stats.wins >= 50;
   const earnedOnly = achievements.filter((a) => a.earned);
   const progress = levelProgress(stats.points, stats.level);
   const nextLevelPoints = pointsForLevel(stats.level + 1);
@@ -126,14 +126,11 @@ export default async function ProfilePage({
     .filter((p) => p.row)
     .sort((a, b) => (b.row!.points - a.row!.points) || (b.row!.matches - a.row!.matches))
     .slice(0, 4);
-  const recentActivity = (await all("SELECT * FROM notifications WHERE user_id=$1 ORDER BY id DESC LIMIT 5", [
-    Number(user.id),
-  ])) as any[];
-  const wallet = await get<any>("SELECT * FROM wallets WHERE user_id=$1", [Number(user.id)]);
-  const ledger = (await all("SELECT * FROM ledger_entries WHERE user_id=$1 ORDER BY id DESC LIMIT 6", [Number(user.id)])) as any[];
-  const history = tab === "history" ? await getRecentMatches(Number(user.id)) : [];
-  const followingList = tab === "friends" ? await getFollowing(Number(user.id)) : [];
-  const followersList = tab === "friends" ? await getFollowers(Number(user.id)) : [];
+  const wallet = await get<any>("SELECT style_points FROM wallets WHERE user_id=$1", [Number(user.id)]);
+  const mutuals = tab === "friends" ? await getMutuals(Number(user.id)) : [];
+  const unreadMessages = Number(
+    ((await get<any>("SELECT COUNT(*)::int AS c FROM messages WHERE receiver_id=$1 AND is_read=0", [Number(user.id)]).catch(() => null))?.c ?? 0)
+  );
 
   const statRow: [string, string, "trophy" | "star" | "pad" | "users", string][] = [
     ["Total Points", stats.points.toLocaleString(), "trophy", "text-[#F5C542]"],
@@ -169,20 +166,12 @@ export default async function ProfilePage({
               aria-hidden
               className={`absolute bottom-1.5 right-1.5 h-4 w-4 rounded-full border-2 border-[#0B0F14] ${onlineNow ? "bg-[#3DDC84]" : "bg-zinc-500"}`}
             />
-            <a
-              href="#avatar-picker-heading"
-              aria-label="Change avatar"
-              className="absolute -bottom-1 -right-1 grid h-8 w-8 place-items-center rounded-full border border-white/25 bg-[#18212C] text-[#F5F7FA] transition-all hover:bg-[#2EC5FF] hover:text-[#0B0F14] active:scale-95"
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5Z" />
-              </svg>
-            </a>
+            <AvatarPickerButton avatars={AVATARS} selectedKey={selected} userId={Number(user.id)} ownedKeys={parseOwnedAvatars(fresh?.owned_avatars, String(fresh?.avatar_key ?? selected))} />
           </div>
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-              <h1 className="truncate font-display text-[36px] font-extrabold italic leading-none text-[#F5F7FA] sm:text-[44px]">{displayName}</h1>
+              <h1 className="max-w-full truncate pr-2 font-display text-[36px] font-extrabold italic leading-none text-[#F5F7FA] sm:text-[44px]">{displayName}</h1>
               {verified && (
                 <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0 text-[#2EC5FF]" fill="currentColor" aria-label="Verified player" role="img">
                   <path d="M12 1.8 14.5 4l3.2-.3.9 3.1 2.9 1.6-1.3 3 1.3 3-2.9 1.6-.9 3.1-3.2-.3L12 21l-2.5-2.2-3.2.3-.9-3.1L2.5 14.4l1.3-3-1.3-3 2.9-1.6.9-3.1 3.2.3Z" />
@@ -196,24 +185,40 @@ export default async function ProfilePage({
               )}
             </div>
             <p className="mt-1.5 text-sm text-[#F5F7FA]/70">
-              @{username} · {bio}
+              @{username} · <span className={bioStyleClass(fresh?.bio_style)}>{bio}</span>
             </p>
             <p className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs font-semibold text-[#F5F7FA]/55 sm:justify-start">
               <span>{onlineNow ? <span className="text-[#3DDC84]">● Online now</span> : "Offline"}</span>
               {country && <span>{country}</span>}
               {joined && <span>Joined {joined}</span>}
               <span>Level {stats.level}</span>
+              <span className="rounded border border-white/15 bg-white/[0.05] px-1.5 py-0.5 font-data text-[10px] font-bold tabular-nums text-[#F5F7FA]/70">
+                NUZEK ID #{Number(user.id)}
+              </span>
             </p>
           </div>
 
-          <EditProfileButton
-            displayName={displayName}
-            country={country}
-            bio={String(fresh?.bio ?? "")}
-            className="club-matchpoint min-h-12 w-full shrink-0 px-5 text-sm uppercase sm:w-auto"
-          >
-            ✎ Edit profile
-          </EditProfileButton>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link href="/messages" className="nz-ghost relative min-h-10 px-3.5 text-xs uppercase">
+              Messages
+              {unreadMessages > 0 && (
+                <span className="ml-1.5 rounded-full bg-[#2EC5FF] px-1.5 py-0.5 font-data text-[10px] font-black tabular-nums text-[#0B0F14]">
+                  {unreadMessages > 99 ? "99+" : unreadMessages}
+                </span>
+              )}
+            </Link>
+            <EditProfileButton
+              displayName={displayName}
+              country={country}
+              bio={String(fresh?.bio ?? "")}
+              bioStyle={String(fresh?.bio_style ?? "plain")}
+              ownedStylesRaw={String(fresh?.bio_styles ?? "plain")}
+              stylePoints={Number(wallet?.style_points ?? 0)}
+              className="nz-ghost min-h-10 px-3.5 text-xs uppercase"
+            >
+              ✎ Edit
+            </EditProfileButton>
+          </div>
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-[8px] border border-white/10 bg-white/[0.06] sm:grid-cols-5">
@@ -257,47 +262,24 @@ export default async function ProfilePage({
               <section className="nz-card p-4 sm:p-5" aria-labelledby="about-heading">
                 <div className="flex items-center justify-between gap-2">
                   <h2 id="about-heading" className="font-display text-[20px] font-bold italic uppercase text-[#F5F7FA]">About me</h2>
-                  <EditProfileButton displayName={displayName} country={country} bio={String(fresh?.bio ?? "")} className="nz-ghost min-h-9 px-3 py-1.5 text-[11px]">
+                  <EditProfileButton
+                    displayName={displayName}
+                    country={country}
+                    bio={String(fresh?.bio ?? "")}
+                    bioStyle={String(fresh?.bio_style ?? "plain")}
+                    ownedStylesRaw={String(fresh?.bio_styles ?? "plain")}
+                    stylePoints={Number(wallet?.style_points ?? 0)}
+                    className="nz-ghost min-h-9 px-3 py-1.5 text-[11px]"
+                  >
                     Edit
                   </EditProfileButton>
                 </div>
-                <p className="mt-2 text-sm leading-relaxed text-[#F5F7FA]/75">{bio}</p>
+                <p className="mt-2 text-sm leading-relaxed text-[#F5F7FA]/75">
+                  <span className={bioStyleClass(fresh?.bio_style)}>{bio}</span>
+                </p>
                 <p className="mt-2 text-xs font-bold text-[#2EC5FF]">
                   #NUZEK{favourites[0] ? ` #${favourites[0].name.replace(/[^A-Za-z0-9]/g, "")}` : ""} #Gaming
                 </p>
-              </section>
-
-              <section className="nz-card p-4 sm:p-5" aria-labelledby="avatar-picker-heading">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 id="avatar-picker-heading" className="font-display text-[20px] font-bold italic uppercase text-[#F5F7FA]">Avatar</h2>
-                  <span className="text-[11px] font-bold text-[#93A1B3]">{selectedAvatar.name} · current</span>
-                </div>
-                <div className="mt-3 grid grid-cols-4 gap-2">
-                  {AVATARS.map((avatar) => {
-                    const isSelected = avatar.key === selected;
-                    return (
-                      <form key={avatar.key} action={setAvatarAction}>
-                        <input type="hidden" name="avatar_key" value={avatar.key} />
-                        <button
-                          type="submit"
-                          aria-label={isSelected ? `${avatar.name} — selected` : `Choose ${avatar.name}`}
-                          aria-pressed={isSelected}
-                          className={`flex min-h-[118px] w-full flex-col items-center justify-center gap-1.5 rounded-[8px] border p-2.5 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] ${
-                            isSelected ? "border-[#2EC5FF] bg-[#2EC5FF]/10" : "border-white/10 bg-white/[0.03] hover:border-white/30"
-                          }`}
-                        >
-                          <PlayerAvatar avatarKey={avatar.key} userId={Number(user.id)} label={avatar.name} size={60} />
-                          <span className="max-w-full truncate text-[11px] font-bold text-[#F5F7FA]/85">{avatar.name}</span>
-                          {isSelected ? (
-                            <span className="rounded-full bg-[#2EC5FF] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#0B0F14]">Equipped</span>
-                          ) : (
-                            <span className="text-[10px] font-semibold text-[#93A1B3]">Cosmetic · free</span>
-                          )}
-                        </button>
-                      </form>
-                    );
-                  })}
-                </div>
               </section>
 
               <section className="nz-card p-4 sm:p-5" aria-labelledby="progress-heading">
@@ -365,29 +347,6 @@ export default async function ProfilePage({
                 )}
               </section>
 
-              <section className="nz-card p-4 sm:p-5" aria-labelledby="activity-heading">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 id="activity-heading" className="font-display text-[20px] font-bold italic uppercase text-[#F5F7FA]">Recent activity</h2>
-                  <Link href="/notifications" className="nz-ghost min-h-8 px-2.5 py-1 text-[11px]">View all →</Link>
-                </div>
-                {recentActivity.length === 0 ? (
-                  <p className="mt-2 text-sm text-[#93A1B3]">Nothing yet — match results and credit movements will appear here.</p>
-                ) : (
-                  <ul className="mt-2 divide-y divide-white/[0.06]">
-                    {recentActivity.map((n) => (
-                      <li key={n.id} className="flex items-start gap-2.5 py-2.5">
-                        <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#2EC5FF]" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm text-[#F5F7FA]/85">{String(n.body)}</span>
-                          <span className="block text-[11px] tabular-nums text-[#93A1B3]">
-                            {new Date(n.created_at).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
-                          </span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
             </div>
           </div>
 
@@ -477,139 +436,34 @@ export default async function ProfilePage({
         </section>
       )}
 
-      {tab === "inventory" && (
-        <section className="nz-card p-4 sm:p-5" aria-labelledby="inventory-heading">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 id="inventory-heading" className="font-display text-[26px] font-extrabold italic uppercase leading-none text-[#F5F7FA]">Inventory</h2>
-            <Link href="/wallet" className="nz-ghost min-h-9 text-xs">Open wallet →</Link>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
-            {[
-              ["Entry Credits", Number(wallet?.entry_credits ?? 0).toLocaleString(), "For match and tournament entries"],
-              ["Pending Credits", Number(wallet?.pending_credits ?? 0).toLocaleString(), "Winnings awaiting confirmation"],
-              ["Prize Coins", Number(wallet?.prize_coins ?? 0).toLocaleString(), "Settled rewards"],
-              ["Style Points", Number(wallet?.style_points ?? 0).toLocaleString(), "Cosmetic rewards from practice"],
-            ].map(([label, value, desc]) => (
-              <div key={label} className="rounded-[8px] border border-white/10 bg-white/[0.04] px-4 py-3.5">
-                <div className="font-data text-[26px] font-black leading-none tabular-nums text-[#2EC5FF]">{value}</div>
-                <div className="mt-1 text-xs font-bold text-[#F5F7FA]">{label}</div>
-                <div className="mt-0.5 text-[11px] text-[#93A1B3]">{desc}</div>
-              </div>
-            ))}
-          </div>
-          <h3 className="mt-6 font-display text-[20px] font-bold italic uppercase text-[#F5F7FA]">Cosmetics</h3>
-          <p className="mt-1 text-xs text-[#93A1B3]">Avatar mascots — purely cosmetic, no gameplay advantages. Tap one to equip it.</p>
-          <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-            {AVATARS.map((avatar) => {
-              const isSelected = avatar.key === selected;
-              return (
-                <form key={avatar.key} action={setAvatarAction}>
-                  <input type="hidden" name="avatar_key" value={avatar.key} />
-                  <button
-                    type="submit"
-                    aria-label={isSelected ? `${avatar.name} — equipped` : `Equip ${avatar.name}`}
-                    aria-pressed={isSelected}
-                    className={`flex min-h-[128px] w-full flex-col items-center justify-center gap-1.5 rounded-[8px] border p-2.5 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] ${
-                      isSelected ? "border-[#2EC5FF] bg-[#2EC5FF]/10" : "border-white/10 bg-white/[0.03] hover:border-white/30"
-                    }`}
-                  >
-                    <PlayerAvatar avatarKey={avatar.key} userId={Number(user.id)} label={avatar.name} size={60} />
-                    <span className="max-w-full truncate text-[11px] font-bold text-[#F5F7FA]/85">{avatar.name}</span>
-                    {isSelected ? (
-                      <span className="rounded-full bg-[#2EC5FF] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#0B0F14]">Equipped</span>
-                    ) : (
-                      <span className="text-[10px] font-semibold text-[#93A1B3]">Tap to equip</span>
-                    )}
-                  </button>
-                </form>
-              );
-            })}
-          </div>
-
-          <h3 className="mt-6 text-sm font-bold text-[#F5F7FA]">Latest transactions</h3>
-          {ledger.length === 0 ? (
-            <p className="mt-2 text-sm text-[#93A1B3]">No credit movements yet.</p>
-          ) : (
-            <ul className="mt-2 divide-y divide-white/[0.06]">
-              {ledger.map((e) => (
-                <li key={e.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold capitalize text-[#F5F7FA]">{String(e.type).replace(/_/g, " ")}</span>
-                    <span className="block text-[11px] tabular-nums text-[#93A1B3]">{new Date(e.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
-                  </span>
-                  <span className={`font-data text-base font-bold tabular-nums ${e.direction === "credit" ? "text-[#2EC5FF]" : "text-[#93A1B3]"}`}>
-                    {e.direction === "credit" ? "+" : "−"}{Number(e.amount).toLocaleString()} cr
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-
-      {tab === "history" && (
-        <section className="nz-card p-4 sm:p-5" aria-labelledby="history-heading">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 id="history-heading" className="font-display text-[26px] font-extrabold italic uppercase leading-none text-[#F5F7FA]">Match history</h2>
-            <Link href="/games" className="club-matchpoint min-h-9 px-3.5 text-xs uppercase">Find a match</Link>
-          </div>
-          {history.length === 0 ? (
-            <p className="mt-3 text-sm text-[#93A1B3]">No finished verified matches yet. Your results will land here.</p>
-          ) : (
-            <ul className="mt-3 divide-y divide-white/[0.06]">
-              {history.map((m) => (
-                <li key={m.roomId} className="flex flex-wrap items-center gap-3 py-3">
-                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-[8px] font-data text-base font-black ${m.outcome === "W" ? "bg-[#2EC5FF] text-[#0B0F14]" : m.outcome === "L" ? "bg-rose-500/15 text-rose-300" : "bg-white/10 text-[#93A1B3]"}`}>
-                    {m.outcome}
-                  </span>
-                  <span className="min-w-[170px] flex-1">
-                    <span className="block truncate text-sm font-bold text-[#F5F7FA]">{m.gameName}</span>
-                    <span className="block text-xs text-[#93A1B3]">
-                      {m.opponentName ? `vs ${m.opponentName}` : "—"}
-                      {m.finishedAt ? ` · ${new Date(m.finishedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}` : ""}
-                    </span>
-                  </span>
-                  <span className="text-xs tabular-nums text-[#93A1B3]">{m.entryFee > 0 ? `${m.entryFee} cr entry` : "Free entry"}</span>
-                  <span className="font-data text-base font-bold tabular-nums text-[#2EC5FF]">+{m.pointsEarned} pts</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-
       {tab === "friends" && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {[
-            ["Following", followingList, `You follow ${followingList.length} player${followingList.length === 1 ? "" : "s"}`],
-            ["Followers", followersList, `${followersList.length} player${followersList.length === 1 ? "" : "s"} follow you`],
-          ].map(([title, list, hint]) => (
-            <section key={title as string} className="nz-card p-4 sm:p-5" aria-label={title as string}>
-              <h2 className="font-display text-[22px] font-bold italic uppercase text-[#F5F7FA]">{title as string}</h2>
-              <p className="mt-1 text-xs text-[#93A1B3]">{hint as string}</p>
-              {(list as typeof followingList).length === 0 ? (
-                <p className="mt-4 text-sm text-[#93A1B3]">Nobody here yet — open a player profile from the leaderboard and tap Follow.</p>
-              ) : (
-                <ul className="mt-3 divide-y divide-white/[0.06]">
-                  {(list as typeof followingList).map((p) => (
-                    <li key={p.userId}>
-                      <Link href={`/players/${encodeURIComponent(p.username)}`} className="flex items-center gap-3 py-2.5 transition-colors hover:bg-white/[0.04]">
-                        <PlayerAvatar avatarKey={p.avatarKey} userId={p.userId} label={`${p.name} avatar`} size={38} className="shrink-0 border border-white/15" />
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-bold text-[#F5F7FA]">{p.name}</span>
-                          <span className="block text-xs text-[#93A1B3]">@{p.username}</span>
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          ))}
-        </div>
+        <section className="nz-card p-4 sm:p-5" aria-labelledby="friends-heading">
+          <h2 id="friends-heading" className="font-display text-[26px] font-extrabold italic uppercase leading-none text-[#F5F7FA]">
+            Friends <span className="text-[#2EC5FF]">{mutuals.length}</span>
+          </h2>
+          <p className="mt-1.5 text-sm text-[#93A1B3]">
+            Players who follow you back — mutual connections only. Follow someone from their profile and they appear here once they follow you too.
+          </p>
+          {mutuals.length === 0 ? (
+            <p className="mt-4 text-sm text-[#93A1B3]">No mutual friends yet — open a player from the leaderboard and tap Follow.</p>
+          ) : (
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {mutuals.map((p) => (
+                <li key={p.userId}>
+                  <Link href={`/players/${encodeURIComponent(p.username)}`} className="flex items-center gap-3 rounded-[8px] border border-white/10 bg-white/[0.03] px-3 py-2.5 transition-colors hover:border-[#2EC5FF]/60">
+                    <PlayerAvatar avatarKey={p.avatarKey} userId={p.userId} label={`${p.name} avatar`} size={40} className="shrink-0 border border-white/15" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold text-[#F5F7FA]">{p.name}</span>
+                      <span className="block text-xs text-[#93A1B3]">@{p.username}</span>
+                    </span>
+                    <span className="shrink-0 rounded-full border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#2EC5FF]">Mutual</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
-
-      {/* Edit profile */}
       <section aria-labelledby="danger-heading" className="rounded-[8px] border border-rose-400/40 bg-rose-500/[0.04] p-4 sm:p-5">
         <p className="text-[11px] font-bold uppercase tracking-wider text-rose-300">Danger zone</p>
         <h2 id="danger-heading" className="mt-1.5 font-display text-[26px] font-extrabold italic uppercase leading-none text-[#F5F7FA]">

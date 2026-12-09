@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { all, get, run, hashPassword, verifyPassword } from "@/lib/db";
 import { currentUser, setSession, clearSession } from "@/lib/session";
 import * as engine from "@/lib/engine";
-import { isAvatarKey } from "@/lib/avatars";
+import { isAvatarKey, avatarPrice, parseOwnedAvatars } from "@/lib/avatars";
+import { normalizeCountry } from "@/lib/countries";
 
 /** Next's redirect() throws - never let a catch block swallow it. */
 function isRedirect(e: any): boolean {
@@ -32,12 +33,15 @@ export async function quickLogin(formData: FormData) {
 export async function registerUser(formData: FormData) {
   const username = String(formData.get("username") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
+  const email = String(formData.get("email") || "").trim().toLowerCase();
   if (!/^[a-z0-9_]{3,20}$/.test(username)) redirect("/login?error=Username+must+be+3-20+letters%2C+numbers+or+underscores");
   if (password.length < 6) redirect("/login?error=Password+must+be+at+least+6+characters");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) redirect("/login?error=Enter+a+valid+email+%E2%80%94+it+is+used+only+for+password+recovery");
   if (await get("SELECT 1 FROM users WHERE username=$1", [username])) redirect("/login?error=Username+already+taken");
+  if (await get("SELECT 1 FROM users WHERE lower(email)=$1", [email])) redirect("/login?error=That+email+already+has+an+account+%E2%80%94+sign+in+or+reset+your+password");
   const r = await run(
     "INSERT INTO users (username, email, password_hash, display_name) VALUES ($1,$2,$3,$4) RETURNING id",
-    [username, `${username}@demo.local`, hashPassword(password), username]
+    [username, email, hashPassword(password), username]
   );
   const id = r.id as number;
   await run("INSERT INTO wallets (user_id, entry_credits) VALUES ($1, 500)", [id]);
@@ -62,6 +66,11 @@ export async function setAvatarAction(formData: FormData) {
   const avatarKey = String(formData.get("avatar_key") ?? "");
   if (!isAvatarKey(avatarKey)) {
     redirect(`/profile?error=${encodeURIComponent("Choose one of the available mascots.")}`);
+  }
+  // Locked cosmetic drops must be bought in the Wallet first.
+  const me = await get<any>("SELECT avatar_key, owned_avatars FROM users WHERE id=$1", [Number(user.id)]);
+  if (!parseOwnedAvatars(me?.owned_avatars, me?.avatar_key).includes(avatarKey)) {
+    redirect(`/profile?error=${encodeURIComponent(`That avatar is locked — buy it in your Wallet for ${avatarPrice(avatarKey)} Style Points.`)}`);
   }
   await run("UPDATE users SET avatar_key=$1 WHERE id=$2", [avatarKey, Number(user.id)]);
   revalidatePath("/", "layout");
@@ -538,44 +547,43 @@ export async function adminDeleteUserAction(formData: FormData) {
   redirect("/admin?saved=moderation");
 }
 
-/** Transfer Entry Credits to a friend by username (atomic ledger both sides). */
+/**
+ * Transfer Entry Credits to a friend by exact username.
+ * Usernames are stored lowercase and UNIQUE, so the exact-match lookup can
+ * only ever resolve to one account; the returned username is verified
+ * against the input before any money moves, and the debit+credit happen
+ * in a single transaction (both sides or neither).
+ */
 export async function transferCreditsAction(formData: FormData) {
   const user = await currentUser();
   if (!user) redirect("/login?error=Sign+in+to+send+credits");
   const targetName = String(formData.get("username") || "").trim().replace(/^@/, "").toLowerCase();
   const amount = Math.floor(Number(formData.get("amount")));
+  let receipt: { username: string; id: number } | null = null;
   try {
-    if (!targetName) throw new Error("Enter your friend's username.");
+    if (!targetName) throw new Error("Enter your friend's exact username.");
     if (!Number.isInteger(amount) || amount <= 0) throw new Error("Enter a positive whole number of credits.");
-    const target = await get<any>("SELECT id, username, display_name FROM users WHERE lower(username)=$1", [targetName]);
-    if (!target) throw new Error(`No player found with username @${targetName}.`);
+    const target = await get<any>("SELECT id, username, display_name, is_restricted FROM users WHERE username=$1", [targetName]);
+    if (!target) throw new Error(`No player found with username @${targetName}. Double-check the spelling.`);
+    if (String(target.username).toLowerCase() !== targetName) throw new Error("That username did not match any account exactly.");
     if (Number(target.id) === Number(user.id)) throw new Error("You cannot send credits to yourself.");
     if (String(target.username).startsWith("guest_") || target.username === "practice_bot")
       throw new Error("Credits can only be sent to registered players.");
-    const targetRestricted = await get<any>("SELECT is_restricted FROM users WHERE id=$1", [Number(target.id)]);
-    if (targetRestricted && Number(targetRestricted.is_restricted) === 1) throw new Error("That player's account is restricted and cannot receive credits.");
+    if (Number(target.is_restricted) === 1) throw new Error("That player's account is restricted and cannot receive credits.");
 
-    const wallet = await engine.getWallet(Number(user.id));
-    let remaining = amount;
-    const fromEntry = Math.min(Number(wallet.entry_credits ?? 0), remaining);
-    const ref = `transfer-${Date.now()}-${Number(user.id)}-${Number(target.id)}`;
-    if (fromEntry > 0) {
-      await engine.ledgerTx(Number(user.id), "entry_credits", "transfer_out", fromEntry, "debit", ref, `Sent to @${target.username}`);
-      remaining -= fromEntry;
-    }
-    if (remaining > 0) {
-      await engine.ledgerTx(Number(user.id), "pending_credits", "transfer_out", remaining, "debit", `${ref}-p`, `Sent to @${target.username}`);
-    }
-    await engine.ledgerTx(Number(target.id), "entry_credits", "transfer_in", amount, "credit", ref, `Received from @${user.username}`);
-    await engine.notify(Number(target.id), "credits_received", `@${user.username} sent you ${amount} credits.`);
-    await engine.notify(Number(user.id), "credits_sent", `You sent ${amount} credits to @${target.username}.`);
+    await engine.transferCreditsAtomic(Number(user.id), { id: Number(target.id), username: String(target.username) }, amount);
+    await engine.notify(Number(target.id), "credits_received", `@${user.username} sent you ${amount} credits (NUZEK ID #${user.id}).`);
+    await engine.notify(Number(user.id), "credits_sent", `You sent ${amount} credits to @${target.username} (NUZEK ID #${target.id}).`);
+    receipt = { username: String(target.username), id: Number(target.id) };
   } catch (e: any) {
     if (isRedirect(e)) throw e;
     redirect(`/wallet?error=${encodeURIComponent(e?.message || "Transfer failed")}`);
     return;
   }
   revalidatePath("/wallet");
-  redirect("/wallet?sent=1");
+  redirect(
+    `/wallet?sent=${amount}&to=${encodeURIComponent(receipt!.username)}&tid=${receipt!.id}`
+  );
 }
 
 /** Update own public profile fields (display name, country, bio). */
@@ -583,10 +591,12 @@ export async function updateProfileAction(formData: FormData) {
   const user = await currentUser();
   if (!user) redirect("/login?error=Sign+in+to+edit+your+profile");
   const displayName = String(formData.get("display_name") || "").trim().slice(0, 40);
-  const country = String(formData.get("country") || "").trim().slice(0, 60);
+  const countryRaw = String(formData.get("country") || "").trim();
+  const country = normalizeCountry(countryRaw);
   const bio = String(formData.get("bio") || "").trim().slice(0, 280);
   try {
     if (displayName.length < 1) throw new Error("Display name cannot be empty.");
+    if (countryRaw && !country) throw new Error("Please enter a real country (e.g. Nigeria, Ghana, United Kingdom) — codes like NG also work.");
     await run("UPDATE users SET display_name=$1, country=$2, bio=$3 WHERE id=$4", [
       displayName,
       country,
@@ -635,12 +645,197 @@ export async function followUserAction(formData: FormData) {
   redirect(back.startsWith("/") ? back : "/");
 }
 
+/** Clear (delete) all of my notifications. Transactions are never deletable. */
+export async function clearNotificationsAction() {
+  const user = await currentUser();
+  if (!user) redirect("/login?error=Sign+in+to+clear+notifications");
+  await run("DELETE FROM notifications WHERE user_id=$1", [Number(user.id)]);
+  revalidatePath("/notifications");
+  redirect("/notifications?cleared=1");
+}
+
+/** Buy/equip an animated bio style with Style Points (cosmetic only). */
+export async function purchaseBioStyleAction(formData: FormData) {
+  const user = await currentUser();
+  if (!user) redirect("/login?error=Sign+in+to+customise+your+bio");
+  const styleId = String(formData.get("style") || "plain");
+  try {
+    const { BIO_STYLES, parseOwnedStyles } = await import("@/lib/bioStyles");
+    const style = BIO_STYLES.find((s) => s.id === styleId);
+    if (!style) throw new Error("Unknown bio style.");
+    const row = await get<any>("SELECT bio_style, bio_styles FROM users WHERE id=$1", [Number(user.id)]);
+    const owned = parseOwnedStyles(row?.bio_styles ?? "plain");
+    if (!owned.includes(style.id)) {
+      if (style.cost > 0) {
+        await engine.ledgerTx(Number(user.id), "style_points", "cosmetic_purchase", style.cost, "debit", `bio-style-${style.id}-${Number(user.id)}`, `Bio style: ${style.label}`);
+      }
+      owned.push(style.id);
+    }
+    await run("UPDATE users SET bio_style=$1, bio_styles=$2 WHERE id=$3", [
+      style.id,
+      owned.join(","),
+      Number(user.id),
+    ]);
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/profile?error=${encodeURIComponent(e?.message || "Could not equip bio style")}`);
+    return;
+  }
+  revalidatePath("/profile");
+  redirect("/profile?saved=profile");
+}
+
+/** Send a plain-text direct message (auto-deleted after 3 days by the inbox pruner). */
+export async function sendMessageAction(formData: FormData) {
+  const user = await currentUser();
+  if (!user) redirect("/login?error=Sign+in+to+message+players");
+  const receiverId = Number(formData.get("receiver_id"));
+  const body = String(formData.get("body") || "").trim().slice(0, 500);
+  const back = String(formData.get("back") || "/messages");
+  try {
+    const { assertNotRestricted } = await import("@/lib/accounts");
+    await assertNotRestricted(Number(user.id));
+    if (!Number.isInteger(receiverId) || receiverId <= 0) throw new Error("Invalid player.");
+    if (receiverId === Number(user.id)) throw new Error("You cannot message yourself.");
+    if (!body) throw new Error("Write a message first.");
+    const target = await get<any>("SELECT username FROM users WHERE id=$1", [receiverId]);
+    if (!target) throw new Error("Player not found.");
+    if (String(target.username).startsWith("guest_")) throw new Error("Messages can only be sent to registered players.");
+    const last = await get<any>(
+      "SELECT created_at FROM messages WHERE sender_id=$1 ORDER BY id DESC LIMIT 1",
+      [Number(user.id)]
+    );
+    if (last && Date.now() - new Date(last.created_at).getTime() < 1000) throw new Error("Slow down — one message at a time.");
+    await run("INSERT INTO messages (sender_id, receiver_id, body) VALUES ($1,$2,$3)", [Number(user.id), receiverId, body]);
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`${back.startsWith("/") ? back : "/messages"}?error=${encodeURIComponent(e?.message || "Could not send message")}`);
+    return;
+  }
+  redirect(back.startsWith("/") ? back : "/messages");
+}
+
+/** Buy (with Style Points) and equip a cosmetic-drop avatar. Owned avatars just equip. */
+export async function purchaseAvatarAction(formData: FormData) {
+  const user = await currentUser();
+  if (!user) redirect("/login?error=Sign+in+to+buy+cosmetics");
+  const avatarKey = String(formData.get("avatar_key") || "");
+  try {
+    if (!isAvatarKey(avatarKey)) throw new Error("Unknown avatar.");
+    const me = await get<any>("SELECT avatar_key, owned_avatars FROM users WHERE id=$1", [Number(user.id)]);
+    const owned = parseOwnedAvatars(me?.owned_avatars, me?.avatar_key);
+    const price = avatarPrice(avatarKey);
+    if (!owned.includes(avatarKey)) {
+      if (price > 0) {
+        await engine.ledgerTx(Number(user.id), "style_points", "cosmetic_purchase", price, "debit", `avatar-${avatarKey}-${Number(user.id)}`, `Avatar cosmetic: ${avatarKey}`);
+      }
+      owned.push(avatarKey);
+    }
+    await run("UPDATE users SET owned_avatars=$1, avatar_key=$2 WHERE id=$3", [owned.join(","), avatarKey, Number(user.id)]);
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/wallet?error=${encodeURIComponent(e?.message || "Could not equip avatar")}`);
+    return;
+  }
+  revalidatePath("/wallet");
+  revalidatePath("/profile");
+  revalidatePath("/", "layout");
+  redirect("/wallet?drops=1");
+}
+
+/** Admin only: release a held credit to the player's balance, or reject it. */
+export async function adminCreditReviewAction(formData: FormData) {
+  const admin = await requireAdmin();
+  const reviewId = Number(formData.get("review_id"));
+  const decision = String(formData.get("decision") || "") === "reject" ? "rejected" : "released";
+  try {
+    if (!Number.isInteger(reviewId) || reviewId <= 0) throw new Error("Invalid review item.");
+    await engine.reviewCreditDecision(reviewId, Number(admin.id), decision);
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/admin?error=${encodeURIComponent(e?.message || "Review decision failed")}`);
+    return;
+  }
+  revalidatePath("/admin");
+  revalidatePath("/wallet");
+  redirect("/admin?saved=review");
+}
+
+/** Password recovery step 1: email a fresh 6-digit code (10-minute expiry). */
+export async function requestPasswordResetAction(formData: FormData) {
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+  try {
+    const { generateResetCode, hashResetCode, RESET_CODE_TTL_MS, passwordResetMailConfigured, sendPasswordResetEmail } = await import("@/lib/passwordReset");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new Error("Enter the email address on your account.");
+    if (!passwordResetMailConfigured()) throw new Error("Password reset by email is not switched on yet — contact NUZEK support and we will reset it manually.");
+    const u = await get<any>("SELECT id, email FROM users WHERE lower(email)=$1 AND email NOT LIKE '%@demo.local' LIMIT 1", [email]);
+    // Generic message either way: never reveal whether an email is registered.
+    if (u) {
+      const code = generateResetCode();
+      await run("DELETE FROM password_reset_codes WHERE user_id=$1 AND used_at IS NULL", [Number(u.id)]);
+      await run("INSERT INTO password_reset_codes (user_id, code_hash, expires_at) VALUES ($1,$2,$3)", [
+        Number(u.id),
+        hashResetCode(code, Number(u.id)),
+        new Date(Date.now() + RESET_CODE_TTL_MS).toISOString(),
+      ]);
+      const sent = await sendPasswordResetEmail(email, code);
+      if (!sent.sent) throw new Error(sent.error || "Could not send the email. Try again shortly.");
+    }
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/forgot-password?error=${encodeURIComponent(e?.message || "Could not send a reset code")}`);
+    return;
+  }
+  redirect("/forgot-password?sent=1");
+}
+
+/** Password recovery step 2: verify the code and set a new password. */
+export async function resetPasswordAction(formData: FormData) {
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+  const code = String(formData.get("code") || "").trim();
+  const password = String(formData.get("password") || "");
+  try {
+    const { hashResetCode, resetCodeIsUsable } = await import("@/lib/passwordReset");
+    if (password.length < 6) throw new Error("New password must be at least 6 characters.");
+    if (!/^\d{6}$/.test(code)) throw new Error("Enter the 6-digit code from your email.");
+    const u = await get<any>("SELECT id FROM users WHERE lower(email)=$1 AND email NOT LIKE '%@demo.local' LIMIT 1", [email]);
+    if (!u) throw new Error("That code is invalid or has expired. Request a new one.");
+    const row = await get<any>("SELECT * FROM password_reset_codes WHERE user_id=$1 AND used_at IS NULL ORDER BY id DESC LIMIT 1", [Number(u.id)]);
+    if (!row || !resetCodeIsUsable(row)) throw new Error("That code is invalid or has expired. Request a new one.");
+    if (row.code_hash !== hashResetCode(code, Number(u.id))) {
+      await run("UPDATE password_reset_codes SET attempts = attempts + 1 WHERE id=$1", [Number(row.id)]);
+      throw new Error("That code does not match. Check the email and try again.");
+    }
+    await run("UPDATE users SET password_hash=$1 WHERE id=$2", [hashPassword(password), Number(u.id)]);
+    await run("UPDATE password_reset_codes SET used_at=now() WHERE id=$1", [Number(row.id)]);
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/forgot-password?error=${encodeURIComponent(e?.message || "Could not reset password")}`);
+    return;
+  }
+  redirect("/login?reset=1");
+}
+
 /** Admin: save the homepage advertisement slot (single row). */
 export async function adminSaveAdAction(formData: FormData) {
   await requireAdmin();
   const title = String(formData.get("title") || "").trim().slice(0, 120);
   const body = String(formData.get("body") || "").trim().slice(0, 280);
-  const imageUrl = String(formData.get("image_url") || "").trim().slice(0, 400);
+  let imageUrl = String(formData.get("image_url") || "").trim().slice(0, 400);
+  // Optional uploaded media: stored inline so no external storage is needed.
+  const file = formData.get("image_file");
+  if (file instanceof File && file.size > 0) {
+    if (!file.type.startsWith("image/")) {
+      redirect("/admin?error=" + encodeURIComponent("Advertisement media must be an image file."));
+      return;
+    }
+    if (file.size > 1_500_000) {
+      redirect("/admin?error=" + encodeURIComponent("Advertisement image must be 1.5 MB or smaller."));
+      return;
+    }
+    const buf = Buffer.from(await file.arrayBuffer());
+    imageUrl = `data:${file.type};base64,${buf.toString("base64")}`;
+  }
   const ctaLabel = String(formData.get("cta_label") || "").trim().slice(0, 60);
   const ctaHref = String(formData.get("cta_href") || "").trim().slice(0, 400);
   const isActive = formData.get("is_active") ? 1 : 0;

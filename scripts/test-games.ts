@@ -57,6 +57,8 @@ import { createAttempt, tryMove, hammer, addMoves, hasValidMove, starsFor, level
 import { pool, poolView, TABLE_W, BALL_R, simulate } from "../lib/games/pool";
 import { penalty, penaltyView, PENALTY_KICKS_PER_PLAYER, PENALTY_TURN_MS, penaltyFlightMs, penaltyBallAt } from "../lib/games/penalty";
 import type { Seat } from "../lib/games/types";
+import { assessCreditRisk, CREDIT_REVIEW_LIMITS } from "../lib/creditReview";
+import { avatarPrice, parseOwnedAvatars } from "../lib/avatars";
 
 let pass = 0;
 let fail = 0;
@@ -2418,6 +2420,27 @@ console.log("\n=== PRESENCE ===");
     roomIsJoinable({ playerCount: 1, maxPlayers: 2, hostLastSeenAt: null, isPractice: true }, now) &&
       !roomIsJoinable({ playerCount: 2, maxPlayers: 2, hostLastSeenAt: null, isPractice: true }, now)
   );
+}
+
+// ---------------------------------------------------------------- CREDIT REVIEW POLICY
+{
+  const clean = assessCreditRisk({ amount: 160, expectedAmount: 160, accountAgeHours: 500, openReports: 0, creditsLastHour: 160, creditsLast24h: 160 });
+  check("ordinary prize credits clean (instant to balance)", !clean.needsReview);
+  check("large single credit is held for review", assessCreditRisk({ amount: CREDIT_REVIEW_LIMITS.largeCredit, expectedAmount: CREDIT_REVIEW_LIMITS.largeCredit }).needsReview);
+  check("amount mismatch is held for review", assessCreditRisk({ amount: 999, expectedAmount: 160 }).reasons.includes("amount_mismatch"));
+  check("restricted account prize is held", assessCreditRisk({ amount: 100, isRestricted: true }).reasons.includes("account_restricted"));
+  check("two open reports held, one is not", assessCreditRisk({ amount: 100, openReports: 2 }).needsReview && !assessCreditRisk({ amount: 100, openReports: 1 }).needsReview);
+  check("new account large win held", assessCreditRisk({ amount: 600, accountAgeHours: 2 }).reasons.includes("new_account_large_credit"));
+  check("new account small win still instant", !assessCreditRisk({ amount: 100, accountAgeHours: 2 }).needsReview);
+  check("heavy velocity held", assessCreditRisk({ amount: 2000, creditsLastHour: 4000, creditsLast24h: 4000 }).reasons.includes("velocity_1h"));
+}
+
+// ---------------------------------------------------------------- AVATAR COSMETICS
+{
+  check("starter avatars are free", avatarPrice("fox") === 0 && avatarPrice("dragon") === 0);
+  check("cosmetic drops cost Style Points", avatarPrice("phoenix") > avatarPrice("frog") && avatarPrice("unicorn") > 0);
+  const owned = parseOwnedAvatars("phoenix", "wolf");
+  check("owned set = free + purchased + currently equipped (grandfathered)", owned.includes("fox") && owned.includes("phoenix") && owned.includes("wolf") && !owned.includes("unicorn"));
 }
 
 console.log(`\n================ ${pass} passed, ${fail} failed ================\n`);

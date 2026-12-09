@@ -2,7 +2,7 @@ import { all, get, run, tx, type DbRunner } from "./db";
 import { getGame, hasGame } from "./games";
 import { undo as chessUndo } from "./games/chess";
 import { newSeed, Seat } from "./games/types";
-import { ledgerTx, notify, getWallet } from "./engine";
+import { ledgerTx, notify, getWallet, awardPrizeCredit } from "./engine";
 import { avatarKeyForUser } from "./avatars";
 import { assertNotRestricted } from "./accounts";
 
@@ -11,7 +11,7 @@ import { assertNotRestricted } from "./accounts";
  *
  *   lobby  -> players join and pay entry -> host starts
  *   playing -> server-authoritative simulation; every action is validated here
- *   finished -> prizes settle into Pending Credits, maturing via the admin flow
+ *   finished -> prizes credit instantly (or sit in admin-only review if flagged)
  *
  * All game state is persisted as JSON so a match survives a server restart and
  * can be replayed for dispute resolution.
@@ -130,14 +130,11 @@ export async function roomPlayers(roomId: number): Promise<RoomPlayer[]> {
 async function chargeEntry(userId: number, fee: number, roomId: number, title: string): Promise<void> {
   if (fee <= 0) return;
   const w = await getWallet(userId);
-  const fromEntry = Math.min(Number(w.entry_credits), fee);
-  const fromPending = fee - fromEntry;
-  if (fromEntry + fromPending < fee)
+  // Pending credits are frozen in review — entries come from the spendable
+  // balance only. Only a platform admin can clear pending credits.
+  if (Number(w.entry_credits) < fee)
     throw new Error("Not enough Entry Credits for this match entry.");
-  if (fromEntry > 0)
-    await ledgerTx(userId, "entry_credits", "entry_fee", fromEntry, "debit", `room-${roomId}-${userId}`, `Entry - ${title}`);
-  if (fromPending > 0)
-    await ledgerTx(userId, "pending_credits", "entry_fee", fromPending, "debit", `room-${roomId}-${userId}-p`, `Entry paid with pending credits - ${title}`);
+  await ledgerTx(userId, "entry_credits", "entry_fee", fee, "debit", `room-${roomId}-${userId}`, `Entry - ${title}`);
 }
 
 export async function joinRoom(roomId: number, userId: number): Promise<{ seat: Seat }> {
@@ -289,6 +286,8 @@ export async function submitAction(roomId: number, userId: number, payload: any)
           "UPDATE game_rooms SET state='finished', game_state_json=$1, winner_user_id=$2, finished_at=now() WHERE id=$3",
           [encoded, winnerPlayer?.user_id ?? null, roomId]
         );
+        // Match chat is session-only: wiped the moment the game ends.
+        await r.run("DELETE FROM game_chat WHERE room_id=$1", [roomId]);
       } else if (encoded !== before) {
         await r.run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [encoded, roomId]);
       }
@@ -333,6 +332,8 @@ export async function submitAction(roomId: number, userId: number, payload: any)
         "UPDATE game_rooms SET state='finished', game_state_json=$1, winner_user_id=$2, finished_at=now() WHERE id=$3",
         [encoded, winnerPlayer?.user_id ?? null, roomId]
       );
+      // Match chat is session-only: wiped the moment the game ends.
+      await r.run("DELETE FROM game_chat WHERE room_id=$1", [roomId]);
     } else if (encoded !== before) {
       await r.run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [encoded, roomId]);
     }
@@ -415,24 +416,29 @@ async function settleRoom(roomId: number, state: any): Promise<void> {
       allocated += amount;
     }
   }
+  const awardStatus = new Map<number, string>();
   for (const p of payouts) {
-    await ledgerTx(
-      Number(p.player.user_id),
-      "pending_credits",
-      "prize_pending",
-      p.amount,
-      "credit",
-      `room-prize-${roomId}`,
-      `Place #${p.place} - "${room.title}" - PENDING confirmation (entry-only until the window closes)`
-    );
+    const res = await awardPrizeCredit({
+      userId: Number(p.player.user_id),
+      amount: p.amount,
+      expectedAmount: p.amount,
+      reference: `room-prize-${roomId}-${p.place}-${p.player.user_id}`,
+      noteImmediate: `Place #${p.place} - "${room.title}" - credited to your balance`,
+      noteReview: `Place #${p.place} - "${room.title}" - held for review`,
+      sourceType: "room",
+      sourceId: roomId,
+    });
+    awardStatus.set(Number(p.player.user_id), res.status);
   }
+  const prizeWord = (uid: number, amount: number) =>
+    awardStatus.get(uid) === "review" ? `${amount} credits held for a quick safety review` : `${amount} credits added to your balance`;
   if (winner) {
     const wPay = payouts.find((p) => p.player.user_id === winner.user_id);
     await notify(
       Number(winner.user_id),
       "match_won",
       wPay
-        ? `You won "${room.title}"! ${wPay.amount} Pending Credits awarded (place #${wPay.place}). ${summary}`
+        ? `You won "${room.title}"! ${prizeWord(Number(winner.user_id), wPay.amount)} (place #${wPay.place}). ${summary}`
         : `You won "${room.title}"! ${summary}`
     );
   }
@@ -443,7 +449,7 @@ async function settleRoom(roomId: number, state: any): Promise<void> {
       Number(p.user_id),
       "match_lost",
       pay
-        ? `"${room.title}" finished: ${summary}. You placed #${pay.place} - ${pay.amount} Pending Credits awarded.`
+        ? `"${room.title}" finished: ${summary}. You placed #${pay.place} - ${prizeWord(Number(p.user_id), pay.amount)}.`
         : `"${room.title}" finished: ${summary}.`
     );
   }
@@ -460,37 +466,50 @@ async function settleRoom(roomId: number, state: any): Promise<void> {
   }
 }
 
-/** Admin: mature a finished match's pending prize into Prize Coins + payout queue. */
-export async function settleRoomPrize(roomId: number): Promise<void> {
+/**
+ * Admin: settle a finished match. New prizes credit instantly, so this is
+ * a no-op ("already_credited") unless a legacy pending hold exists, which
+ * matures into Prize Coins + payout queue — exactly once. Credits held
+ * for review are decided per-item in the admin review queue instead.
+ */
+export async function settleRoomPrize(roomId: number): Promise<{ status: "already_credited" | "in_review" | "settled" | "nothing" }> {
   const room = await getRoom(roomId);
   if (!room) throw new Error("Match not found.");
   if (room.state !== "finished") throw new Error("Match is not finished.");
   if (!room.winner_user_id) throw new Error("No winner to settle.");
+  const winnerId = Number(room.winner_user_id);
+
+  const instant = await get<any>(
+    "SELECT id FROM ledger_entries WHERE user_id=$1 AND reference LIKE $2 AND direction='credit' LIMIT 1",
+    [winnerId, `room-prize-${roomId}-%`]
+  );
+  if (instant) return { status: "already_credited" };
+
+  const heldReview = await get<any>(
+    "SELECT id FROM credit_reviews WHERE user_id=$1 AND source_type='room' AND source_id=$2 AND status='in_review' LIMIT 1",
+    [winnerId, roomId]
+  ).catch(() => null);
+  if (heldReview) return { status: "in_review" };
+
+  const settled = await get<any>("SELECT id FROM ledger_entries WHERE user_id=$1 AND type='prize_matured' AND reference=$2 LIMIT 1", [
+    winnerId,
+    `room-settle-${roomId}`,
+  ]);
+  if (settled) return { status: "settled" };
+
+  const held = await get<any>(
+    "SELECT amount FROM ledger_entries WHERE user_id=$1 AND type='prize_pending' AND reference=$2 AND direction='credit' LIMIT 1",
+    [winnerId, `room-prize-${roomId}`]
+  );
+  if (!held) return { status: "nothing" };
+  const heldAmount = Number(held.amount);
   const { pool } = await roomFinancials(roomId);
   if (pool <= 0) throw new Error("Nothing to settle.");
-  await ledgerTx(
-    Number(room.winner_user_id),
-    "pending_credits",
-    "prize_matured",
-    pool,
-    "debit",
-    `room-settle-${roomId}`,
-    "Confirmation window closed - pending matured"
-  );
-  await ledgerTx(
-    Number(room.winner_user_id),
-    "prize_coins",
-    "prize_matured",
-    pool,
-    "credit",
-    `room-settle-${roomId}`,
-    "Prize Coins credited (withdrawal per rules)"
-  );
-  await run("INSERT INTO payouts (user_id, tournament_id, amount_credits) VALUES ($1,NULL,$2)", [
-    Number(room.winner_user_id),
-    pool,
-  ]);
-  await notify(Number(room.winner_user_id), "prize_settled", `Prize settled: ${pool} Prize Coins credited for "${room.title}".`);
+  await ledgerTx(winnerId, "pending_credits", "prize_matured", heldAmount, "debit", `room-settle-${roomId}`, "Confirmation window closed - pending matured");
+  await ledgerTx(winnerId, "prize_coins", "prize_matured", heldAmount, "credit", `room-settle-${roomId}`, "Prize Coins credited (withdrawal per rules)");
+  await run("INSERT INTO payouts (user_id, tournament_id, amount_credits) VALUES ($1,NULL,$2)", [winnerId, heldAmount]);
+  await notify(winnerId, "prize_settled", `Prize settled: ${heldAmount} Prize Coins credited for "${room.title}".`);
+  return { status: "settled" };
 }
 
 export async function sendChat(roomId: number, userId: number, body: string): Promise<void> {
@@ -498,6 +517,7 @@ export async function sendChat(roomId: number, userId: number, body: string): Pr
   if (!clean) return;
   const room = await getRoom(roomId);
   if (!room) throw new Error("Match not found.");
+  if (room.state === "finished") throw new Error("Chat closes when the match ends.");
   const p = await get("SELECT 1 FROM game_room_players WHERE room_id=$1 AND user_id=$2", [roomId, userId]);
   if (!p) throw new Error("You are not in this match.");
   await assertNotRestricted(userId);
@@ -505,6 +525,8 @@ export async function sendChat(roomId: number, userId: number, body: string): Pr
 }
 
 export async function chatHistory(roomId: number, limit = 50) {
+  const room = await getRoom(roomId);
+  if (!room || room.state === "finished") return []; // session chat never outlives the game
   const rows = await all<{
     body: string;
     created_at: string;
@@ -600,6 +622,8 @@ export async function roomView(roomId: number, userId: number | null) {
             "UPDATE game_rooms SET state='finished', game_state_json=$1, winner_user_id=$2, finished_at=now() WHERE id=$3",
             [encoded, winnerUserId, roomId]
           );
+          // Match chat is session-only: wiped the moment the game ends.
+          await r.run("DELETE FROM game_chat WHERE room_id=$1", [roomId]);
         } else if (encoded !== before) {
           await r.run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [encoded, roomId]);
         }
@@ -793,6 +817,8 @@ export async function rematchRoom(roomId: number, userId: number): Promise<void>
          WHERE id=$3`,
         [JSON.stringify(state), seed, roomId]
       );
+      // Fresh session, fresh chat.
+      await r.run("DELETE FROM game_chat WHERE room_id=$1", [roomId]);
       return { restarted: true as const, title: room.title, players };
     }
 

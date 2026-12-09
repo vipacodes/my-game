@@ -86,6 +86,8 @@ export function ChessBoard({
   onUndo,
   onRequestExit,
   onOpenChat,
+  chatMessages,
+  onSendChat,
   busy,
 }: {
   view: any;
@@ -94,7 +96,10 @@ export function ChessBoard({
   /** Practice rooms only: rewind the last move (and the bot's reply). */
   onUndo?: () => void;
   onRequestExit: () => void;
-  onOpenChat: () => void;
+  onOpenChat?: () => void;
+  /** Persistent bottom chat box (session-only; wiped when the game ends). */
+  chatMessages?: any[];
+  onSendChat?: (body: string) => void;
   busy: boolean;
 }) {
   const gs = view.gameState;
@@ -111,6 +116,12 @@ export function ChessBoard({
   // Practice chrome: client-side hints and captured-material overlay.
   const [hint, setHint] = useState<{ from: number; to: number } | null>(null);
   const [hintsLeft, setHintsLeft] = useState(5);
+  const [chatText, setChatText] = useState("");
+  const chatScrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = chatScrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [chatMessages?.length]);
   const [showPieces, setShowPieces] = useState(false);
   // Last slide id: the piece span keeps this key after the slide ends so the
   // span never remounts mid-interaction (a remount read as a twitch).
@@ -346,7 +357,7 @@ export function ChessBoard({
   const whiteDown = iAmWhite;
   const fullscreen = view.state === "playing";
   const canResign = mySeat !== null && view.state === "playing";
-  const actionCount = (view.isPractice ? 2 : 0) + 2 + (canResign ? 1 : 0);
+  const actionCount = (view.isPractice ? 2 : 0) + 1 + (canResign ? 1 : 0);
   const order: number[] = [];
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) order.push(whiteDown ? r * 8 + c : (7 - r) * 8 + (7 - c));
 
@@ -527,7 +538,7 @@ export function ChessBoard({
       {/* The square board expands to the available viewport height on live chess screens. */}
       <div
         className={fullscreen ? "mx-auto aspect-square w-full shrink-0" : "mx-auto w-full max-w-[540px]"}
-        style={fullscreen ? { width: "min(100%, 720px, calc(100dvh - 220px))" } : undefined}
+        style={fullscreen ? { width: "min(100%, 720px, calc(100dvh - 360px))" } : undefined}
       >
         <div
           className="rounded-[8px] p-[7px] sm:p-[9px]"
@@ -685,17 +696,6 @@ export function ChessBoard({
               <rect x="13" y="13" width="7" height="7" rx="1.5" />
             </svg>
           </ActionButton>
-          <ActionButton
-            label="Chat"
-            onClick={() => {
-              sfx.tap();
-              onOpenChat();
-            }}
-          >
-            <svg viewBox="0 0 24 24" className="h-6 w-6 text-amber-200" fill="none" stroke="currentColor" strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M20.5 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.3-3A7.5 7.5 0 1 1 20.5 11.5Z" />
-            </svg>
-          </ActionButton>
           {canResign && (
             <ActionButton
               label={view.isPractice ? "Exit" : "Resign"}
@@ -712,6 +712,78 @@ export function ChessBoard({
             </ActionButton>
           )}
         </div>
+      )}
+
+      {/* Persistent session chat — always visible at the bottom, live via poll.
+          Wiped server-side the moment the game ends; never stored after. */}
+      {!finished && onSendChat && (
+        <section
+          aria-label="Match chat"
+          className={`mx-auto w-full shrink-0 rounded-[8px] border p-2.5 ${fullscreen ? "max-w-[720px]" : "max-w-[540px]"}`}
+          style={{
+            background: "linear-gradient(180deg,#2e2113 0%,#1d1409 100%)",
+            borderColor: "rgba(217,164,65,0.35)",
+            boxShadow: "inset 0 1px 0 rgba(255,220,166,0.15), 0 10px 24px -14px rgba(0,0,0,0.8)",
+          }}
+        >
+          <div ref={chatScrollRef} className="h-[86px] space-y-1.5 overflow-y-auto pr-1 sm:h-[104px]">
+            {(chatMessages ?? []).length === 0 && (
+              <p className="py-3 text-center text-[11px] font-semibold text-amber-100/45">
+                Chat is live for this game — say hello. It clears when the match ends.
+              </p>
+            )}
+            {(chatMessages ?? []).map((m: any, i: number) => {
+              const mine = me && Number(m.user_id) === Number(me.userId ?? me.id);
+              return (
+                <div key={i} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                  <div
+                    className={`max-w-[85%] rounded-[8px] px-2.5 py-1.5 text-xs leading-relaxed ${
+                      mine ? "rounded-br-[3px] bg-[#8a6a35] text-[#fff7e0]" : "rounded-bl-[3px] bg-white/[0.07] text-[#f7f4e9]"
+                    }`}
+                  >
+                    {!mine && (
+                      <span className="mb-0.5 block truncate text-[10px] font-bold text-amber-200/80">
+                        {m.display_name || m.username}
+                      </span>
+                    )}
+                    <span className="break-words">{m.body}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <form
+            className="mt-2 flex gap-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const body = chatText.trim();
+              if (!body) return;
+              setChatText("");
+              onSendChat(body);
+            }}
+          >
+            <input
+              value={chatText}
+              onChange={(e) => setChatText(e.target.value)}
+              maxLength={300}
+              placeholder="Message your opponent…"
+              aria-label="Message your opponent"
+              disabled={busy}
+              className="min-h-10 min-w-0 flex-1 rounded-[8px] border border-amber-200/25 bg-black/40 px-3 text-sm text-amber-50 placeholder-amber-100/35 outline-none focus:border-amber-300/60"
+            />
+            <button
+              type="submit"
+              aria-label="Send message"
+              disabled={busy || !chatText.trim()}
+              className="grid h-10 w-11 shrink-0 place-items-center rounded-[8px] border border-amber-200/40 text-amber-200 transition-all hover:bg-amber-200/10 active:scale-95 disabled:opacity-40"
+            >
+              <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="m22 2-7 20-4-9-9-4Z" />
+                <path d="M22 2 11 13" />
+              </svg>
+            </button>
+          </form>
+        </section>
       )}
 
       {/* Promotion choices float over the board in fullscreen to avoid page growth. */}

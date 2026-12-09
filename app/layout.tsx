@@ -18,6 +18,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { LogoLockup } from "@/components/Logo";
 import { LoadingSplash } from "@/components/LoadingSplash";
 import { PresenceBeacon } from "@/components/PresenceBeacon";
+import { ClickFeedback } from "@/components/ClickFeedback";
 import { avatarKeyForUser } from "@/lib/avatars";
 
 export const metadata: Metadata = {
@@ -49,6 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-screen bg-[#0B0F14] font-sans text-[#F5F7FA] antialiased">
         <LoadingSplash />
         <PresenceBeacon signedIn={!!user} />
+        <ClickFeedback />
         <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0B0F14]/95 backdrop-blur-md">
           <div className="h-[3px] bg-[#2EC5FF]" />
           <div className="mx-auto flex h-[64px] max-w-[1440px] items-center gap-3 px-4 sm:gap-6 sm:px-6">

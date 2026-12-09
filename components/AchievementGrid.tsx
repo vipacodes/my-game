@@ -63,13 +63,14 @@ export function AchievementGrid({ achievements }: { achievements: Achievement[] 
               type="button"
               onClick={() => setSelected(a)}
               aria-label={`${a.label} — ${a.earned ? "earned" : "locked"}. View details`}
-              className={`flex min-h-[132px] w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[8px] border px-2 py-3.5 text-center transition-all active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] ${
+              className={`relative flex min-h-[132px] w-full cursor-pointer flex-col items-center justify-center gap-1.5 overflow-hidden rounded-[8px] border px-2 py-3.5 text-center transition-all active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] ${
                 a.earned
-                  ? "border-[#F5C542]/40 bg-[#F5C542]/[0.06] hover:border-[#F5C542]/70"
+                  ? "border-[#F5C542]/40 bg-[#F5C542]/[0.06] shadow-[0_0_18px_rgba(245,197,66,0.12)] hover:border-[#F5C542]/70"
                   : "border-white/[0.08] bg-white/[0.02] opacity-60 hover:opacity-90"
               }`}
             >
-              <span className={a.earned ? "text-[#F5C542]" : "text-[#93A1B3]"}><AchIcon id={a.id} /></span>
+              {a.earned && <span aria-hidden className="ach-shine pointer-events-none absolute inset-y-0 w-1/3" />}
+              <span className={a.earned ? "ach-alive text-[#F5C542]" : "text-[#93A1B3]"}><AchIcon id={a.id} /></span>
               <span className="text-xs font-bold leading-tight text-[#F5F7FA]">{a.label}</span>
               <span className="text-[10px] leading-snug text-[#93A1B3]">{a.requirement}</span>
               <span className={`mt-0.5 rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider ${a.earned ? "bg-[#F5C542] text-[#0B0F14]" : "border border-white/15 text-[#93A1B3]"}`}>
@@ -94,7 +95,7 @@ export function AchievementGrid({ achievements }: { achievements: Achievement[] 
                 ×
               </button>
               <div className="flex flex-col items-center text-center">
-                <span className={selected.earned ? "text-[#F5C542]" : "text-[#93A1B3]"}><AchIcon id={selected.id} big /></span>
+                <span className={selected.earned ? "ach-alive text-[#F5C542]" : "text-[#93A1B3]"}><AchIcon id={selected.id} big /></span>
                 <h3 className="mt-2 font-display text-[26px] font-extrabold italic uppercase leading-none text-[#F5F7FA]">{selected.label}</h3>
                 <p className="mt-1.5 text-sm text-[#93A1B3]">{selected.requirement}</p>
                 <div className="mt-4 w-full">

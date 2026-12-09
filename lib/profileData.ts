@@ -44,6 +44,23 @@ async function followList(userId: number, direction: "followers" | "following"):
   }));
 }
 
+/** Mutual follows only (both directions) — the Friends list. */
+export async function getMutuals(userId: number): Promise<FollowPerson[]> {
+  const rows = (await all(
+    `SELECT u.id, u.username, u.display_name, u.avatar_key FROM user_follows f1
+      JOIN user_follows f2 ON f2.follower_id = f1.following_id AND f2.following_id = f1.follower_id
+      JOIN users u ON u.id = f1.following_id
+     WHERE f1.follower_id = $1 ORDER BY f1.created_at DESC LIMIT 100`,
+    [userId]
+  ).catch(() => [])) as any[];
+  return rows.map((r) => ({
+    userId: Number(r.id),
+    username: String(r.username),
+    name: String(r.display_name || r.username),
+    avatarKey: avatarKeyForUser(r.avatar_key, Number(r.id)),
+  }));
+}
+
 export async function getFollowers(userId: number): Promise<FollowPerson[]> {
   return followList(userId, "followers");
 }

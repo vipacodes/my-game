@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { all, get } from "@/lib/db";
 import { currentUser } from "@/lib/session";
-import { adminFinalize, adminSettle, adminMarkPaid, adminSettleRoomAction, adminAdjustPointsAction, adminApproveTournamentAction, adminRejectTournamentAction, adminRestrictUserAction, adminDismissReportAction, adminDeleteUserAction, adminSaveAdAction } from "../actions";
+import { adminFinalize, adminSettle, adminMarkPaid, adminSettleRoomAction, adminAdjustPointsAction, adminApproveTournamentAction, adminRejectTournamentAction, adminRestrictUserAction, adminDismissReportAction, adminDeleteUserAction, adminSaveAdAction, adminCreditReviewAction } from "../actions";
+import { CREDIT_REVIEW_REASON_LABELS } from "@/lib/creditReview";
 import { listOpenRooms, roomPlayers } from "@/lib/gameRuntime";
 import { getGlobalLeaderboard } from "@/lib/leaderboard";
 import { GAME_LIST } from "@/lib/games";
@@ -63,6 +64,11 @@ export default async function AdminPage({
      FROM users u ORDER BY u.id DESC LIMIT 100`
   ).catch(() => [])) as any[];
   const platformAd = (await get<any>("SELECT * FROM platform_ads ORDER BY id ASC LIMIT 1").catch(() => null)) as any;
+
+  const heldCredits = (await all(
+    `SELECT cr.*, u.username, u.display_name FROM credit_reviews cr JOIN users u ON u.id=cr.user_id
+      WHERE cr.status='in_review' ORDER BY cr.id ASC LIMIT 100`
+  ).catch(() => [])) as any[];
 
   const topGlobal = (await getGlobalLeaderboard("all")).rows.slice(0, 15);
   let adjustments: any[] = [];
@@ -178,6 +184,54 @@ export default async function AdminPage({
         )}
       </section>
 
+      {/* Credits held for review — admin-only release/reject */}
+      <section className="club-card overflow-hidden">
+        <div className="club-rule px-5 py-4">
+          <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Credits in review</h2>
+          <p className="mt-1 text-xs text-[#93A1B3]">
+            Flagged prize credits sit in the player&apos;s Pending balance. Only you can clear them: release sends them to their total balance, reject removes them. Clean credits never wait here.
+          </p>
+        </div>
+        {heldCredits.length === 0 ? (
+          <p className="px-5 py-8 text-center text-sm text-[#93A1B3]">Nothing held for review.</p>
+        ) : (
+          <ul className="divide-y divide-white/[0.06]">
+            {heldCredits.map((r) => {
+              let reasons: string[] = [];
+              try {
+                reasons = JSON.parse(String(r.reasons || "[]")) as string[];
+              } catch {
+                reasons = [];
+              }
+              return (
+                <li key={r.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+                  <div className="min-w-[240px] flex-1">
+                    <p className="text-sm font-bold text-[#F5F7FA]">
+                      {Number(r.amount).toLocaleString()} cr → @{r.username}{" "}
+                      <span className="rounded border border-white/20 bg-white/[0.05] px-1.5 py-0.5 font-data text-[10px] font-bold tabular-nums text-[#93A1B3]">NUZEK ID #{r.user_id}</span>
+                    </p>
+                    <p className="mt-0.5 text-xs text-[#93A1B3]">
+                      {reasons.map((x) => CREDIT_REVIEW_REASON_LABELS[x] ?? x).join(" · ") || "Flagged by the safety rules"} ·{" "}
+                      {r.source_type} #{r.source_id ?? "—"} · {new Date(r.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                    </p>
+                  </div>
+                  <form action={adminCreditReviewAction} className="flex gap-1.5">
+                    <input type="hidden" name="review_id" value={r.id} />
+                    <input type="hidden" name="decision" value="release" />
+                    <button className="club-matchpoint px-3 py-1.5 text-xs">Release to balance</button>
+                  </form>
+                  <form action={adminCreditReviewAction} className="flex gap-1.5">
+                    <input type="hidden" name="review_id" value={r.id} />
+                    <input type="hidden" name="decision" value="reject" />
+                    <button className="rounded-[8px] border border-rose-400/50 px-3 py-1.5 text-xs font-bold text-rose-300 transition-colors hover:bg-rose-500/10">Reject</button>
+                  </form>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
       {/* User management */}
       <section className="club-card overflow-hidden">
         <div className="club-rule px-5 py-4">
@@ -189,6 +243,7 @@ export default async function AdminPage({
             <li key={u.id} className="flex flex-wrap items-center gap-2.5 px-5 py-2.5 text-sm">
               <span className="min-w-[180px] flex-1">
                 <span className="font-bold text-[#F5F7FA]">@{u.username}</span>{" "}
+                <span className="rounded border border-white/20 bg-white/[0.05] px-1.5 py-0.5 font-data text-[10px] font-bold tabular-nums text-[#93A1B3]">ID #{u.id}</span>{" "}
                 <span className="text-xs tabular-nums text-[#93A1B3]">
                   {u.display_name} · {Number(u.matches ?? 0)} matches{Number(u.is_admin) === 1 ? " · ADMIN" : ""}
                 </span>
@@ -237,7 +292,12 @@ export default async function AdminPage({
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Image URL (optional)</span>
-            <input name="image_url" defaultValue={platformAd?.image_url ?? ""} className="club-field" placeholder="/games/wordfrenzy.jpg" maxLength={400} />
+            <input name="image_url" defaultValue={String(platformAd?.image_url ?? "").startsWith("data:") ? "" : (platformAd?.image_url ?? "")} className="club-field" placeholder="/games/wordfrenzy.jpg" maxLength={400} />
+          </label>
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">…or upload advertisement media (image, up to 1.5 MB)</span>
+            <input type="file" name="image_file" accept="image/*" className="club-field file:mr-3 file:rounded-md file:border-0 file:bg-[#2EC5FF] file:px-3 file:py-1.5 file:text-xs file:font-black file:text-[#0B0F14]" />
+            <span className="mt-1 block text-[11px] text-[#93A1B3]">An uploaded file replaces the URL above. Leave both empty for a text-only advert.</span>
           </label>
           <label className="flex items-center gap-2 text-sm font-semibold text-[#F5F7FA]/80 sm:col-span-2">
             <input type="checkbox" name="is_active" value="1" defaultChecked={Number(platformAd?.is_active ?? 0) === 1} className="h-4 w-4 accent-[#2EC5FF]" />
