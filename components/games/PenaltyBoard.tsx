@@ -395,7 +395,7 @@ export function PenaltyBoard({
 
   if (!gs) {
     return (
-      <div className="mx-auto grid min-h-64 max-w-3xl place-items-center rounded-2xl border border-white/10 bg-[#121821] text-sm text-[#93A1B3]">
+      <div className="mx-auto grid min-h-64 max-w-3xl place-items-center rounded-[8px] border border-white/10 bg-[#121821] text-sm text-[#93A1B3]">
         The teams are walking out…
       </div>
     );
@@ -702,7 +702,7 @@ export function PenaltyBoard({
             const slots = Math.max(gs.kicksPerPlayer ?? 5, atk.length);
             return (
               <div key={seat} className={seat === 1 ? "col-span-3 grid grid-cols-subgrid items-center gap-3" : "contents"}>
-                <span className={`text-[9px] font-bold tracking-[0.14em] ${seat === 0 ? "text-[#2EC5FF]" : "text-[#1a5240]"}`}>
+                <span className={`text-[9px] font-bold tracking-[0.14em] ${seat === 0 ? "text-[#2EC5FF]" : "text-[#2EC5FF]"}`}>
                   {phase === "finished" ? "FT" : isKicker ? (myRole === "shooter" && seat === mySeatOf(view) ? "YOU SHOOT" : "SHOOTING") : isKeeper ? (myRole === "keeper" && seat === mySeatOf(view) ? "YOU KEEP" : "IN GOAL") : "—"}
                 </span>
                 <div className="flex min-w-0 items-center justify-center gap-1.5" aria-label={`Scoring kicks for ${playerAt(seat)?.name ?? "player"}`}>
@@ -916,7 +916,7 @@ export function PenaltyBoard({
               <div className="flex items-center gap-2" aria-label="Time to take the kick">
                 <span className="font-data text-xs font-bold tabular-nums text-[#F5F7FA]">{Math.ceil(aimRemaining / 1000)}s</span>
                 <span className="h-2.5 w-20 overflow-hidden rounded-full border border-white/10 bg-[#121821]">
-                  <span className="block h-full bg-[#10382b]" style={{ width: `${aimPct}%` }} />
+                  <span className="block h-full bg-[#18212C]" style={{ width: `${aimPct}%` }} />
                 </span>
               </div>
             ) : null}

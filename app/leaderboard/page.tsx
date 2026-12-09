@@ -2,11 +2,13 @@ import Link from "next/link";
 import { GAME_LIST } from "@/lib/games";
 import { getGameLeaderboard, getGlobalLeaderboard } from "@/lib/leaderboard";
 import type { RankPeriod } from "@/lib/leaderboardMath";
+import { getPrefs } from "@/lib/preferences";
 import {
   AutoRefresh,
   GameBoard,
   GlobalBoard,
   Podium,
+  PrefLink,
 } from "@/components/leaderboard/LeaderboardBoard";
 
 export const dynamic = "force-dynamic";
@@ -31,8 +33,9 @@ export default async function LeaderboardPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const params = await searchParams;
-  const gameParam = typeof params.game === "string" ? params.game : "global";
-  const periodParam = typeof params.period === "string" ? params.period : "all";
+  const prefs = await getPrefs();
+  const gameParam = typeof params.game === "string" ? params.game : prefs.lbGame || "global";
+  const periodParam = typeof params.period === "string" ? params.period : prefs.lbPeriod || "all";
   const period: RankPeriod = periodParam === "week" || periodParam === "month" ? periodParam : "all";
   const known = GAME_LIST.some((g) => g.slug === gameParam);
   const game = gameParam !== "global" && known ? gameParam : "global";
@@ -108,20 +111,20 @@ export default async function LeaderboardPage({
 
       <div className="space-y-3">
         <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Choose leaderboard">
-          <Link href={hrefFor("global", period)} className={tabCls(game === "global")} aria-pressed={game === "global"}>
+          <PrefLink href={hrefFor("global", period)} patch={{ lbGame: "global" }} className={tabCls(game === "global")} pressed={game === "global"}>
             Global
-          </Link>
+          </PrefLink>
           {GAME_LIST.map((g) => (
-            <Link key={g.slug} href={hrefFor(g.slug, period)} className={tabCls(game === g.slug)} aria-pressed={game === g.slug}>
+            <PrefLink key={g.slug} href={hrefFor(g.slug, period)} patch={{ lbGame: g.slug }} className={tabCls(game === g.slug)} pressed={game === g.slug}>
               {g.name}
-            </Link>
+            </PrefLink>
           ))}
         </div>
         <div className="flex gap-2" role="group" aria-label="Choose period">
           {PERIODS.map(([p, label]) => (
-            <Link key={p} href={hrefFor(game, p)} className={tabCls(period === p)} aria-pressed={period === p}>
+            <PrefLink key={p} href={hrefFor(game, p)} patch={{ lbPeriod: p }} className={tabCls(period === p)} pressed={period === p}>
               {label}
-            </Link>
+            </PrefLink>
           ))}
         </div>
       </div>
@@ -130,7 +133,7 @@ export default async function LeaderboardPage({
 
       {board}
 
-      <section className="rounded-xl border border-white/10 bg-[#121821] p-4 text-xs leading-relaxed text-[#93A1B3]">
+      <section className="rounded-[8px] border border-white/10 bg-[#121821] p-4 text-xs leading-relaxed text-[#93A1B3]">
         <p className="font-bold text-[#F5F7FA]">How ranking works</p>
         <p className="mt-1">
           Points: 100 per verified win + 10 per verified match, from finished credit matches only

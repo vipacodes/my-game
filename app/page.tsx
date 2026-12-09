@@ -232,9 +232,9 @@ export default async function Home({
 
   const featuredBanner = featured ? (
     <section aria-labelledby="featured-heading" className="nz-card group grid overflow-hidden md:grid-cols-[300px_minmax(0,1fr)]">
-      <div className="relative min-h-[170px] overflow-hidden bg-[#10382b] md:min-h-full">
+      <div className="relative min-h-[170px] overflow-hidden bg-[#18212C] md:min-h-full">
         <img src={featured.art} alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0a241c]/90 via-[#0a241c]/10 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0B0F14]/90 via-[#0B0F14]/10 to-transparent" />
         <div className="absolute left-3 top-3"><Countdown target={featured.starts_at} /></div>
         <div className="absolute bottom-3 left-4 text-xs font-black uppercase tracking-wider text-[#2EC5FF]">{featured.game_name}</div>
       </div>
@@ -305,7 +305,7 @@ export default async function Home({
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {GAME_LIST.map((g) => {
-          const tile = GAME_META[g.slug] ?? { accent: "bg-[#10382b]", scale: "scale-105", tag: "Head-to-head" };
+          const tile = GAME_META[g.slug] ?? { accent: "bg-[#18212C]", scale: "scale-105", tag: "Head-to-head" };
           const selected = openGameSlug === g.slug;
           return (
             <DashboardGameCard
@@ -356,7 +356,7 @@ export default async function Home({
           {wallet ? (
             <Link
               href="/wallet"
-              className="flex shrink-0 items-center gap-3 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-3 transition-colors hover:bg-white/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
+              className="flex shrink-0 items-center gap-3 rounded-[8px] border border-white/15 bg-white/[0.06] px-4 py-3 transition-colors hover:bg-white/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
             >
               <span className="grid h-10 w-10 place-items-center rounded-lg bg-[#2EC5FF] font-data text-base font-bold text-[#0B0F14]">cr</span>
               <span>
@@ -455,7 +455,7 @@ export default async function Home({
             <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
               {GAME_LIST.filter((g) => !g.unavailable).map((g) => (
                 <Link key={g.slug} href={`/games?host=${encodeURIComponent(g.slug)}#host`} className="group flex items-center gap-3 rounded-lg border border-white/12 bg-white/5 p-3 transition-colors hover:border-[#2EC5FF]/60 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]">
-                  <span className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-[#0a241c]">
+                  <span className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-[#0B0F14]">
                     <img src={GAME_ART[g.slug]} alt="" className={`h-full w-full object-cover ${GAME_META[g.slug]?.scale ?? ""}`} />
                   </span>
                   <span className="min-w-0 flex-1">

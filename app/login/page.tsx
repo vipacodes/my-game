@@ -28,7 +28,7 @@ export default async function LoginPage({
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>
+        <div className="rounded-[8px] border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>
       )}
 
       <section className="club-card p-5">
@@ -45,7 +45,7 @@ export default async function LoginPage({
                 <span className="min-w-0 truncate">
                   @{u.username}
                   {Number(u.is_admin) === 1 && (
-                    <span className="ml-1.5 rounded-full bg-[#10382b] px-1.5 py-0.5 text-[10px] text-[#2EC5FF]">Admin</span>
+                    <span className="ml-1.5 rounded-full bg-[#18212C] px-1.5 py-0.5 text-[10px] text-[#2EC5FF]">Admin</span>
                   )}
                 </span>
               </button>

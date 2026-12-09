@@ -1,17 +1,26 @@
 import Link from "next/link";
 import { all } from "@/lib/db";
+import { currentUser } from "@/lib/session";
 import { btn, StatusBadge } from "@/components/ui";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 
 export const dynamic = "force-dynamic";
 
 export default async function TournamentsPage() {
+  const user = await currentUser();
+  const uid = user ? Number(user.id) : -1;
+  const isAdmin = !!user && Number(user.is_admin) === 1;
+  // Public list: never show unverified player-hosted events. Hosts (and
+  // admins) still see their own pending events, badged for review.
   const rows = (await all(
     `SELECT t.*, g.name AS game_name, u.id AS host_id, u.avatar_key AS host_avatar_key, u.username AS host,
         (SELECT COUNT(*) FROM registrations r WHERE r.tournament_id=t.id) AS regs,
         (SELECT COALESCE(SUM(paid_credits),0) FROM registrations r WHERE r.tournament_id=t.id) AS gross
        FROM tournaments t JOIN games g ON g.id=t.game_id JOIN users u ON u.id=t.host_id
-       WHERE t.state != 'draft' ORDER BY t.id DESC`
+       WHERE t.state NOT IN ('draft','rejected')
+         AND (t.state != 'pending_approval' OR t.host_id = $1 OR $2 = 1)
+       ORDER BY t.id DESC`,
+    [uid, isAdmin ? 1 : 0]
   )) as any[];
 
   return (
@@ -28,8 +37,20 @@ export default async function TournamentsPage() {
       </div>
 
       {rows.length === 0 && (
-        <div className="rounded-xl border border-dashed border-white/20 bg-[#121821]/60 p-8 text-center text-sm text-[#93A1B3]">
-          No tournaments yet — host the first event.
+        <div className="nz-card px-5 py-8">
+          <h2 className="font-display text-[26px] font-extrabold italic uppercase leading-none text-[#F5F7FA]">
+            No brackets yet
+          </h2>
+          <p className="mt-2 max-w-md text-sm text-[#93A1B3]">
+            Player-hosted events are verified by the NUZEK team before they open. Host the first one:
+          </p>
+          <ol className="mt-4 grid gap-2 text-sm text-[#F5F7FA]/80 sm:grid-cols-3">
+            {["1 · Pick a game", "2 · Set entry fee & capacity", "3 · Get verified, then share the bracket"].map((s) => (
+              <li key={s} className="rounded-[8px] border border-white/10 bg-white/[0.04] px-3.5 py-3 font-semibold">
+                {s}
+              </li>
+            ))}
+          </ol>
         </div>
       )}
 

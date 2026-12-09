@@ -110,7 +110,7 @@ export default async function GamesPage({
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>
+        <div className="rounded-[8px] border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>
       )}
 
       {/* Game catalogue */}
@@ -125,7 +125,7 @@ export default async function GamesPage({
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {GAME_LIST.map((g) => {
             const blurb = GAME_BLURB[g.slug] ?? "";
-            const tile = TILE_FRAME[g.slug] ?? { accent: "bg-[#10382b]", scale: "scale-105", tag: "Head-to-head" };
+            const tile = TILE_FRAME[g.slug] ?? { accent: "bg-[#18212C]", scale: "scale-105", tag: "Head-to-head" };
             const gameRooms = openRooms.filter((r) => String(r.game) === g.slug);
             const fees = gameRooms.map((r) => Number(r.entry_fee ?? 0));
             const entryRange =
@@ -138,9 +138,9 @@ export default async function GamesPage({
                     : `${Math.min(...fees)}–${Math.max(...fees)} cr`;
             return (
               <article key={g.slug} className="club-card flex flex-col overflow-hidden transition-colors hover:border-white/20">
-                <div className="relative aspect-[3/2] w-full overflow-hidden bg-[#10382b]">
+                <div className="relative aspect-[3/2] w-full overflow-hidden bg-[#18212C]">
                   <img src={`/games/${g.slug}.jpg`} alt="" className={`h-full w-full object-cover transition-transform duration-500 hover:scale-[1.03] ${tile.scale}`} />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0a241c]/92 via-[#0a241c]/5 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B0F14]/92 via-[#0B0F14]/5 to-transparent" />
                   <span className={`absolute left-3 top-3 rounded-md border border-white/30 px-2.5 py-1 text-[10px] font-extrabold text-white ${tile.accent}`}>{tile.tag}</span>
                   <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3">
                     <h3 className="truncate font-display text-[30px] font-extrabold italic uppercase leading-none text-[#F5F7FA] drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">{g.name}</h3>
@@ -196,13 +196,13 @@ export default async function GamesPage({
         </div>
 
         {liveDataUnavailable && (
-          <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p role="status" className="mb-4 rounded-[8px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             Live match details are temporarily unavailable. You can still browse games and practice while we reconnect.
           </p>
         )}
 
         {visibleRooms.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-white/20 bg-[#121821]/60 px-6 py-10 text-center">
+          <div className="rounded-[8px] border border-dashed border-white/20 bg-[#121821]/60 px-6 py-10 text-center">
             <p className="text-sm text-[#93A1B3]">{joinGame ? `No open ${joinGame.name} rooms right now. You can host one instead.` : "No open matches right now. Host one from any game card above."}</p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {joinGame && <Link href={`/games?host=${joinGame.slug}#host`} className={btn.primarySm}>Host {joinGame.name}</Link>}
@@ -223,7 +223,7 @@ export default async function GamesPage({
                   : "—";
               return (
                 <li key={r.id} className="nz-card flex flex-wrap items-center gap-3 px-3 py-2.5 transition-colors hover:border-[#2EC5FF]/50 sm:px-4">
-                  <span className="h-11 w-16 shrink-0 overflow-hidden rounded-[6px] bg-[#10382b]">
+                  <span className="h-11 w-16 shrink-0 overflow-hidden rounded-[6px] bg-[#18212C]">
                     <img src={`/games/${r.game}.jpg`} alt="" className="h-full w-full object-cover" />
                   </span>
                   <span className="min-w-[170px] flex-1">
@@ -281,7 +281,7 @@ export default async function GamesPage({
           </div>
 
           {!user ? (
-            <div className="rounded-xl border border-white/10 bg-[#0B0F14] px-5 py-6 text-center">
+            <div className="rounded-[8px] border border-white/10 bg-[#0B0F14] px-5 py-6 text-center">
               <p className="text-sm text-[#93A1B3]">Sign in to host a match.</p>
               <Link href="/login" className={`mt-4 ${btn.primary}`}>
                 Sign in
@@ -367,7 +367,7 @@ export default async function GamesPage({
                 </span>
               </label>
 
-              <label className="flex items-start gap-2.5 rounded-xl border border-amber-200/30 bg-amber-300/10/70 px-3.5 py-3 text-xs leading-relaxed text-[#93A1B3] sm:col-span-3">
+              <label className="flex items-start gap-2.5 rounded-[8px] border border-amber-200/30 bg-amber-300/10/70 px-3.5 py-3 text-xs leading-relaxed text-[#93A1B3] sm:col-span-3">
                 <input type="checkbox" name="confirm_entry" value="yes" required className="mt-0.5 h-4 w-4 shrink-0 accent-[#2EC5FF]" />
                 <span>I confirm that the selected entry amount is what I pay to host my own room and that every joining player pays the same fixed amount.</span>
               </label>

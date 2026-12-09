@@ -1,5 +1,6 @@
 /**
- * NUZEK GAMES logo — angular N mark (lime) with cyan cut accent.
+ * NUZEK GAMES logo — lime angular N in an octagon plate (owner's mark).
+ * Green lives here only; the UI accent is signal cyan.
  * Mirrors public/nuzek-logo.svg (favicon / external use).
  */
 export function LogoMark({ size = 36, className = "" }: { size?: number; className?: string }) {
@@ -12,7 +13,7 @@ export function LogoMark({ size = 36, className = "" }: { size?: number; classNa
       aria-label="NUZEK GAMES logo"
       className={className}
     >
-      <rect width="64" height="64" rx="10" fill="#0B0F14" />
+      <polygon points="18,3 46,3 61,18 61,46 46,61 18,61 3,46 3,18" fill="#121821" stroke="rgba(255,255,255,0.16)" strokeWidth="1.5" />
       <path d="M14 50V14h9l18 21V14h9v36h-9L23 29v21z" fill="#D7FF3F" />
     </svg>
   );

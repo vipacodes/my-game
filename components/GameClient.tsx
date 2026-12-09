@@ -601,7 +601,7 @@ export function GameClient({
               <path d="M21 12a8 8 0 0 1-8 8H7l-4 3V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z" />
             </svg>
             {unreadChat > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-[#D5F26E] px-0.5 text-[9px] font-black text-zinc-950">
+              <span className="absolute -right-0.5 -top-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-[#2EC5FF] px-0.5 text-[9px] font-black text-zinc-950">
                 {unreadChat > 9 ? "9+" : unreadChat}
               </span>
             )}
@@ -629,9 +629,9 @@ export function GameClient({
       ) : (
         <>
       {/* Match header */}
-      <header className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5">
+      <header className="rounded-[8px] border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-4">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-zinc-800 text-emerald-300">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[8px] bg-zinc-800 text-emerald-300">
             <GameIcon slug={view.game} className="h-6 w-6" />
           </span>
           <div className="min-w-0 flex-1 basis-[calc(100%-3.75rem)] sm:basis-auto">
@@ -696,6 +696,14 @@ export function GameClient({
             <PracticeDifficultyControl
               value={view.practiceDifficulty ?? "medium"}
               onChange={(d) => {
+                // Remember the chosen bot level for future practice rooms.
+                try {
+                  const m = document.cookie.match(/(?:^|; )nuzek_prefs=([^;]*)/);
+                  const prefs = m ? JSON.parse(decodeURIComponent(m[1])) : {};
+                  document.cookie = `nuzek_prefs=${encodeURIComponent(JSON.stringify({ ...prefs, difficulty: d }))}; path=/; max-age=31536000; SameSite=Lax`;
+                } catch {
+                  /* ignore */
+                }
                 void post({ op: "set-difficulty", difficulty: d });
               }}
             />
@@ -712,7 +720,7 @@ export function GameClient({
                   else void post({ op: "join" }, "Joining match…");
                 }}
                 disabled={sending}
-                className="press rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:opacity-50"
+                className="press rounded-[8px] bg-emerald-500 px-5 py-2.5 text-sm font-bold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:opacity-50"
               >
                 {view.entryFee > 0 ? `Join for ${view.entryFee} credits` : "Join match"}
               </button>
@@ -721,7 +729,7 @@ export function GameClient({
               <button
                 onClick={() => post({ op: "start" }, "Starting match…")}
                 disabled={sending}
-                className="press rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:opacity-50"
+                className="press rounded-[8px] bg-emerald-500 px-5 py-2.5 text-sm font-bold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:opacity-50"
               >
                 Start match
               </button>
@@ -739,7 +747,7 @@ export function GameClient({
             {!signedIn && (
               <Link
                 href="/login"
-                className="rounded-xl border border-zinc-700 px-4 py-2.5 text-sm font-semibold text-zinc-200 hover:border-emerald-400/50 hover:text-emerald-300"
+                className="rounded-[8px] border border-zinc-700 px-4 py-2.5 text-sm font-semibold text-zinc-200 hover:border-emerald-400/50 hover:text-emerald-300"
               >
                 Sign in
               </Link>
@@ -779,8 +787,8 @@ export function GameClient({
                 immersive
                   ? "relative flex h-full min-h-0 w-full items-center justify-center overflow-hidden"
                   : compactMatch3
-                    ? "relative -mx-3 overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/30 p-1 sm:-mx-4 sm:p-1.5"
-                    : "relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-6"
+                    ? "relative -mx-3 overflow-hidden rounded-[8px] border border-zinc-800/80 bg-zinc-900/30 p-1 sm:-mx-4 sm:p-1.5"
+                    : "relative overflow-hidden rounded-[8px] border border-zinc-800 bg-zinc-900/40 p-4 sm:p-6"
               }
             >
               {/* Ambient drifting glows behind non-immersive boards (skipped for
@@ -894,7 +902,7 @@ export function GameClient({
         {!immersive && !compactMatch3 && (
           <aside className="space-y-4">
             {view.game !== "chess" && (
-              <section className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/40">
+              <section className="overflow-hidden rounded-[8px] border border-zinc-800 bg-zinc-900/40">
                 <h2 className="flex items-center gap-2 border-b border-zinc-800/80 bg-zinc-950/70 px-4 py-2.5 text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">
                   <svg viewBox="0 0 24 24" className="h-4 w-4 text-emerald-400" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                     <circle cx="9" cy="8" r="3.2" />
@@ -964,7 +972,7 @@ export function GameClient({
                   }
                 }}
                 disabled={sending}
-                className="press flex w-full items-center justify-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/5 px-4 py-2 text-xs font-bold uppercase tracking-wider text-rose-300/90 transition-colors hover:border-rose-400/60 hover:text-rose-200 disabled:opacity-50"
+                className="press flex w-full items-center justify-center gap-2 rounded-[8px] border border-rose-500/30 bg-rose-500/5 px-4 py-2 text-xs font-bold uppercase tracking-wider text-rose-300/90 transition-colors hover:border-rose-400/60 hover:text-rose-200 disabled:opacity-50"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d="M5 21V4" />
@@ -1022,7 +1030,7 @@ export function GameClient({
           }}
         >
           <section
-            className="w-full max-w-md rounded-2xl border border-amber-300/30 bg-[#11151d] p-5 text-center shadow-[0_28px_90px_rgba(0,0,0,0.7)] sm:p-6"
+            className="w-full max-w-md rounded-[8px] border border-amber-300/30 bg-[#11151d] p-5 text-center shadow-[0_28px_90px_rgba(0,0,0,0.7)] sm:p-6"
             role="dialog"
             aria-modal="true"
             aria-labelledby="join-confirm-title"
@@ -1043,7 +1051,7 @@ export function GameClient({
                 type="button"
                 disabled={sending}
                 onClick={() => setJoinConfirmOpen(false)}
-                className="press rounded-xl border border-zinc-600 bg-zinc-800 px-4 py-3 text-sm font-black text-zinc-100 transition hover:bg-zinc-700 disabled:opacity-50"
+                className="press rounded-[8px] border border-zinc-600 bg-zinc-800 px-4 py-3 text-sm font-black text-zinc-100 transition hover:bg-zinc-700 disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -1054,7 +1062,7 @@ export function GameClient({
                   setJoinConfirmOpen(false);
                   void post({ op: "join", confirmedFee: Number(view.entryFee) }, "Joining match…");
                 }}
-                className="press rounded-xl border border-emerald-300/30 bg-emerald-500 px-4 py-3 text-sm font-black text-emerald-950 shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-400 disabled:cursor-wait disabled:opacity-50"
+                className="press rounded-[8px] border border-emerald-300/30 bg-emerald-500 px-4 py-3 text-sm font-black text-emerald-950 shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-400 disabled:cursor-wait disabled:opacity-50"
               >
                 Confirm &amp; join · {view.entryFee} credits
               </button>
@@ -1071,7 +1079,7 @@ export function GameClient({
           }}
         >
           <section
-            className="w-full max-w-md rounded-2xl border border-rose-400/30 bg-[#11151d] p-5 text-center shadow-[0_28px_90px_rgba(0,0,0,0.7)] sm:p-6"
+            className="w-full max-w-md rounded-[8px] border border-rose-400/30 bg-[#11151d] p-5 text-center shadow-[0_28px_90px_rgba(0,0,0,0.7)] sm:p-6"
             role="dialog"
             aria-modal="true"
             aria-labelledby="resign-title"
@@ -1099,7 +1107,7 @@ export function GameClient({
                   setResignConfirmOpen(false);
                   void act({ type: "resign" });
                 }}
-                className="press rounded-xl border border-rose-300/30 bg-rose-600 px-4 py-3 text-sm font-black text-white shadow-lg shadow-rose-950/30 transition hover:bg-rose-500 disabled:cursor-wait disabled:opacity-50"
+                className="press rounded-[8px] border border-rose-300/30 bg-rose-600 px-4 py-3 text-sm font-black text-white shadow-lg shadow-rose-950/30 transition hover:bg-rose-500 disabled:cursor-wait disabled:opacity-50"
               >
                 Resign
               </button>
@@ -1107,7 +1115,7 @@ export function GameClient({
                 type="button"
                 disabled={sending}
                 onClick={() => setResignConfirmOpen(false)}
-                className="press rounded-xl border border-emerald-300/30 bg-emerald-500 px-4 py-3 text-sm font-black text-emerald-950 shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-400 disabled:opacity-50"
+                className="press rounded-[8px] border border-emerald-300/30 bg-emerald-500 px-4 py-3 text-sm font-black text-emerald-950 shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-400 disabled:opacity-50"
               >
                 Continue playing
               </button>
@@ -1142,13 +1150,13 @@ function StatusPill({ state }: { state: string }) {
 /** Catalogue placeholder reached through an old room link: nothing to play yet. */
 function GameUnavailable({ name, reason }: { name: string; reason: string }) {
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-3xl border border-zinc-800 bg-[#0D1017] px-6 py-12 text-center text-[#f7f4e9] shadow-xl">
+    <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-[8px] border border-zinc-800 bg-[#0D1017] px-6 py-12 text-center text-[#f7f4e9] shadow-xl">
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-400">Coming soon</p>
       <h1 className="font-data text-3xl font-extrabold tracking-tight">{name}</h1>
       <p className="text-sm leading-relaxed text-zinc-400">{reason}</p>
       <Link
         href="/games"
-        className="press rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-zinc-950 transition-colors hover:bg-emerald-400"
+        className="press rounded-[8px] bg-emerald-500 px-5 py-2.5 text-sm font-bold text-zinc-950 transition-colors hover:bg-emerald-400"
       >
         Back to games
       </Link>
@@ -1158,9 +1166,9 @@ function GameUnavailable({ name, reason }: { name: string; reason: string }) {
 
 function WaitingRoom({ view }: { view: View }) {
   return (
-    <div className="grid place-items-center rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/20 px-6 py-20 text-center">
+    <div className="grid place-items-center rounded-[8px] border border-dashed border-zinc-800 bg-zinc-900/20 px-6 py-20 text-center">
       <div>
-        <span className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-zinc-800/70 text-zinc-500">
+        <span className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-[8px] bg-zinc-800/70 text-zinc-500">
           <GameIcon slug={view.game} className="h-7 w-7" />
         </span>
         <h2 className="text-base font-bold text-white">Match lobby</h2>
@@ -1220,7 +1228,7 @@ function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch:
     return (
       <button
         onClick={() => setOpen(true)}
-        className="press mt-5 w-full rounded-2xl border border-zinc-700 bg-zinc-900/70 px-4 py-3 text-sm font-semibold text-zinc-200"
+        className="press mt-5 w-full rounded-[8px] border border-zinc-700 bg-zinc-900/70 px-4 py-3 text-sm font-semibold text-zinc-200"
       >
         {draw ? "Draw" : iWon ? "Victory" : "Defeat"} — view result
       </button>
@@ -1249,7 +1257,7 @@ function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch:
         </div>
       )}
       <div
-        className={`animate-pop relative w-full max-w-sm rounded-2xl border p-7 text-center ${
+        className={`animate-pop relative w-full max-w-sm rounded-[8px] border p-7 text-center ${
           draw ? "border-zinc-600 bg-zinc-900" : iWon ? "border-amber-400/50 bg-zinc-950" : "border-rose-500/40 bg-zinc-950"
         }`}
         style={{
@@ -1292,7 +1300,7 @@ function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch:
             <>
               <button
                 onClick={onRematch}
-                className="press rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-zinc-950 hover:bg-emerald-400"
+                className="press rounded-[8px] bg-emerald-500 px-5 py-2.5 text-sm font-bold text-zinc-950 hover:bg-emerald-400"
               >
                 Offer rematch
               </button>
@@ -1303,14 +1311,14 @@ function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch:
           ) : waiting ? (
             <button
               disabled
-              className="rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-zinc-400"
+              className="rounded-[8px] border border-zinc-700 bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-zinc-400"
             >
               Waiting for opponent… {Math.max(1, Math.ceil((rm!.expiresAt - nowMs) / 1000))}s
             </button>
           ) : (
             <button
               onClick={onRematch}
-              className="press rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-zinc-950 hover:bg-emerald-400"
+              className="press rounded-[8px] bg-emerald-500 px-5 py-2.5 text-sm font-bold text-zinc-950 hover:bg-emerald-400"
             >
               {offered ? "Accept rematch" : "Rematch"}
             </button>
@@ -1323,7 +1331,7 @@ function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch:
           </Link>
           <Link
             href="/"
-            className="press rounded-xl border border-zinc-700 px-5 py-2.5 text-sm font-semibold text-zinc-200 transition hover:border-zinc-500 hover:bg-zinc-900"
+            className="press rounded-[8px] border border-zinc-700 px-5 py-2.5 text-sm font-semibold text-zinc-200 transition hover:border-zinc-500 hover:bg-zinc-900"
           >
             Exit
           </Link>
@@ -1356,7 +1364,7 @@ function ChatPanel({
   disabled: boolean;
 }) {
   return (
-    <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
+    <section className="rounded-[8px] border border-zinc-800 bg-zinc-900/40 p-4">
       <h2 className="mb-3 flex items-center gap-2 border-b border-zinc-800/80 pb-2 text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">
         <svg viewBox="0 0 24 24" className="h-4 w-4 text-sky-400" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z" />
@@ -1368,7 +1376,7 @@ function ChatPanel({
         {messages.map((m, i) => (
           <div
             key={i}
-            className={`flex max-w-[92%] items-start gap-2 rounded-xl px-2.5 py-2 text-xs leading-relaxed ${
+            className={`flex max-w-[92%] items-start gap-2 rounded-[8px] px-2.5 py-2 text-xs leading-relaxed ${
               m.user_id === myId
                 ? "ml-auto bg-emerald-500/15 text-emerald-100 ring-1 ring-emerald-400/30"
                 : "bg-zinc-800/70 text-zinc-200"

@@ -367,7 +367,7 @@ const CellView = memo(function CellView({
       aria-label={`${special ? `${special} (${gemName})` : gemName}, row ${r + 1}, column ${c + 1}${
         selected ? ", selected" : ""
       }`}
-      className={`press relative grid min-h-0 min-w-0 place-items-center p-[1.5px] focus-visible:z-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D5F26E] ${
+      className={`press relative grid min-h-0 min-w-0 place-items-center p-[1.5px] focus-visible:z-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] ${
         selected || travel ? "z-20" : ""
       }`}
       style={{
@@ -381,7 +381,7 @@ const CellView = memo(function CellView({
         <span className="pointer-events-none absolute inset-[2%] rounded-[22%] bg-white/10 ring-[2.5px] ring-white shadow-[0_0_16px_rgba(255,255,255,0.85)]" />
       )}
       {hinted && !selected && (
-        <span className="pointer-events-none absolute inset-[4%] rounded-[22%] ring-2 ring-[#D5F26E]/90 shadow-[0_0_12px_rgba(213,242,110,0.5)]" />
+        <span className="pointer-events-none absolute inset-[4%] rounded-[22%] ring-2 ring-[#2EC5FF]/90 shadow-[0_0_12px_rgba(213,242,110,0.5)]" />
       )}
       <span className={`pointer-events-none absolute inset-0 grid place-items-center ${travel ? "z-30" : ""}`} style={motion}>
         <span
@@ -1392,7 +1392,7 @@ export function Match3Board({
               {scene?.steps.map((step, w) => (
                 <span
                   key={`g-${scene.key}-${w}`}
-                  className="pointer-events-none absolute left-1/2 z-30 whitespace-nowrap font-mono text-sm font-black text-[#D5F26E]"
+                  className="pointer-events-none absolute left-1/2 z-30 whitespace-nowrap font-mono text-sm font-black text-[#2EC5FF]"
                   style={{
                     top: `${32 + w * 5}%`,
                     textShadow: "0 2px 6px rgba(0,0,0,0.95)",
@@ -1456,8 +1456,8 @@ export function Match3Board({
                   } first to win.`
                 : "Swipe a gem into a neighbour (or tap two). Highest score at 0:00 wins · exact tie → one 15s overtime."}
         </p>
-        <details className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 py-1.5 text-[11px] leading-relaxed text-zinc-400">
-          <summary className="cursor-pointer select-none font-bold text-zinc-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D5F26E]">
+        <details className="rounded-[8px] border border-zinc-800 bg-zinc-950/60 px-3 py-1.5 text-[11px] leading-relaxed text-zinc-400">
+          <summary className="cursor-pointer select-none font-bold text-zinc-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]">
             Scoring, specials &amp; combos
           </summary>
           <ul className="mt-2 space-y-1">
@@ -1519,14 +1519,14 @@ function ScoreCard({
   const ahead = score - otherScore;
   return (
     <div
-      className={`relative rounded-xl border px-2.5 py-2 ${
-        highlight ? "border-[#D5F26E]/60 bg-[#D5F26E]/[0.06]" : "border-zinc-800 bg-zinc-900/50"
+      className={`relative rounded-[8px] border px-2.5 py-2 ${
+        highlight ? "border-[#2EC5FF]/60 bg-[#2EC5FF]/[0.06]" : "border-zinc-800 bg-zinc-900/50"
       }`}
     >
       {float && (
         <span
           key={float.id}
-          className="animate-float pointer-events-none absolute -top-3 right-1.5 z-10 rounded-full bg-[#D5F26E] px-2 py-0.5 text-[11px] font-black text-[#171821] shadow-lg"
+          className="animate-float pointer-events-none absolute -top-3 right-1.5 z-10 rounded-full bg-[#2EC5FF] px-2 py-0.5 text-[11px] font-black text-[#171821] shadow-lg"
         >
           +{fmt(float.n)}
         </span>
@@ -1558,7 +1558,7 @@ function ScoreCard({
       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-800" aria-hidden>
         <div
           className={`h-full rounded-full transition-[width] duration-300 ${
-            typeof metres === "number" ? "bg-amber-400" : isYou ? "bg-[#D5F26E]" : "bg-sky-400"
+            typeof metres === "number" ? "bg-amber-400" : isYou ? "bg-[#2EC5FF]" : "bg-sky-400"
           }`}
           style={{
             width: `${

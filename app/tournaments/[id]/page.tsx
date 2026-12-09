@@ -26,6 +26,10 @@ export default async function TournamentPage({
   if (!t) notFound();
 
   const user = await currentUser();
+  const isAdminViewer = !!user && Number(user.is_admin) === 1;
+  const isHostViewer = !!user && Number(user.id) === Number(t.host_id);
+  // Unverified player-hosted events are private until the owner approves them.
+  if ((t.state === "pending_approval" || t.state === "rejected") && !isAdminViewer && !isHostViewer) notFound();
   const regs = (await all(
     "SELECT r.*, u.username, u.display_name, u.avatar_key FROM registrations r JOIN users u ON u.id=r.user_id WHERE r.tournament_id=$1 ORDER BY r.joined_at ASC",
     [t.id]
@@ -53,16 +57,31 @@ export default async function TournamentPage({
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {sp.error && (
-        <div className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{String(sp.error)}</div>
+        <div className="rounded-[8px] border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{String(sp.error)}</div>
       )}
       {sp.registered && (
-        <div className="rounded-xl border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm text-[#2EC5FF]">
+        <div className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm text-[#2EC5FF]">
           You&apos;re in! Entry credits committed. Watch for notifications when the field locks.
         </div>
       )}
       {sp.created && (
-        <div className="rounded-xl border border-[#b9d2c4] bg-[#dfece4] px-4 py-3 text-sm text-[#1a5240]">
+        <div className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm text-[#2EC5FF]">
           Tournament published. Share the invitation link below to fill the waiting room.
+        </div>
+      )}
+      {sp.pending && (
+        <div className="rounded-[8px] border border-amber-200/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-200">
+          Submitted for verification. The NUZEK team reviews every player-hosted event — it opens for registration once approved.
+        </div>
+      )}
+      {t.state === "pending_approval" && (
+        <div className="rounded-[8px] border border-amber-200/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-200">
+          Awaiting platform verification. This event is not visible or joinable until the NUZEK team approves it.
+        </div>
+      )}
+      {t.state === "rejected" && (
+        <div className="rounded-[8px] border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+          This event was not approved and will not open for registration.
         </div>
       )}
 
@@ -83,7 +102,7 @@ export default async function TournamentPage({
         </div>
 
         {/* Waiting room */}
-        <div className="mt-6 rounded-xl border border-[#e2dccd] bg-[#18212C] p-4">
+        <div className="mt-6 rounded-[8px] border border-[#e2dccd] bg-[#18212C] p-4">
           <div className="flex items-center justify-between text-xs text-[#93A1B3]">
             <span className="font-bold text-[#F5F7FA]">Waiting room</span>
             <span className="font-data font-semibold tabular-nums">
@@ -146,8 +165,8 @@ export default async function TournamentPage({
         </div>
 
         {showRoom && (
-          <div className="mt-4 rounded-xl border border-[#b9d2c4] bg-[#dfece4] px-4 py-3 text-sm">
-            <span className="font-bold text-[#1a5240]">In-game room details</span>{" "}
+          <div className="mt-4 rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm">
+            <span className="font-bold text-[#2EC5FF]">In-game room details</span>{" "}
             <span className="text-[#93A1B3]">(visible to registered participants only):</span>
             <div className="mt-1 font-data font-semibold text-[#F5F7FA]">
               Room: {t.room_code} · Password: {t.room_password}

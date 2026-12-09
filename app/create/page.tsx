@@ -34,15 +34,18 @@ export default async function CreatePage({
         </h1>
         <p className="mt-2 text-sm text-[#93A1B3]">
           Schedule a bracket event for players to enter. For instant 1v1 matches, use{" "}
-          <Link href="/games" className="font-bold text-[#2EC5FF] underline decoration-[#b8b09c] underline-offset-4 hover:text-[#1a5240]">
+          <Link href="/games" className="font-bold text-[#2EC5FF] underline decoration-white/25 underline-offset-4 hover:text-[#2EC5FF]">
             Games
           </Link>{" "}
           instead.
         </p>
+        <p className="mt-2 text-xs font-semibold text-amber-200">
+          Player-hosted events are reviewed by the NUZEK team before they open for registration.
+        </p>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>
+        <div className="rounded-[8px] border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>
       )}
 
       <form action={createTournamentAction} className="club-card space-y-5 p-6">

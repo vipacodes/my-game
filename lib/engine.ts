@@ -89,6 +89,8 @@ export async function createTournament(input: {
   team_size: number; capacity: number; min_players: number; entry_fee: number;
   prize_structure: { place: number; pct: number }[]; rules: string; region: string;
   starts_at: string; reg_deadline: string; room_code: string; room_password: string;
+  /** Lifecycle state. User-hosted events pass 'pending_approval' (owner verifies in admin); platform-hosted open directly. */
+  state?: string;
 }): Promise<number> {
   if (input.capacity < input.min_players) throw new Error("Capacity must be at least the minimum.");
   if (input.entry_fee > 0) {
@@ -106,11 +108,11 @@ export async function createTournament(input: {
   const r = await run(
     `INSERT INTO tournaments
       (host_id, game_id, title, mode, format, team_size, capacity, min_players, entry_fee, prize_structure, rules, region, state, starts_at, reg_deadline, room_code, room_password, share_code)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'registration_open',$13,$14,$15,$16,$17) RETURNING id`,
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING id`,
     [
       input.host_id, input.game_id, input.title, input.mode, input.format, input.team_size,
       input.capacity, input.min_players, input.entry_fee, JSON.stringify(input.prize_structure),
-      input.rules, input.region, input.starts_at, input.reg_deadline,
+      input.rules, input.region, input.state || "registration_open", input.starts_at, input.reg_deadline,
       input.room_code, input.room_password, share,
     ]
   );

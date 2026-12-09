@@ -53,6 +53,8 @@ export function DotBadge({
 
 export const STATUS_META: Record<string, { tone: string; label: string }> = {
   draft: { tone: "zinc", label: "Draft" },
+  pending_approval: { tone: "amber", label: "Awaiting approval" },
+  rejected: { tone: "rose", label: "Rejected" },
   registration_open: { tone: "amber", label: "Registration open" },
   gathering_players: { tone: "amber", label: "Gathering players" },
   ready: { tone: "indigo", label: "Field locked" },

@@ -184,9 +184,9 @@ export function DashboardSections({
                 const fill = Math.min(100, Math.round((t.regs / Math.max(1, t.capacity)) * 100));
                 return (
                   <article key={t.id} className="nz-card group grid min-h-[194px] grid-cols-[104px_minmax(0,1fr)] overflow-hidden transition-colors hover:border-[#2EC5FF]/50 sm:grid-cols-[128px_minmax(0,1fr)]">
-                    <div className="relative min-h-full overflow-hidden bg-[#10382b]">
+                    <div className="relative min-h-full overflow-hidden bg-[#18212C]">
                       <img src={t.art} alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0a241c]/90 via-[#0a241c]/10 to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#0B0F14]/90 via-[#0B0F14]/10 to-transparent" />
                       <div className="absolute left-2 top-2"><Countdown target={t.starts_at} /></div>
                       <div className="absolute bottom-2.5 left-3 right-2 text-[11px] font-bold text-[#f7f4e9]">{t.game_name}</div>
                     </div>

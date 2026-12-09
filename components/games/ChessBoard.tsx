@@ -466,9 +466,9 @@ export function ChessBoard({
     <div
       className={
         fullscreen
-          ? "relative flex h-full min-h-0 w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-3xl p-1.5 sm:gap-3 sm:p-3"
+          ? "relative flex h-full min-h-0 w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-[8px] p-1.5 sm:gap-3 sm:p-3"
           : view.isPractice
-            ? "relative space-y-4 rounded-3xl p-3 sm:p-4"
+            ? "relative space-y-4 rounded-[8px] p-3 sm:p-4"
             : "space-y-4"
       }
       style={
@@ -495,7 +495,7 @@ export function ChessBoard({
         {gs.timed ? (
           <Clock label={iAmWhite ? "Black · opponent" : "White · opponent"} avatarKey={iAmWhite ? blackPlayer?.avatarKey : whitePlayer?.avatarKey} userId={iAmWhite ? blackPlayer?.userId : whitePlayer?.userId} ms={gs.clocks[iAmWhite ? "b" : "w"]} active={gs.turn === (iAmWhite ? "b" : "w")} />
         ) : (
-          <span className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500">Untimed</span>
+          <span className="rounded-[8px] border border-zinc-800 bg-zinc-900/50 px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500">Untimed</span>
         )}
         <div className="text-center">
           <p className="text-[11px] uppercase tracking-wider text-zinc-500">
@@ -519,7 +519,7 @@ export function ChessBoard({
         {gs.timed ? (
           <Clock label={iAmWhite ? "White · you" : "Black · you"} avatarKey={iAmWhite ? whitePlayer?.avatarKey : blackPlayer?.avatarKey} userId={iAmWhite ? whitePlayer?.userId : blackPlayer?.userId} ms={gs.clocks[iAmWhite ? "w" : "b"]} active={gs.turn === (iAmWhite ? "w" : "b")} />
         ) : (
-          <span className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500">Untimed</span>
+          <span className="rounded-[8px] border border-zinc-800 bg-zinc-900/50 px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500">Untimed</span>
         )}
       </div>
       )}
@@ -530,7 +530,7 @@ export function ChessBoard({
         style={fullscreen ? { width: "min(100%, 720px, calc(100dvh - 220px))" } : undefined}
       >
         <div
-          className="rounded-[20px] p-[7px] sm:p-[9px]"
+          className="rounded-[8px] p-[7px] sm:p-[9px]"
           style={{
             background: WOOD_FRAME,
             boxShadow:
@@ -721,7 +721,7 @@ export function ChessBoard({
           role={fullscreen ? "dialog" : undefined}
           aria-modal={fullscreen ? true : undefined}
         >
-          <div className={`rounded-xl border border-emerald-500/40 bg-[#071116] p-4 shadow-2xl ${fullscreen ? "w-full max-w-sm" : ""}`}>
+          <div className={`rounded-[8px] border border-emerald-500/40 bg-[#071116] p-4 shadow-2xl ${fullscreen ? "w-full max-w-sm" : ""}`}>
             <div className="mb-3 flex items-center justify-between gap-3">
               <p className="text-sm font-semibold text-emerald-200">Promote your pawn to:</p>
               {fullscreen && (
@@ -765,13 +765,13 @@ export function ChessBoard({
       {/* Captured pieces are a modal in fullscreen so this panel never creates page scroll. */}
       {showPieces && (
         <div
-          className={fullscreen ? "fixed inset-0 z-[75] grid place-items-center overflow-y-auto bg-black/75 p-4" : "mx-auto w-full max-w-[540px] overflow-hidden rounded-2xl border border-amber-500/25 bg-[#191106]/95"}
+          className={fullscreen ? "fixed inset-0 z-[75] grid place-items-center overflow-y-auto bg-black/75 p-4" : "mx-auto w-full max-w-[540px] overflow-hidden rounded-[8px] border border-amber-500/25 bg-[#191106]/95"}
           role={fullscreen ? "dialog" : undefined}
           aria-modal={fullscreen ? true : undefined}
           onClick={fullscreen ? () => setShowPieces(false) : undefined}
         >
           <section
-            className={fullscreen ? "w-full max-w-lg overflow-hidden rounded-2xl border border-amber-500/25 bg-[#191106]/95 shadow-2xl" : ""}
+            className={fullscreen ? "w-full max-w-lg overflow-hidden rounded-[8px] border border-amber-500/25 bg-[#191106]/95 shadow-2xl" : ""}
             onClick={fullscreen ? (e) => e.stopPropagation() : undefined}
           >
             <h3 className="flex items-center justify-between gap-3 border-b border-amber-500/20 bg-black/40 px-4 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-amber-200/80">
@@ -838,7 +838,7 @@ function PracticeHeader({
   const status = finished ? "Match finished" : check ? "Check!" : myTurn ? "Your move" : "House bot thinking…";
   return (
     <div
-      className="relative flex items-center gap-3 rounded-2xl px-3 py-2.5"
+      className="relative flex items-center gap-3 rounded-[8px] px-3 py-2.5"
       style={{
         background: "linear-gradient(180deg,#7a4f28,#543317 60%,#3a2410)",
         boxShadow:
@@ -877,7 +877,7 @@ function Clock({ label, avatarKey, userId, ms, active }: { label: string; avatar
   const low = ms < 30_000;
   return (
     <div
-      className={`rounded-xl border px-3 py-2 text-center transition-colors ${
+      className={`rounded-[8px] border px-3 py-2 text-center transition-colors ${
         active ? "border-amber-400/60 bg-amber-400/10" : "border-zinc-800 bg-zinc-900/50"
       }`}
     >

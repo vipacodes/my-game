@@ -15,7 +15,7 @@ export default async function PlayPage({ params }: { params: Promise<{ id: strin
   if (!view) notFound();
 
   return (
-    <div className="mx-auto max-w-6xl rounded-3xl border border-slate-800 bg-[#0D1017] p-4 text-slate-100 shadow-xl sm:p-6">
+    <div className="mx-auto max-w-6xl rounded-[8px] border border-slate-800 bg-[#0D1017] p-4 text-slate-100 shadow-xl sm:p-6">
       <GameClient roomId={roomId} initial={view} signedIn={!!user} />
     </div>
   );

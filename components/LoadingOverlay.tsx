@@ -24,12 +24,12 @@ export function LoadingOverlay({ label = "Loading…" }: { label?: string }) {
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-[#14171c]/55 backdrop-blur-sm">
-      <div className="w-72 space-y-4 rounded-xl border border-white/10 bg-[#121821] p-6 text-center shadow-xl">
+      <div className="w-72 space-y-4 rounded-[8px] border border-white/10 bg-[#121821] p-6 text-center shadow-xl">
         <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-[#e2dccd] border-t-[#10382b]" />
         <p className="text-sm font-bold text-[#F5F7FA]">{label}</p>
         <div className="h-1.5 overflow-hidden rounded-full bg-[#121821]">
           <div
-            className="h-full rounded-full bg-[#10382b] transition-[width] duration-150 ease-out"
+            className="h-full rounded-full bg-[#18212C] transition-[width] duration-150 ease-out"
             style={{ width: `${pct}%` }}
           />
         </div>

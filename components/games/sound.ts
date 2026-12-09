@@ -64,10 +64,21 @@ function withAudioContext(play: (c: AudioContext) => void) {
 export function soundEnabled(): boolean {
   if (typeof window === "undefined") return true;
   try {
-    return window.localStorage.getItem(KEY) !== "off";
+    const stored = window.localStorage.getItem(KEY);
+    if (stored) return stored !== "off";
   } catch {
-    return true;
+    /* fall through to the cookie */
   }
+  try {
+    const m = document.cookie.match(/(?:^|; )nuzek_prefs=([^;]*)/);
+    if (m) {
+      const prefs = JSON.parse(decodeURIComponent(m[1]));
+      if (typeof prefs?.sound === "boolean") return prefs.sound;
+    }
+  } catch {
+    /* ignore */
+  }
+  return true;
 }
 
 export function setSoundEnabled(on: boolean) {
@@ -76,6 +87,13 @@ export function setSoundEnabled(on: boolean) {
     window.localStorage.setItem(KEY, on ? "on" : "off");
   } catch {
     /* private mode - ignore */
+  }
+  try {
+    const m = document.cookie.match(/(?:^|; )nuzek_prefs=([^;]*)/);
+    const prefs = m ? JSON.parse(decodeURIComponent(m[1])) : {};
+    document.cookie = `nuzek_prefs=${encodeURIComponent(JSON.stringify({ ...prefs, sound: on }))}; path=/; max-age=31536000; SameSite=Lax`;
+  } catch {
+    /* ignore */
   }
 }
 

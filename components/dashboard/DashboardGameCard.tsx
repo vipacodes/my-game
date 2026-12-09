@@ -67,7 +67,7 @@ export function DashboardGameCard({
   if (unavailable) {
     return (
       <article id={`game-card-${game}`} aria-label={`${name} — coming soon`} className="nz-card overflow-hidden opacity-90">
-        <div className="relative block aspect-[4/5] w-full overflow-hidden bg-[#10382b] sm:aspect-[3/4]">
+        <div className="relative block aspect-[4/5] w-full overflow-hidden bg-[#18212C] sm:aspect-[3/4]">
           <img src={image} alt="" draggable={false} className={`absolute inset-0 h-full w-full object-cover opacity-80 ${scale}`} />
           <span className="absolute inset-0 bg-gradient-to-t from-[#0B0F14]/95 via-[#0B0F14]/15 to-transparent" />
           <span className={`absolute left-3 top-3 rounded-[6px] border border-white/30 px-2 py-1 text-[9px] font-black uppercase tracking-[0.08em] text-white ${accent}`}>
@@ -95,7 +95,7 @@ export function DashboardGameCard({
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-label={`${open ? "Close" : "Choose how to play"} ${name}`}
-        className="relative block aspect-[4/5] w-full overflow-hidden bg-[#10382b] text-left transition-transform duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2EC5FF] sm:aspect-[3/4]"
+        className="relative block aspect-[4/5] w-full overflow-hidden bg-[#18212C] text-left transition-transform duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2EC5FF] sm:aspect-[3/4]"
       >
         <img
           src={image}

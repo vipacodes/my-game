@@ -10,8 +10,8 @@ const SECONDARY_ACCOUNTS = [
     key: "pending_credits",
     label: "Pending credits",
     desc: "Winnings held until the event confirmation window closes.",
-    tone: "text-[#1a5240]",
-    pill: "bg-[#dfece4] border-[#b9d2c4]",
+    tone: "text-[#2EC5FF]",
+    pill: "bg-[#2EC5FF]/10 border-[#2EC5FF]/40",
   },
   {
     key: "prize_coins",

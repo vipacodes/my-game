@@ -77,8 +77,11 @@ export default async function ProfilePage({
             ["Verified hours", myGlobal ? `${myGlobal.hours.toFixed(1)}h` : "0.0h"],
             ["Games played", myGlobal ? String(myGlobal.gamesPlayed) : "0"],
             ["Verified points", myGlobal ? myGlobal.points.toLocaleString() : "0"],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5 text-center">
+          ].map(([label, value], i) => (
+            <div
+              key={label}
+              className={`rounded-[8px] border border-white/10 bg-white/[0.04] px-3 py-2.5 text-center ${i === 4 ? "col-span-2 sm:col-span-1" : ""}`}
+            >
               <div className="font-data text-xl font-black tabular-nums text-[#2EC5FF]">{value}</div>
               <div className="mt-0.5 text-[10px] font-semibold text-[#f7f4e9]/50">{label}</div>
             </div>
@@ -131,12 +134,12 @@ export default async function ProfilePage({
       </section>
 
       {params.saved && (
-        <div role="status" className="rounded-xl border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
+        <div role="status" className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
           Avatar saved — you&apos;ll see it across the arena.
         </div>
       )}
       {params.error && (
-        <div role="alert" className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{String(params.error)}</div>
+        <div role="alert" className="rounded-[8px] border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{String(params.error)}</div>
       )}
 
       <section aria-labelledby="avatar-picker-heading">
@@ -157,7 +160,7 @@ export default async function ProfilePage({
                   type="submit"
                   aria-label={isSelected ? `${avatar.name} — selected` : `Choose ${avatar.name}`}
                   aria-pressed={isSelected}
-                  className={`group relative flex min-h-[180px] w-full flex-col items-center justify-center overflow-hidden rounded-xl border p-4 text-center transition duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0F14] ${
+                  className={`group relative flex min-h-[180px] w-full flex-col items-center justify-center overflow-hidden rounded-[8px] border p-4 text-center transition duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0F14] ${
                     isSelected
                       ? "border-[#10382b] bg-white/[0.06] shadow-[0_0_0_2px_rgba(16,56,43,0.12)]"
                       : "border-white/10 bg-[#121821] hover:border-white/20"
@@ -167,7 +170,7 @@ export default async function ProfilePage({
                   <PlayerAvatar avatarKey={avatar.key} userId={Number(user.id)} label={avatar.name} size={84} className={`relative z-10 border-2 ${isSelected ? "border-[#10382b]" : "border-white group-hover:ring-2 group-hover:ring-[#d6cfbe]"}`} />
                   <span className="relative z-10 mt-3 font-display text-[19px] leading-none text-[#F5F7FA]">{avatar.name}</span>
                   <span className="relative z-10 mt-1 text-[11px] text-[#93A1B3]">{avatar.title}</span>
-                  <span className={`relative z-10 mt-3 rounded-full px-3 py-1 text-[10px] font-bold ${isSelected ? "bg-[#10382b] text-[#2EC5FF]" : "bg-[#121821] text-[#93A1B3] group-hover:bg-white/[0.06]"}`}>
+                  <span className={`relative z-10 mt-3 rounded-full px-3 py-1 text-[10px] font-bold ${isSelected ? "bg-[#18212C] text-[#2EC5FF]" : "bg-[#121821] text-[#93A1B3] group-hover:bg-white/[0.06]"}`}>
                     {isSelected ? "Current avatar" : "Choose mascot"}
                   </span>
                 </button>

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { all } from "@/lib/db";
 import { currentUser } from "@/lib/session";
-import { adminFinalize, adminSettle, adminMarkPaid, adminSettleRoomAction, adminAdjustPointsAction } from "../actions";
+import { adminFinalize, adminSettle, adminMarkPaid, adminSettleRoomAction, adminAdjustPointsAction, adminApproveTournamentAction, adminRejectTournamentAction } from "../actions";
 import { listOpenRooms, roomPlayers } from "@/lib/gameRuntime";
 import { getGlobalLeaderboard } from "@/lib/leaderboard";
 import { GAME_LIST } from "@/lib/games";
@@ -40,11 +40,17 @@ export default async function AdminPage({
        ORDER BY p.status ASC, p.id DESC LIMIT 40`
   )) as any[];
 
-  const openRooms = await listOpenRooms({ state: "lobby" });
+  const openRooms = await listOpenRooms({ state: "lobby", includeHidden: true });
   const seatedByRoom = new Map<number, number>();
   for (const r of openRooms) {
     seatedByRoom.set(Number(r.id), (await roomPlayers(Number(r.id))).length);
   }
+
+  const pendingTournaments = (await all(
+    `SELECT t.*, g.name AS game_name, u.username AS host FROM tournaments t
+     JOIN games g ON g.id=t.game_id JOIN users u ON u.id=t.host_id
+     WHERE t.state='pending_approval' ORDER BY t.id ASC`
+  )) as any[];
 
   const topGlobal = (await getGlobalLeaderboard("all")).rows.slice(0, 15);
   let adjustments: any[] = [];
@@ -71,14 +77,51 @@ export default async function AdminPage({
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>
+        <div className="rounded-[8px] border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>
       )}
 
       {saved && (
-        <div role="status" className="rounded-xl border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
+        <div role="status" className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
           Saved{saved === "adjustment" ? " — ranking adjustment recorded with audit trail." : "."}
         </div>
       )}
+
+      {/* Tournament verification queue */}
+      <section className="club-card overflow-hidden">
+        <div className="club-rule px-5 py-4">
+          <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Tournament approvals</h2>
+          <p className="mt-1 text-xs text-[#93A1B3]">
+            Player-hosted events stay hidden until you approve them here. Your own events open immediately.
+          </p>
+        </div>
+        {pendingTournaments.length === 0 ? (
+          <p className="px-5 py-8 text-center text-sm text-[#93A1B3]">Nothing awaiting verification.</p>
+        ) : (
+          <ul className="divide-y divide-white/[0.06]">
+            {pendingTournaments.map((t) => (
+              <li key={t.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+                <div className="min-w-[220px] flex-1">
+                  <p className="truncate text-sm font-bold text-[#F5F7FA]">{t.title}</p>
+                  <p className="mt-0.5 text-xs tabular-nums text-[#93A1B3]">
+                    {t.game_name} · hosted by @{t.host} · entry {t.entry_fee} cr · capacity {t.capacity} · starts{" "}
+                    {t.starts_at ? new Date(t.starts_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "TBC"}
+                  </p>
+                </div>
+                <form action={adminApproveTournamentAction}>
+                  <input type="hidden" name="tournament_id" value={t.id} />
+                  <button className="club-matchpoint px-3.5 py-1.5 text-xs">Approve &amp; publish</button>
+                </form>
+                <form action={adminRejectTournamentAction}>
+                  <input type="hidden" name="tournament_id" value={t.id} />
+                  <button className="rounded-[8px] border border-rose-400/50 px-3.5 py-1.5 text-xs font-bold text-rose-300 transition-colors hover:bg-rose-500/10">
+                    Reject
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {/* Game room settlement */}
       <section className="club-card overflow-hidden">

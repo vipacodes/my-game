@@ -337,7 +337,7 @@ export function QuizBoard({
         ? "bg-rose-500"
         : timerState === "warn"
           ? "bg-amber-400"
-          : "bg-gradient-to-r from-emerald-400 via-[#d5f26e] to-sky-400";
+          : "bg-gradient-to-r from-emerald-400 via-[#2EC5FF] to-sky-400";
 
   const roundLog: any[] = Array.isArray(gs.roundLog) ? gs.roundLog : [];
   const totalPlayed = Number(gs.totalQuestionsPlayed ?? roundLog.length);
@@ -348,7 +348,7 @@ export function QuizBoard({
     <div
       data-testid="quiz-session-timer"
       aria-live="polite"
-      className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-1.5 transition-all sm:gap-2.5 sm:px-4 sm:py-2 ${
+      className={`flex shrink-0 items-center gap-2 rounded-[8px] border px-3 py-1.5 transition-all sm:gap-2.5 sm:px-4 sm:py-2 ${
         timerState === "overtime"
           ? "border-amber-300 bg-gradient-to-r from-amber-500/25 via-rose-500/25 to-amber-500/25 text-amber-100 shadow-[0_0_28px_rgba(251,191,36,0.38)] animate-pulse"
           : timerState === "crit"
@@ -357,7 +357,7 @@ export function QuizBoard({
               ? "border-amber-400/85 bg-amber-400/18 text-amber-100 shadow-[0_0_22px_rgba(251,191,36,0.3)]"
               : timerState === "final"
                 ? "border-slate-600 bg-slate-900/90 text-slate-300"
-                : "border-[#d5f26e]/80 bg-[#d5f26e]/15 text-[#f3fec0] shadow-[0_0_24px_rgba(213,242,110,0.28)]"
+                : "border-[#2EC5FF]/80 bg-[#2EC5FF]/15 text-[#f3fec0] shadow-[0_0_24px_rgba(213,242,110,0.28)]"
       }`}
     >
       {timerState === "overtime" ? (
@@ -379,7 +379,7 @@ export function QuizBoard({
                   ? "bg-amber-300 shadow-[0_0_10px_#fcd34d]"
                   : timerState === "final"
                     ? "bg-slate-500"
-                    : "bg-[#d5f26e] shadow-[0_0_10px_#d5f26e] animate-pulse"
+                    : "bg-[#2EC5FF] shadow-[0_0_10px_#2EC5FF] animate-pulse"
             }`}
           />
           <div className="flex flex-col items-end leading-none">
@@ -420,7 +420,7 @@ export function QuizBoard({
             return (
               <div
                 key={seat}
-                className={`rounded-2xl border p-4 ${
+                className={`rounded-[8px] border p-4 ${
                   isWinner
                     ? "border-emerald-400/55 bg-emerald-500/10"
                     : "border-slate-800 bg-slate-950/70"
@@ -475,7 +475,7 @@ export function QuizBoard({
           })}
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
+        <div className="rounded-[8px] border border-slate-800 bg-slate-950/60 p-4">
           <div className="mb-3 flex items-center justify-between">
             <p className="text-[11px] font-black uppercase tracking-[0.16em] text-slate-400">
               Questions played ({totalPlayed})
@@ -509,7 +509,7 @@ export function QuizBoard({
       className={
         immersive
           ? "relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#060b14] text-slate-100"
-          : "relative flex flex-col gap-4 rounded-2xl bg-[#060b14] p-3 text-slate-100 sm:p-4"
+          : "relative flex flex-col gap-4 rounded-[8px] bg-[#060b14] p-3 text-slate-100 sm:p-4"
       }
     >
       {/* Subtle atmospheric stadium glow */}
@@ -537,7 +537,7 @@ export function QuizBoard({
             {isSpectator ? (
               <Link
                 href="/games"
-                className="press grid h-9 shrink-0 place-items-center rounded-xl border border-slate-700 bg-slate-900/90 px-2.5 text-xs font-bold text-slate-200 hover:border-slate-500 hover:text-white"
+                className="press grid h-9 shrink-0 place-items-center rounded-[8px] border border-slate-700 bg-slate-900/90 px-2.5 text-xs font-bold text-slate-200 hover:border-slate-500 hover:text-white"
               >
                 ← Back
               </Link>
@@ -547,7 +547,7 @@ export function QuizBoard({
                 onClick={onRequestExit}
                 title="Resign match"
                 aria-label="Resign match"
-                className="press grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-rose-500/35 bg-rose-500/10 text-rose-200 transition hover:border-rose-400/70 hover:bg-rose-500/20"
+                className="press grid h-9 w-9 shrink-0 place-items-center rounded-[8px] border border-rose-500/35 bg-rose-500/10 text-rose-200 transition hover:border-rose-400/70 hover:bg-rose-500/20"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d="M5 21V4" />
@@ -577,7 +577,7 @@ export function QuizBoard({
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {view.isPractice && onSetDifficulty && (
               <div
-                className="hidden items-center gap-0.5 rounded-xl border border-slate-700/80 bg-slate-900/90 p-0.5 md:flex"
+                className="hidden items-center gap-0.5 rounded-[8px] border border-slate-700/80 bg-slate-900/90 p-0.5 md:flex"
                 aria-label="Practice bot difficulty"
               >
                 {(["easy", "medium", "hard"] as const).map((diff) => {
@@ -609,7 +609,7 @@ export function QuizBoard({
                 onClick={onOpenChat}
                 aria-label="Open match chat"
                 title="Match chat"
-                className="press relative grid h-9 w-9 place-items-center rounded-xl border border-slate-700 bg-slate-900/90 text-slate-200 transition hover:border-sky-400/60 hover:text-white"
+                className="press relative grid h-9 w-9 place-items-center rounded-[8px] border border-slate-700 bg-slate-900/90 text-slate-200 transition hover:border-sky-400/60 hover:text-white"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z" />
@@ -631,7 +631,7 @@ export function QuizBoard({
                 }}
                 aria-label={soundOn ? "Mute sound" : "Unmute sound"}
                 title={soundOn ? "Sound on" : "Sound off"}
-                className="press grid h-9 w-9 place-items-center rounded-xl border border-slate-700 bg-slate-900/90 text-slate-200 transition hover:border-slate-500 hover:text-white"
+                className="press grid h-9 w-9 place-items-center rounded-[8px] border border-slate-700 bg-slate-900/90 text-slate-200 transition hover:border-slate-500 hover:text-white"
               >
                 {soundOn ? (
                   <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -743,7 +743,7 @@ export function QuizBoard({
           {/* Score balance tug-of-war bar */}
           <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-slate-800/90">
             <div
-              className="h-full bg-gradient-to-r from-emerald-400 to-[#d5f26e] transition-[width] duration-300 ease-out"
+              className="h-full bg-gradient-to-r from-emerald-400 to-[#2EC5FF] transition-[width] duration-300 ease-out"
               style={{ width: `${leftShare}%` }}
             />
             <div className="h-full flex-1 bg-gradient-to-r from-rose-500/80 to-fuchsia-500/80" />
@@ -779,14 +779,14 @@ export function QuizBoard({
               onPick={pickOption}
             />
           ) : (
-            <div className="rounded-3xl border border-slate-800 bg-slate-950/70 px-6 py-16 text-center text-sm text-slate-400">
+            <div className="rounded-[8px] border border-slate-800 bg-slate-950/70 px-6 py-16 text-center text-sm text-slate-400">
               Preparing next unique question…
             </div>
           )}
         </section>
 
         {/* Compact Bottom Session Momentum Strip */}
-        <footer className="shrink-0 rounded-2xl border border-white/10 bg-[#0a1222]/85 px-3 py-2 backdrop-blur-sm sm:px-4">
+        <footer className="shrink-0 rounded-[8px] border border-white/10 bg-[#0a1222]/85 px-3 py-2 backdrop-blur-sm sm:px-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto no-scrollbar">
               <span className="shrink-0 text-[10px] font-black uppercase tracking-wider text-slate-500">
@@ -842,7 +842,7 @@ export function QuizBoard({
           onClick={() => setHistoryOpen(false)}
         >
           <div
-            className="w-full max-w-lg rounded-2xl border border-slate-700 bg-[#0b1220] p-4 shadow-2xl sm:p-5"
+            className="w-full max-w-lg rounded-[8px] border border-slate-700 bg-[#0b1220] p-4 shadow-2xl sm:p-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2.5">
@@ -920,7 +920,7 @@ function ScorePlate({
 
   return (
     <div
-      className={`relative flex items-center gap-2 rounded-2xl border px-2.5 py-2 transition-all sm:gap-3 sm:px-4 sm:py-2.5 ${ringCls} ${
+      className={`relative flex items-center gap-2 rounded-[8px] border px-2.5 py-2 transition-all sm:gap-3 sm:px-4 sm:py-2.5 ${ringCls} ${
         isRight ? "flex-row-reverse text-right" : "text-left"
       }`}
     >
@@ -992,12 +992,12 @@ function CountdownStage({
   const label = num > 0 ? String(num) : "GO!";
   return (
     <div
-      className="mx-auto w-full max-w-2xl rounded-3xl border border-[#d5f26e]/35 p-6 text-center shadow-2xl sm:p-10"
+      className="mx-auto w-full max-w-2xl rounded-[8px] border border-[#2EC5FF]/35 p-6 text-center shadow-2xl sm:p-10"
       style={{
         background: "radial-gradient(circle at 50% 0%, rgba(56,189,248,0.16), rgba(11,18,34,0.96) 62%)",
       }}
     >
-      <p className="text-[11px] font-black uppercase tracking-[0.26em] text-[#d5f26e]">
+      <p className="text-[11px] font-black uppercase tracking-[0.26em] text-[#2EC5FF]">
         Syncing both players · Get ready
       </p>
 
@@ -1017,7 +1017,7 @@ function CountdownStage({
 
         <div
           key={label}
-          className="animate-pop grid h-24 w-24 shrink-0 place-items-center rounded-full border-4 border-[#d5f26e] bg-[#d5f26e]/15 shadow-[0_0_45px_rgba(213,242,110,0.35)] sm:h-28 sm:w-28"
+          className="animate-pop grid h-24 w-24 shrink-0 place-items-center rounded-full border-4 border-[#2EC5FF] bg-[#2EC5FF]/15 shadow-[0_0_45px_rgba(213,242,110,0.35)] sm:h-28 sm:w-28"
         >
           <span className="font-display text-5xl font-black tracking-tight text-white sm:text-6xl">
             {label}
@@ -1163,7 +1163,7 @@ function QuestionStageCard({
   return (
     <div
       key={`card-${round}-${question.id}`}
-      className={`relative overflow-hidden rounded-3xl border p-4 transition-colors sm:p-7 ${
+      className={`relative overflow-hidden rounded-[8px] border p-4 transition-colors sm:p-7 ${
         isBothFailed
           ? "animate-shake border-rose-400/55"
           : isCorrectOutcome
@@ -1316,10 +1316,10 @@ function QuestionStageCard({
               type="button"
               onClick={() => onPick(option)}
               disabled={!canAnswer}
-              className={`press group flex min-h-[58px] items-center gap-3 rounded-2xl border px-3.5 py-3 text-left text-sm font-bold transition-all disabled:cursor-default sm:min-h-[68px] sm:px-4 sm:text-[15px] ${tileCls}`}
+              className={`press group flex min-h-[58px] items-center gap-3 rounded-[8px] border px-3.5 py-3 text-left text-sm font-bold transition-all disabled:cursor-default sm:min-h-[68px] sm:px-4 sm:text-[15px] ${tileCls}`}
             >
               <span
-                className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl border text-xs font-black transition-colors sm:h-9 sm:w-9 ${keyCls}`}
+                className={`grid h-8 w-8 shrink-0 place-items-center rounded-[8px] border text-xs font-black transition-colors sm:h-9 sm:w-9 ${keyCls}`}
               >
                 {showGreen ? "✓" : showRed ? "×" : LETTERS[i % 4]}
               </span>
@@ -1343,7 +1343,7 @@ function QuestionStageCard({
       {/* Status banner */}
       <div
         key={`${question.id}-${banner.text}`}
-        className={`animate-pop mt-4 rounded-xl border px-3.5 py-2 text-center text-xs font-bold sm:mt-5 sm:text-[13px] ${banner.tone}`}
+        className={`animate-pop mt-4 rounded-[8px] border px-3.5 py-2 text-center text-xs font-bold sm:mt-5 sm:text-[13px] ${banner.tone}`}
       >
         {banner.text}
       </div>
@@ -1375,7 +1375,7 @@ function HistoryRow({
   const rightWon = entry.outcome === "correct" && Number(entry.winner) === rightSeat;
   const prompt = (entry.questions ?? []).filter(Boolean).join(" · ");
   return (
-    <li className="flex items-center gap-2 rounded-xl border border-white/5 bg-slate-900/60 px-3 py-2">
+    <li className="flex items-center gap-2 rounded-[8px] border border-white/5 bg-slate-900/60 px-3 py-2">
       <span className="shrink-0 font-mono text-[11px] font-bold text-slate-500">
         {entry.overtime ? `SD${entry.round}` : `#${entry.round}`}
       </span>

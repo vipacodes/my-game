@@ -382,7 +382,7 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
 
   if (!level) {
     return (
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-8 text-center">
+      <div className="rounded-[8px] border border-zinc-800 bg-zinc-900/40 p-8 text-center">
         <p className="text-sm text-zinc-400">Level not found.</p>
         <Link href="/levels" className="mt-4 inline-block rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-200">
           ← Back to the map
@@ -413,11 +413,11 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
       <SceneBackdrop chapter={level.chapter} />
 
       {/* HUD */}
-      <header className="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-3 sm:p-4">
+      <header className="rounded-[8px] border border-zinc-800 bg-zinc-950/70 p-3 sm:p-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
             href="/levels"
-            className="press grid h-9 w-9 place-items-center rounded-xl border border-zinc-700 bg-zinc-900 text-sm text-zinc-300"
+            className="press grid h-9 w-9 place-items-center rounded-[8px] border border-zinc-700 bg-zinc-900 text-sm text-zinc-300"
             aria-label="Back to map"
           >
             ←
@@ -463,7 +463,7 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
           <div className="mt-3 flex flex-wrap items-center gap-2.5">
             {/* Moves badge */}
             <div
-              className={`relative grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-center ${lowMoves ? "animate-pulse-soft" : ""}`}
+              className={`relative grid h-16 w-16 shrink-0 place-items-center rounded-[8px] text-center ${lowMoves ? "animate-pulse-soft" : ""}`}
               style={{
                 background: lowMoves
                   ? "linear-gradient(165deg,#f87171,#b91c1c 55%,#7f1d1d)"
@@ -482,7 +482,7 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
               {view.goals?.map((g: any, i: number) => (
                 <div
                   key={i}
-                  className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 ${
+                  className={`flex items-center gap-2 rounded-[8px] border px-2.5 py-1.5 ${
                     g.done ? "border-emerald-400/60 bg-emerald-400/10" : "border-zinc-700 bg-zinc-900/80"
                   }`}
                 >
@@ -512,7 +512,7 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
             </div>
 
             {/* Score */}
-            <div className="rounded-xl border border-zinc-700 bg-zinc-900/80 px-3 py-1.5 text-right">
+            <div className="rounded-[8px] border border-zinc-700 bg-zinc-900/80 px-3 py-1.5 text-right">
               <div className="text-sm font-black text-emerald-300">{score.toLocaleString()}</div>
               <div className="text-[8px] font-bold uppercase tracking-widest text-zinc-500">score</div>
             </div>
@@ -554,7 +554,7 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
 
       {/* Intro card (no attempt yet) */}
       {!view && (
-        <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/70 text-center">
+        <div className="overflow-hidden rounded-[8px] border border-zinc-800 bg-zinc-950/70 text-center">
           <div className="h-1.5 w-full" style={{ background: theme.frame }} />
           <div className="p-6">
             <p className="text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: theme.glow }}>
@@ -568,12 +568,12 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
             </div>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {level.goals.map((g: any, i: number) => (
-                <span key={i} className="flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900/80 px-3 py-1.5 text-xs font-bold text-zinc-200">
+                <span key={i} className="flex items-center gap-2 rounded-[8px] border border-zinc-700 bg-zinc-900/80 px-3 py-1.5 text-xs font-bold text-zinc-200">
                   <span className="h-6 w-6">{goalIcon(g, "h-6 w-6")}</span>
                   {goalText(g)} × {g.target.toLocaleString()}
                 </span>
               ))}
-              <span className="flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900/80 px-3 py-1.5 text-xs font-bold text-zinc-300">
+              <span className="flex items-center gap-2 rounded-[8px] border border-zinc-700 bg-zinc-900/80 px-3 py-1.5 text-xs font-bold text-zinc-300">
                 in {level.moves} moves
               </span>
             </div>
@@ -581,7 +581,7 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
               Stars at {level.starScores.map((t: number) => t.toLocaleString()).join(" · ")} — reward 🪙 {level.coinBase}+
             </p>
             {!signedIn ? (
-              <Link href="/login" className="press mt-5 inline-block rounded-xl bg-emerald-400 px-8 py-3 text-sm font-black text-zinc-950">
+              <Link href="/login" className="press mt-5 inline-block rounded-[8px] bg-emerald-400 px-8 py-3 text-sm font-black text-zinc-950">
                 Sign in to play
               </Link>
             ) : noLives ? (
@@ -613,7 +613,7 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
             </span>
           ))}
           <div
-            className="relative rounded-[26px] p-[8px]"
+            className="relative rounded-[8px] p-[8px]"
             style={{
               background: theme.frame,
               boxShadow:
@@ -751,7 +751,7 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
               setHammerMode((h) => !h);
             }}
             disabled={sending || (eco?.coins ?? 0) < costs.hammer}
-            className={`press flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-bold transition disabled:opacity-40 ${
+            className={`press flex items-center gap-2 rounded-[8px] border px-4 py-2 text-xs font-bold transition disabled:opacity-40 ${
               hammerMode ? "border-amber-400 bg-amber-400/20 text-amber-200" : "border-zinc-700 bg-zinc-900 text-zinc-200"
             }`}
             style={hammerMode ? undefined : { boxShadow: "inset 0 1px 0 rgba(255,255,255,0.12), 0 4px 10px -4px rgba(0,0,0,0.7)" }}
@@ -765,7 +765,7 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
             <button
               onClick={() => void buyExtraMoves()}
               disabled={!canExtra || sending}
-              className="press flex items-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-400/10 px-4 py-2 text-xs font-bold text-emerald-300 disabled:opacity-40"
+              className="press flex items-center gap-2 rounded-[8px] border border-emerald-400/50 bg-emerald-400/10 px-4 py-2 text-xs font-bold text-emerald-300 disabled:opacity-40"
               title={`+${costs.extraMovesAmount} moves for ${costs.extraMoves} coins`}
             >
               ＋{costs.extraMovesAmount} moves
@@ -774,13 +774,13 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
           )}
           <button
             onClick={() => void loadScores()}
-            className="press flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-bold text-zinc-200"
+            className="press flex items-center gap-2 rounded-[8px] border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-bold text-zinc-200"
           >
             🏆 Top scores
           </button>
           <button
             onClick={() => void abandon()}
-            className="press rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-2 text-xs font-bold text-zinc-500"
+            className="press rounded-[8px] border border-zinc-800 bg-zinc-950 px-4 py-2 text-xs font-bold text-zinc-500"
           >
             Abandon
           </button>
@@ -789,7 +789,7 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
 
       {/* Leaderboard drawer */}
       {showScores && (
-        <div className="mx-auto w-full max-w-[520px] rounded-2xl border border-zinc-800 bg-zinc-950/80 p-4">
+        <div className="mx-auto w-full max-w-[520px] rounded-[8px] border border-zinc-800 bg-zinc-950/80 p-4">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="text-sm font-bold text-white">Top 10 — Level {level.id}</h3>
             <button onClick={() => setShowScores(false)} className="text-xs text-zinc-500">
@@ -833,7 +833,7 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
               }
             />
           ))}
-          <div className="animate-pop w-full max-w-sm rounded-2xl border p-6 text-center shadow-2xl" style={{ borderColor: `${theme.glow}66`, background: "linear-gradient(180deg,#18181b,#0c0a09)" }}>
+          <div className="animate-pop w-full max-w-sm rounded-[8px] border p-6 text-center shadow-2xl" style={{ borderColor: `${theme.glow}66`, background: "linear-gradient(180deg,#18181b,#0c0a09)" }}>
             <p className="text-[10px] font-black uppercase tracking-[0.25em]" style={{ color: theme.glow }}>
               Level complete
             </p>
@@ -871,11 +871,11 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
               <button
                 onClick={() => void start()}
                 disabled={sending || noLives}
-                className="press rounded-xl border border-zinc-700 px-4 py-2.5 text-sm font-bold text-zinc-200 disabled:opacity-40"
+                className="press rounded-[8px] border border-zinc-700 px-4 py-2.5 text-sm font-bold text-zinc-200 disabled:opacity-40"
               >
                 Play again (1 ❤️)
               </button>
-              <Link href="/levels" className="press rounded-xl border border-zinc-800 px-4 py-2.5 text-sm font-semibold text-zinc-400">
+              <Link href="/levels" className="press rounded-[8px] border border-zinc-800 px-4 py-2.5 text-sm font-semibold text-zinc-400">
                 Map
               </Link>
             </div>
@@ -886,7 +886,7 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
       {/* Lose overlay */}
       {result && !result.won && !replay && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-zinc-950/85 p-4">
-          <div className="animate-pop w-full max-w-sm rounded-2xl border border-rose-500/40 bg-zinc-950 p-6 text-center shadow-2xl">
+          <div className="animate-pop w-full max-w-sm rounded-[8px] border border-rose-500/40 bg-zinc-950 p-6 text-center shadow-2xl">
             <p className="text-[10px] font-black uppercase tracking-[0.25em] text-rose-300">Out of moves</p>
             <h2 className="font-data mt-1 text-xl font-black text-white">So close!</h2>
             <p className="mt-2 text-sm text-zinc-400">Score {score.toLocaleString()} — the goals weren&apos;t met.</p>
@@ -904,11 +904,11 @@ export function LevelPlay({ level, economy0, costs, attemptView, extraUsed0, sig
               <button
                 onClick={() => void start()}
                 disabled={sending || noLives}
-                className="press rounded-xl border border-zinc-700 px-4 py-2.5 text-sm font-bold text-zinc-200 disabled:opacity-40"
+                className="press rounded-[8px] border border-zinc-700 px-4 py-2.5 text-sm font-bold text-zinc-200 disabled:opacity-40"
               >
                 {noLives ? `No lives${lifeCountdown ? ` — ${lifeCountdown}` : ""}` : "Try again (1 ❤️)"}
               </button>
-              <Link href="/levels" className="press rounded-xl border border-zinc-800 px-4 py-2.5 text-sm font-semibold text-zinc-400">
+              <Link href="/levels" className="press rounded-[8px] border border-zinc-800 px-4 py-2.5 text-sm font-semibold text-zinc-400">
                 Map
               </Link>
             </div>

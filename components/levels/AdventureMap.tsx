@@ -147,9 +147,9 @@ export function AdventureMap({ initial, signedIn }: { initial: Overview; signedI
       <SceneBackdrop chapter="map" />
 
       {/* Header */}
-      <header className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/70 p-4 sm:p-5">
+      <header className="relative overflow-hidden rounded-[8px] border border-zinc-800 bg-zinc-950/70 p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-4">
-          <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl" style={{ background: "linear-gradient(165deg,#eab308,#a16207 55%,#451a03)", boxShadow: "inset 0 2px 2px rgba(255,255,255,0.4), 0 8px 18px -6px rgba(234,179,8,0.5)" }}>
+          <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-[8px]" style={{ background: "linear-gradient(165deg,#eab308,#a16207 55%,#451a03)", boxShadow: "inset 0 2px 2px rgba(255,255,255,0.4), 0 8px 18px -6px rgba(234,179,8,0.5)" }}>
             <GemSvg c={0} className="h-8 w-8" />
           </span>
           <div className="min-w-0 flex-1">
@@ -199,7 +199,7 @@ export function AdventureMap({ initial, signedIn }: { initial: Overview; signedI
         </div>
 
         {data.active && (
-          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3">
+          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-[8px] border border-amber-400/30 bg-amber-400/5 px-4 py-3">
             <GemSvg c={(data.active.view?.board?.[0]?.[0]?.c ?? 0) % 6} className="animate-pulse-soft h-8 w-8" />
             <span className="text-sm text-amber-100">
               Level {data.active.levelId} in progress — {data.active.view?.score ?? 0} pts, {data.active.view?.movesLeft ?? 0} moves left.
@@ -241,7 +241,7 @@ export function AdventureMap({ initial, signedIn }: { initial: Overview; signedI
                 const locked = !lv.unlocked;
                 const card = (
                   <div
-                    className={`group relative overflow-hidden rounded-xl border bg-zinc-950/70 p-3.5 transition ${
+                    className={`group relative overflow-hidden rounded-[8px] border bg-zinc-950/70 p-3.5 transition ${
                       locked
                         ? "border-zinc-800/80 opacity-70"
                         : "border-zinc-700/80 hover:-translate-y-1 hover:border-transparent"
@@ -252,7 +252,7 @@ export function AdventureMap({ initial, signedIn }: { initial: Overview; signedI
                     <span className="absolute inset-x-0 top-0 h-1" style={{ background: ui.frame }} />
                     <div className="flex items-start justify-between gap-2">
                       <span
-                        className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-black text-white"
+                        className="grid h-10 w-10 shrink-0 place-items-center rounded-[8px] text-sm font-black text-white"
                         style={{
                           background: lv.stars >= 3 ? ui.frame : "linear-gradient(165deg,#3f3f46,#18181b)",
                           boxShadow: lv.stars > 0 ? `0 0 0 2px ${ui.glow}66, 0 0 14px -2px ${ui.glow}88` : "inset 0 1px 0 rgba(255,255,255,0.12)",

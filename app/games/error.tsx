@@ -16,7 +16,7 @@ export default function GamesError({
 
   return (
     <main className="mx-auto flex min-h-[55vh] max-w-xl flex-col items-center justify-center px-6 text-center">
-      <span className="mb-4 grid h-12 w-12 place-items-center rounded-xl border border-amber-200/30 bg-amber-300/10 font-data text-2xl font-bold text-amber-200" aria-hidden="true">
+      <span className="mb-4 grid h-12 w-12 place-items-center rounded-[8px] border border-amber-200/30 bg-amber-300/10 font-data text-2xl font-bold text-amber-200" aria-hidden="true">
         !
       </span>
       <h1 className="font-display text-[30px] leading-none text-[#F5F7FA]">The game lobby couldn’t load</h1>

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { get, run, hashPassword, verifyPassword } from "@/lib/db";
+import { all, get, run, hashPassword, verifyPassword } from "@/lib/db";
 import { currentUser, setSession, clearSession } from "@/lib/session";
 import * as engine from "@/lib/engine";
 import { isAvatarKey } from "@/lib/avatars";
@@ -86,9 +86,15 @@ export async function createTournamentAction(formData: FormData) {
     if (structure.length === 0) structure = [{ place: 1, pct: 100 }];
   }
   const entryFee = Number(formData.get("entry_fee") || 0);
+  // Verification gate: player-hosted tournaments stay invisible
+  // ('pending_approval') until the platform owner approves them in admin.
+  // The owner's own events open for registration immediately.
+  const isPlatformOwner = Number(user.is_admin) === 1;
+  const tournamentState = isPlatformOwner ? "registration_open" : "pending_approval";
   let tid: number;
   try {
     tid = await engine.createTournament({
+      state: tournamentState,
       host_id: Number(user.id),
       game_id: Number(formData.get("game_id")),
       title: String(formData.get("title") || "").trim() || "Untitled Tournament",
@@ -111,8 +117,59 @@ export async function createTournamentAction(formData: FormData) {
     redirect(`/create?error=${encodeURIComponent(e.message || "Could not create tournament")}`);
     return;
   }
+  if (!isPlatformOwner) {
+    await engine.notify(Number(user.id), "tournament_pending", "Your tournament was submitted and is awaiting platform verification before it opens for registration.");
+    const admins = (await all("SELECT id FROM users WHERE is_admin=1")) as any[];
+    for (const a of admins) {
+      await engine.notify(Number(a.id), "tournament_review", `A new player-hosted tournament "${String(formData.get("title") || "Untitled Tournament").trim() || "Untitled Tournament"}" is awaiting your approval in Admin.`);
+    }
+    revalidatePath("/tournaments");
+    redirect(`/tournaments/${tid}?pending=1`);
+  }
   revalidatePath("/tournaments");
   redirect(`/tournaments/${tid}?created=1`);
+}
+
+/** Platform-owner verification: approve a pending player-hosted tournament. */
+export async function adminApproveTournamentAction(formData: FormData) {
+  await requireAdmin();
+  const tid = Number(formData.get("tournament_id"));
+  try {
+    const t = await get<any>("SELECT * FROM tournaments WHERE id=$1", [tid]);
+    if (!t) throw new Error("Tournament not found.");
+    if (t.state !== "pending_approval") throw new Error("This tournament is not awaiting approval.");
+    await run("UPDATE tournaments SET state='registration_open' WHERE id=$1", [tid]);
+    await engine.notify(Number(t.host_id), "tournament_approved", `"${t.title}" was approved and is now open for registration.`);
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/admin?error=${encodeURIComponent(e?.message || "Approval failed")}`);
+    return;
+  }
+  revalidatePath("/admin");
+  revalidatePath("/tournaments");
+  revalidatePath(`/tournaments/${tid}`);
+  redirect("/admin?saved=approved");
+}
+
+/** Platform-owner verification: reject a pending player-hosted tournament. */
+export async function adminRejectTournamentAction(formData: FormData) {
+  await requireAdmin();
+  const tid = Number(formData.get("tournament_id"));
+  try {
+    const t = await get<any>("SELECT * FROM tournaments WHERE id=$1", [tid]);
+    if (!t) throw new Error("Tournament not found.");
+    if (t.state !== "pending_approval") throw new Error("This tournament is not awaiting approval.");
+    await run("UPDATE tournaments SET state='rejected' WHERE id=$1", [tid]);
+    await engine.notify(Number(t.host_id), "tournament_rejected", `"${t.title}" was not approved by the platform team. You can create a new event any time.`);
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/admin?error=${encodeURIComponent(e?.message || "Rejection failed")}`);
+    return;
+  }
+  revalidatePath("/admin");
+  revalidatePath("/tournaments");
+  revalidatePath(`/tournaments/${tid}`);
+  redirect("/admin?saved=rejected");
 }
 
 export async function registerAction(formData: FormData) {
@@ -211,7 +268,10 @@ export async function createPracticeAction(formData: FormData) {
   const user = await currentUser();
   if (!user) redirect("/login?error=Sign+in+to+practice");
   const game = String(formData.get("game") || "");
-  const rawDiff = String(formData.get("difficulty") || "medium");
+  // Explicit form choice wins; otherwise fall back to the player's remembered bot level.
+  const formDiff = formData.get("difficulty");
+  const { getPrefs } = await import("@/lib/preferences");
+  const rawDiff = formDiff ? String(formDiff) : (await getPrefs()).difficulty || "medium";
   const difficulty = ["easy", "medium", "hard"].includes(rawDiff) ? rawDiff : "medium";
   try {
     const { getGame } = await import("@/lib/games");

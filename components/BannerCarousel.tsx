@@ -19,7 +19,7 @@ export type Slide = {
 };
 
 const BG: Record<string, string> = {
-  emerald: "from-[#174b39] via-[#10382b] to-[#0a241c]",
+  emerald: "from-[#174b39] via-[#10382b] to-[#0B0F14]",
   fuchsia: "from-[#3a2b45] via-[#241d2e] to-[#14121a]",
   sky: "from-[#173f4a] via-[#103038] to-[#0a1d22]",
   amber: "from-[#4a3a1e] via-[#2e2618] to-[#1a1710]",

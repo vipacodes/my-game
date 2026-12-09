@@ -147,6 +147,17 @@ export async function joinRoom(roomId: number, userId: number): Promise<{ seat: 
   if (existing) return { seat: existing.seat };
   if (players.length >= room.max_players) throw new Error("This match is full.");
 
+  // Never strand a joiner in a lobby whose host has left: the host is the
+  // first seat (creator) and must be present (heartbeat < 90s) to accept
+  // opponents. Practice rooms (house bot) are exempt — the bot never leaves.
+  if (!room.is_practice) {
+    const host = await get<any>("SELECT last_seen_at FROM users WHERE id=$1", [room.host_id]);
+    const { isHostOnline } = await import("./presence");
+    if (!isHostOnline(host?.last_seen_at ?? null)) {
+      throw new Error("The host of this match is offline right now. Pick another room or host your own.");
+    }
+  }
+
   const seat = players.length as Seat;
   const fee = Number(room.entry_fee);
   if (fee > 0) await chargeEntry(userId, fee, roomId, room.title);
@@ -155,6 +166,14 @@ export async function joinRoom(roomId: number, userId: number): Promise<{ seat: 
     [roomId, userId, seat, fee]
   );
   await notify(userId, "joined_match", `You joined "${room.title}". Waiting for the match to start.`);
+
+  // The host created the room before anyone joined. The moment the last
+  // seat fills, the match starts itself — nobody waits on a host who may
+  // have closed the tab (presence guard above already refuses that case).
+  const filled = await roomPlayers(roomId);
+  if (filled.length >= Number(room.max_players)) {
+    await beginPlay(room, filled).catch(() => {});
+  }
   return { seat };
 }
 
@@ -182,13 +201,33 @@ export async function leaveRoom(roomId: number, userId: number): Promise<void> {
   }
 }
 
+/** Shared match boot: used for manual host starts and auto-starts when a room fills. */
+async function beginPlay(room: RoomRow, players: RoomPlayer[]): Promise<void> {
+  const fresh = await getRoom(Number(room.id));
+  if (!fresh || fresh.state !== "lobby") return; // already started (race-safe)
+  const mod = getGame(fresh.game);
+  const config = JSON.parse(fresh.config_json || "{}");
+  // Quiz needs its question bank loaded from the database at match start,
+  // prioritizing questions unseen by the seated human players across sessions.
+  if (fresh.game === "quiz") config.bank = await loadQuestionBank(config, undefined, players);
+
+  const state = mod.init(Number(fresh.seed ?? newSeed()), config);
+  await run(
+    "UPDATE game_rooms SET state='playing', game_state_json=$1, started_at=now() WHERE id=$2 AND state='lobby'",
+    [JSON.stringify(state), fresh.id]
+  );
+  for (const p of players) {
+    await notify(Number(p.user_id), "match_started", `"${fresh.title}" has started. Good luck.`);
+  }
+}
+
 export async function startRoom(roomId: number, userId: number): Promise<void> {
   const room = await getRoom(roomId);
   if (!room) throw new Error("Match not found.");
   if (Number(room.host_id) !== Number(userId)) throw new Error("Only the host can start this match.");
+  if (room.state === "playing") return; // auto-started when the room filled — Start is a no-op
   if (room.state !== "lobby") throw new Error("This match has already started.");
   const players = await roomPlayers(roomId);
-  const mod = getGame(room.game);
   const minNeeded = Number(room.entry_fee) > 0 ? 2 : Math.min(2, room.max_players);
   if (players.length < minNeeded) {
     throw new Error(
@@ -197,20 +236,7 @@ export async function startRoom(roomId: number, userId: number): Promise<void> {
         : `You need at least ${minNeeded} players to start.`
     );
   }
-
-  const config = JSON.parse(room.config_json || "{}");
-  // Quiz needs its question bank loaded from the database at match start,
-  // prioritizing questions unseen by the seated human players across sessions.
-  if (room.game === "quiz") config.bank = await loadQuestionBank(config, undefined, players);
-
-  const state = mod.init(Number(room.seed ?? newSeed()), config);
-  await run(
-    "UPDATE game_rooms SET state='playing', game_state_json=$1, started_at=now() WHERE id=$2",
-    [JSON.stringify(state), roomId]
-  );
-  for (const p of players) {
-    await notify(Number(p.user_id), "match_started", `"${room.title}" has started. Good luck.`);
-  }
+  await beginPlay(room, players);
 }
 
 export async function submitAction(roomId: number, userId: number, payload: any): Promise<void> {
@@ -780,19 +806,34 @@ export async function setPracticeDifficulty(roomId: number, userId: number, diff
   await run("UPDATE game_rooms SET config_json=$1 WHERE id=$2", [JSON.stringify(config), roomId]);
 }
 
-export async function listOpenRooms(filter?: { game?: string; state?: RoomState }): Promise<RoomRow[]> {
+export async function listOpenRooms(filter?: {
+  game?: string;
+  state?: RoomState;
+  /** Admin/ops callers may include full + offline-host rooms. Public lists never do. */
+  includeHidden?: boolean;
+}): Promise<RoomRow[]> {
   const clauses: string[] = [];
   const params: any[] = [];
   if (filter?.game) {
     params.push(filter.game);
-    clauses.push(`game=$${params.length}`);
+    clauses.push(`r.game=$${params.length}`);
   }
   if (filter?.state) {
     params.push(filter.state);
-    clauses.push(`state=$${params.length}`);
+    clauses.push(`r.state=$${params.length}`);
+  }
+  if (!filter?.includeHidden) {
+    // A room is only "open" while it has a free seat AND its host is present
+    // (heartbeat within 90s). Full rooms auto-start on join, so a full lobby
+    // row here is one whose host vanished mid-fill — never advertise it.
+    clauses.push(`(SELECT COUNT(*) FROM game_room_players p WHERE p.room_id = r.id) < r.max_players`);
+    clauses.push(`(r.is_practice = 1 OR h.last_seen_at > now() - interval '90 seconds')`);
   }
   const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
-  return (await all(`SELECT * FROM game_rooms ${where} ORDER BY id DESC LIMIT 100`, params)) as RoomRow[];
+  return (await all(
+    `SELECT r.* FROM game_rooms r JOIN users h ON h.id = r.host_id ${where} ORDER BY r.id DESC LIMIT 100`,
+    params
+  )) as RoomRow[];
 }
 
 async function recordQuizSeenQuestions(

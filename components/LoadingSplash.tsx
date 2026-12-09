@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { LogoMark } from "@/components/Logo";
+import { hasVisited, markVisited } from "@/lib/preferencesClient";
 
-/** NUZEK GAMES launch splash: logo + load bar, once per browser session. */
+/** NUZEK GAMES launch splash: logo + load bar for ~3s, once per 30 days (remembered via cookie). */
 export function LoadingSplash() {
   const [show, setShow] = useState(true);
   const [leaving, setLeaving] = useState(false);
@@ -11,7 +12,7 @@ export function LoadingSplash() {
   useEffect(() => {
     let seen = false;
     try {
-      seen = window.sessionStorage.getItem("nuzek-splash") === "1";
+      seen = window.sessionStorage.getItem("nuzek-splash") === "1" || hasVisited();
     } catch {
       seen = false;
     }
@@ -22,6 +23,7 @@ export function LoadingSplash() {
     const t1 = setTimeout(() => setLeaving(true), 3000);
     const t2 = setTimeout(() => {
       setShow(false);
+      markVisited();
       try {
         window.sessionStorage.setItem("nuzek-splash", "1");
       } catch {
@@ -48,7 +50,7 @@ export function LoadingSplash() {
       </div>
       <div className="text-center leading-none">
         <p className="font-display text-[30px] font-extrabold italic tracking-tight text-[#F5F7FA]">
-          NUZEK <span className="text-[#2EC5FF]">GAMES</span>
+          NUZEK <span className="text-[#D7FF3F]">GAMES</span>
         </p>
         <p className="mt-2 font-data text-[11px] font-semibold uppercase tracking-[0.3em] text-[#93A1B3]">
           Loading arena

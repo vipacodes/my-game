@@ -127,7 +127,7 @@ export function SlidesManager() {
 
   return (
     <div className="space-y-4">
-      <ol className="divide-y divide-white/[0.06] rounded-xl border border-white/10 bg-[#121821]">
+      <ol className="divide-y divide-white/[0.06] rounded-[8px] border border-white/10 bg-[#121821]">
         {items.length === 0 && (
           <li className="px-4 py-6 text-center text-sm text-[#93A1B3]">No homepage slides yet.</li>
         )}
@@ -162,12 +162,12 @@ export function SlidesManager() {
       </ol>
 
       {error && (
-        <p role="alert" className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-300">
+        <p role="alert" className="rounded-[8px] border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-300">
           {error}
         </p>
       )}
 
-      <form onSubmit={submit} className="rounded-xl border border-white/10 bg-[#121821] p-4">
+      <form onSubmit={submit} className="rounded-[8px] border border-white/10 bg-[#121821] p-4">
         <h3 className="font-display text-[20px] leading-none text-[#F5F7FA]">
           {editingId ? `Edit slide #${editingId}` : "New slide"}
         </h3>

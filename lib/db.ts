@@ -249,6 +249,9 @@ async function initBackend() {
   if (!probe.rows[0]?.t) await pool.query(PG_SCHEMA);
   // Additive, idempotent migration for existing databases as well as fresh installs.
   await pool.query("ALTER TABLE public.users ADD COLUMN IF NOT EXISTS avatar_key TEXT");
+  await pool.query("ALTER TABLE public.users ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ");
+  await pool.query("CREATE INDEX IF NOT EXISTS tournaments_state_idx ON public.tournaments(state)");
+  await pool.query("CREATE INDEX IF NOT EXISTS users_last_seen_idx ON public.users(last_seen_at)");
   await pool.query("ALTER TABLE public.quiz_questions ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now()");
   await pool.query(`
     CREATE TABLE IF NOT EXISTS public.quiz_seen_questions (

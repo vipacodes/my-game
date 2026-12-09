@@ -12,6 +12,7 @@ import {
   periodWindow,
   badgesFor,
 } from "../lib/leaderboardMath";
+import { isHostOnline, roomIsJoinable, HOST_ONLINE_WINDOW_MS } from "../lib/presence";
 import {
   quiz,
   quizView,
@@ -2233,6 +2234,33 @@ console.log("\n=== LEADERBOARD MATH ===");
     "badges: earned from stats only",
     badgesFor({ wins: 25, matches: 50, gamesPlayed: 3, level: 10 }).join(",") ===
       "First victory,10 wins,25 wins,50 matches,All-rounder,Level 5,Level 10"
+  );
+}
+
+// ---------------------------------------------------------------- PRESENCE / LOBBY VISIBILITY
+console.log("\n=== PRESENCE ===");
+{
+  const now = 1_800_000_000_000;
+  check("host seen just now is online", isHostOnline(new Date(now - 1000), now));
+  check("host at window edge is online", isHostOnline(new Date(now - HOST_ONLINE_WINDOW_MS), now));
+  check("host unseen past window is offline", !isHostOnline(new Date(now - HOST_ONLINE_WINDOW_MS - 1), now));
+  check("host never seen is offline", !isHostOnline(null, now) && !isHostOnline(undefined, now));
+  check(
+    "room with free seat + online host is joinable",
+    roomIsJoinable({ playerCount: 1, maxPlayers: 2, hostLastSeenAt: new Date(now - 5000) }, now)
+  );
+  check(
+    "full room is never joinable",
+    !roomIsJoinable({ playerCount: 2, maxPlayers: 2, hostLastSeenAt: new Date(now - 5000) }, now)
+  );
+  check(
+    "room with offline host is not joinable",
+    !roomIsJoinable({ playerCount: 1, maxPlayers: 2, hostLastSeenAt: new Date(now - 300000) }, now)
+  );
+  check(
+    "practice rooms ignore host presence but still respect seats",
+    roomIsJoinable({ playerCount: 1, maxPlayers: 2, hostLastSeenAt: null, isPractice: true }, now) &&
+      !roomIsJoinable({ playerCount: 2, maxPlayers: 2, hostLastSeenAt: null, isPractice: true }, now)
   );
 }
 

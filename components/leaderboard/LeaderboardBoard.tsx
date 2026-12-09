@@ -6,6 +6,36 @@ import { useRouter } from "next/navigation";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import type { GameRankRow, GlobalRankRow } from "@/lib/leaderboard";
 
+/** Link that also remembers the choice (leaderboard game/period) in the prefs cookie. */
+export function PrefLink({
+  href,
+  patch,
+  className,
+  pressed,
+  children,
+}: {
+  href: string;
+  patch: Record<string, string>;
+  className?: string;
+  pressed?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className={className}
+      aria-pressed={pressed}
+      onClick={() => {
+        import("@/lib/preferencesClient")
+          .then((m) => m.setPreference(patch))
+          .catch(() => {});
+      }}
+    >
+      {children}
+    </Link>
+  );
+}
+
 /** Soft-refreshes server data every 20s while the tab is visible. */
 export function AutoRefresh({ intervalMs = 20000 }: { intervalMs?: number }) {
   const router = useRouter();

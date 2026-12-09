@@ -78,8 +78,11 @@ export default async function PublicPlayerPage({
             ["Verified hours", g ? `${g.hours.toFixed(1)}h` : "0.0h"],
             ["Games played", g ? String(g.gamesPlayed) : "0"],
             ["Verified points", g ? g.points.toLocaleString() : "0"],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5 text-center">
+          ].map(([label, value], i) => (
+            <div
+              key={label}
+              className={`rounded-[8px] border border-white/10 bg-white/[0.04] px-3 py-2.5 text-center ${i === 4 ? "col-span-2 sm:col-span-1" : ""}`}
+            >
               <div className="font-data text-xl font-black tabular-nums text-[#2EC5FF]">{value}</div>
               <div className="mt-0.5 text-[10px] font-semibold text-[#f7f4e9]/50">{label}</div>
             </div>

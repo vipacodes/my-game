@@ -39,7 +39,7 @@ export function MobileNav({
 
   const accountAction = signedIn ? (
     <div className="space-y-2.5">
-      <Link href="/profile" className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#121821] p-3 transition hover:border-white/20">
+      <Link href="/profile" className="flex items-center gap-3 rounded-[8px] border border-white/10 bg-[#121821] p-3 transition hover:border-white/20">
         <PlayerAvatar avatarKey={avatarKey} label={`${username} avatar`} size={42} />
         <span className="min-w-0">
           <span className="block truncate text-sm font-bold text-[#F5F7FA]">@{username}</span>
@@ -71,7 +71,7 @@ export function MobileNav({
         aria-label="Open menu"
         aria-expanded={open}
         onClick={() => setOpen(true)}
-        className="ml-auto grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-[#d5f26e] bg-[#d5f26e] text-[#F5F7FA] shadow-[0_3px_12px_rgba(16,56,43,0.16)] transition duration-150 hover:-translate-y-px hover:border-[#c2e65a] hover:bg-[#c2e65a] hover:shadow-[0_5px_16px_rgba(16,56,43,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f2efe6] focus-visible:ring-offset-2 focus-visible:ring-offset-[#10382b] active:translate-y-0 active:scale-95 md:hidden"
+        className="ml-auto grid h-10 w-10 cursor-pointer place-items-center rounded-[8px] border border-[#1FB6F2] bg-[#2EC5FF] text-[#0B0F14] shadow-[0_3px_12px_rgba(46,197,255,0.25)] transition duration-150 hover:-translate-y-px hover:bg-[#1FB6F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] active:translate-y-0 active:scale-95 md:hidden"
       >
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
           <path d="M4 7h16M4 12h16M4 17h16" />
@@ -81,7 +81,7 @@ export function MobileNav({
       {open && (
         <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <button type="button" aria-label="Close menu" className="absolute inset-0 bg-[#14171c]/70 backdrop-blur-sm transition-opacity" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-0 isolate flex h-full w-[min(22rem,90vw)] flex-col border-l border-[#275242] bg-[#10382b] p-5 text-[#f2efe6] shadow-[-20px_0_60px_rgba(20,23,28,0.38)] sm:p-6">
+          <div className="absolute right-0 top-0 isolate flex h-full w-[min(22rem,90vw)] flex-col border-l border-[#275242] bg-[#18212C] p-5 text-[#f2efe6] shadow-[-20px_0_60px_rgba(20,23,28,0.38)] sm:p-6">
             <div className="mb-6 flex items-center justify-between border-b border-white/15 pb-5">
               <div>
                 <LogoLockup markSize={34} />
@@ -91,7 +91,7 @@ export function MobileNav({
                 type="button"
                 aria-label="Close menu"
                 onClick={() => setOpen(false)}
-                className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-white/20 bg-[#121821] text-[#93A1B3] shadow-sm transition-colors hover:border-[#d5f26e] hover:bg-white hover:text-[#F5F7FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d5f26e]"
+                className="grid h-10 w-10 cursor-pointer place-items-center rounded-[8px] border border-white/20 bg-[#121821] text-[#93A1B3] shadow-sm transition-colors hover:border-[#2EC5FF] hover:bg-white/[0.06] hover:text-[#F5F7FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
               >
                 <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
                   <path d="m6 6 12 12M18 6 6 18" />
@@ -107,10 +107,10 @@ export function MobileNav({
                     href={href}
                     aria-current={active ? "page" : undefined}
                     onClick={() => setOpen(false)}
-                    className={`group flex min-h-[54px] items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d5f26e] ${
+                    className={`group flex min-h-[54px] items-center gap-3 rounded-[8px] border px-3.5 py-2.5 text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] ${
                       active
-                        ? "border-[#d5f26e] bg-[#d5f26e] text-[#F5F7FA] shadow-[0_4px_14px_rgba(213,242,110,0.2)]"
-                        : "border-white/10 bg-[#121821] text-[#93A1B3] shadow-sm hover:border-[#d5f26e] hover:bg-white hover:text-[#F5F7FA]"
+                        ? "border-[#2EC5FF] bg-[#2EC5FF] text-[#0B0F14] shadow-[0_4px_14px_rgba(46,197,255,0.25)]"
+                        : "border-white/10 bg-[#121821] text-[#93A1B3] shadow-sm hover:border-[#2EC5FF] hover:bg-white/[0.06] hover:text-[#F5F7FA]"
                     }`}
                   >
                     <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${active ? "bg-white/65 text-[#2EC5FF]" : "bg-[#0B0F14] text-[#777467] group-hover:bg-[#0B0F14] group-hover:text-[#2EC5FF]"}`}>

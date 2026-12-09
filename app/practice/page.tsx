@@ -45,7 +45,7 @@ export default function PracticePage() {
               className="club-card flex flex-col gap-3 p-5 transition-colors hover:border-white/20"
             >
               <div className="flex items-center gap-3.5">
-                <span className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-[#10382b] ring-2 ${tile.ring}`}>
+                <span className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-[#18212C] ring-2 ${tile.ring}`}>
                   <img
                     src={`/games/${g.slug}.jpg`}
                     alt={g.name}
