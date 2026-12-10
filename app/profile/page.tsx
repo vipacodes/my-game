@@ -12,6 +12,7 @@ import { AchievementGrid } from "@/components/AchievementGrid";
 import { EditProfileButton } from "@/components/EditProfileModal";
 import { AvatarPickerButton } from "@/components/AvatarPickerModal";
 import { CountryFlag } from "@/components/CountryFlag";
+import { AlertBar } from "@/components/AlertBar";
 import { bioStyleClass } from "@/lib/bioStyles";
 import { deleteAccountAction } from "@/app/actions";
 
@@ -228,17 +229,18 @@ export default async function ProfilePage({
       </section>
 
       {params.saved && (
-        <div role="status" className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
-          {params.saved === "profile"
-            ? "Profile saved."
-            : params.saved === "avatar"
-              ? "Avatar unlocked and equipped — it is live everywhere."
-              : "Avatar saved — you'll see it across the arena."}
-        </div>
+        <AlertBar
+          tone="success"
+          title={
+            params.saved === "profile"
+              ? "Profile saved."
+              : params.saved === "avatar"
+                ? "Avatar unlocked and equipped — it is live everywhere."
+                : "Avatar saved — you'll see it across the arena."
+          }
+        />
       )}
-      {params.error && (
-        <div role="alert" className="rounded-[8px] border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{String(params.error)}</div>
-      )}
+      {params.error && <AlertBar tone="error" title={String(params.error)} />}
 
       {/* Tabs */}
       <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Profile sections">

@@ -5,9 +5,8 @@ import { get, all } from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { CurrencySelect } from "@/components/CurrencySelect";
 import { currencyOption, formatCreditValue } from "@/lib/currency";
-import { PlayerAvatar } from "@/components/PlayerAvatar";
-import { avatarKeyForUser } from "@/lib/avatars";
-import { transferCreditsAction } from "@/app/actions";
+import { AlertBar } from "@/components/AlertBar";
+import { WalletSendPanel } from "@/components/WalletSendPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -40,8 +39,8 @@ function ledgerKind(e: any): { kind: LedgerKind; cls: string } {
   const type = String(e?.type ?? "");
   const credit = e?.direction === "credit";
   if (type === "prize_under_review") return { kind: "clock", cls: "bg-amber-300/10 text-amber-300" };
-  if (type === "transfer_in") return { kind: "in", cls: "bg-[#D7FF3F]/10 text-[#D7FF3F]" };
-  if (type === "transfer_out") return { kind: "out", cls: "bg-amber-300/10 text-amber-300" };
+  if (type === "transfer_in") return { kind: "in", cls: "bg-emerald-400/10 text-emerald-300" };
+  if (type === "transfer_out") return { kind: "out", cls: "bg-violet-400/10 text-violet-300" };
   if (type.includes("style")) return { kind: "star", cls: "bg-violet-400/10 text-violet-300" };
   if (type.includes("prize") || type.includes("won") || type.includes("reward")) return { kind: "trophy", cls: "bg-violet-400/10 text-violet-300" };
   if (type.includes("refund")) return { kind: "return", cls: "bg-cyan-300/10 text-cyan-300" };
@@ -83,6 +82,22 @@ function LedgerGlyph({ kind }: { kind: LedgerKind }) {
   }
 }
 
+function WalletDecor() {
+  return (
+    <svg viewBox="0 0 200 120" className="h-[104px] w-[172px] shrink-0" aria-hidden>
+      <circle cx="52" cy="92" r="17" fill="#F5C542" stroke="#a97e10" strokeWidth="2" />
+      <circle cx="52" cy="92" r="10" fill="none" stroke="#a97e10" strokeWidth="1.5" opacity="0.7" />
+      <circle cx="84" cy="100" r="13" fill="#F5C542" stroke="#a97e10" strokeWidth="2" />
+      <circle cx="58" cy="70" r="12" fill="#FFD76A" stroke="#a97e10" strokeWidth="2" />
+      <rect x="98" y="26" width="94" height="66" rx="10" fill="#121821" stroke="#2EC5FF" strokeOpacity="0.55" strokeWidth="1.5" />
+      <rect x="98" y="26" width="94" height="14" rx="7" fill="#1a2432" />
+      <path d="M114 74V50l13 16V50h7v24l-13-16v16h-7Z" fill="#D7FF3F" />
+      <rect x="172" y="50" width="20" height="26" rx="7" fill="#0B0F14" stroke="#2EC5FF" strokeOpacity="0.55" strokeWidth="1.5" />
+      <circle cx="180" cy="63" r="3" fill="#2EC5FF" />
+    </svg>
+  );
+}
+
 export default async function WalletPage({
   searchParams,
 }: {
@@ -99,191 +114,166 @@ export default async function WalletPage({
   const followed = (await all(
     `SELECT u.id, u.username, u.avatar_key FROM user_follows f
      JOIN users u ON u.id = f.following_id WHERE f.follower_id=$1
-     ORDER BY f.created_at DESC LIMIT 3`,
+     ORDER BY f.created_at DESC LIMIT 6`,
     [Number(user.id)]
   ).catch(() => [])) as any[];
+  const winningsRow = (await get<any>(
+    `SELECT COALESCE(SUM(amount),0)::int AS s FROM ledger_entries
+     WHERE user_id=$1 AND account='entry_credits' AND direction='credit' AND type IN ('prize','review_released')`,
+    [Number(user.id)]
+  ).catch(() => null)) as any;
 
   const entryCredits = Number(w?.entry_credits ?? 0);
   const pendingCredits = Number(w?.pending_credits ?? 0);
   const prizeCoins = Number(w?.prize_coins ?? 0);
   const stylePoints = Number(w?.style_points ?? 0);
-  const totalCredits = entryCredits + pendingCredits;
+  const creditWinnings = Number(winningsRow?.s ?? 0);
   const prefillTo = !sp.sent && typeof sp.to === "string" ? String(sp.to) : "";
 
   return (
-    <div className="w-full space-y-5 pb-2 pt-2">
+    <div className="relative w-full space-y-4 pb-2 pt-2">
       {/* Header */}
-      <div className="club-enter flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-display text-[42px] font-extrabold italic leading-none text-[#F5F7FA] sm:text-[52px]">Wallet</h1>
-          <p className="mt-2 text-sm font-medium text-[#93A1B3]">Your credits, rewards and next big unlock.</p>
-        </div>
-        <div className="rounded-[8px] border border-white/15 bg-[#121821] px-3 py-2">
-          <CurrencySelect value={currency.code} />
-        </div>
+      <div className="club-enter relative">
+        <svg viewBox="0 0 24 24" className="pointer-events-none absolute -top-3 right-1 hidden h-20 w-20 rotate-6 text-[#2EC5FF]/35 sm:block" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M7 4h10v4a5 5 0 0 1-10 0Zm2 9h6l-1 4h2v3H8v-3h2Zm-5-9h2a4 4 0 0 1-2-3.5V4m14 0h-2a4 4 0 0 1 2-3.5V4" />
+        </svg>
+        <h1 className="font-display text-[42px] font-extrabold leading-none text-[#F5F7FA] sm:text-[52px]">My Wallet</h1>
+        <p className="mt-2 text-sm font-medium text-[#93A1B3]">Manage your credits, winnings and rewards</p>
       </div>
 
-      {/* Hero banners */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
-        <section
-          aria-label="Total credits"
-          className="relative overflow-hidden p-5 text-[#0B0F14] sm:p-7"
-          style={{
-            clipPath: "polygon(0 0, calc(100% - 54px) 0, 100% 54px, 100% 100%, 0 100%)",
-            backgroundColor: "#D7FF3F",
-            backgroundImage:
-              "linear-gradient(rgba(11,15,20,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(11,15,20,0.07) 1px, transparent 1px)",
-            backgroundSize: "34px 34px",
-          }}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12px] font-black uppercase tracking-[0.22em] text-[#0B0F14]/60">Total credits</p>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0B0F14] px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-white">
-              <span className={`h-1.5 w-1.5 rounded-full ${entryCredits > 0 ? "bg-[#D7FF3F]" : "bg-amber-300"}`} aria-hidden />
-              {entryCredits > 0 ? "Ready to play" : "Win matches to earn"}
+      {/* Entry credits hero (send panel lives here, beside Earn) */}
+      <section className="club-card relative overflow-hidden p-5 sm:p-6" aria-label="Entry credits">
+        <span aria-hidden className="absolute inset-y-4 left-0 w-[3px] rounded-full bg-gradient-to-b from-[#D7FF3F] to-[#2EC5FF]" />
+        <div className="flex items-center justify-between gap-3">
+          <p className="flex items-center gap-2.5 text-lg font-extrabold text-[#F5F7FA]">
+            <span className="grid h-8 w-8 place-items-center rounded-[8px] bg-[#2EC5FF] text-[#04222e]" aria-hidden>
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="6" width="18" height="13" rx="2.5" />
+                <path d="M3 10h18M16 15h2" />
+              </svg>
             </span>
-          </div>
-          <p className="mt-3 font-display text-[64px] font-extrabold leading-none tabular-nums sm:text-[84px]">
-            {totalCredits.toLocaleString()}
-            <span className="ml-2 align-middle font-sans text-lg font-bold text-[#0B0F14]/55">credits</span>
+            Entry Credits
           </p>
-          <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="font-data text-2xl font-black tabular-nums">≈ {formatCreditValue(totalCredits, currency.code)}</span>
-            <span className="text-[11px] font-bold text-[#0B0F14]/55">Indicative value · no cash value</span>
-          </p>
-          <div className="mt-6 flex flex-wrap items-center gap-2.5">
-            <Link href="/games" className="press inline-flex min-h-11 items-center justify-center gap-2 rounded-[8px] bg-[#0B0F14] px-5 text-sm font-black text-white transition-all hover:bg-[#1a2230] active:scale-[0.98]">
-              Find a match
-            </Link>
-            <a href="#send" className="press inline-flex min-h-11 items-center justify-center gap-2 rounded-[8px] border-2 border-[#0B0F14]/60 px-5 text-sm font-black text-[#0B0F14] transition-all hover:bg-[#0B0F14]/10 active:scale-[0.98]">
-              ↗ Send credits
-            </a>
-            <span className="text-[11px] font-bold text-[#0B0F14]/60">
-              {entryCredits.toLocaleString()} available · {pendingCredits.toLocaleString()} pending
-            </span>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-400/50 bg-emerald-400/10 px-3 py-1 text-xs font-black text-emerald-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" aria-hidden /> Active
+          </span>
+        </div>
+
+        <div className="mt-2 flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="font-display text-[64px] font-extrabold leading-none tabular-nums text-[#F5F7FA] sm:text-[76px]">
+              {entryCredits.toLocaleString()}
+              <span className="ml-2 align-middle font-sans text-lg font-bold text-[#F5F7FA]/50">credits</span>
+            </p>
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[#93A1B3]">
+              <span aria-hidden>⇄</span> ≈ {formatCreditValue(entryCredits, currency.code)}
+              <span aria-hidden>·</span>
+              <CurrencySelect value={currency.code} />
+            </p>
           </div>
+          <div className="hidden shrink-0 md:block">
+            <WalletDecor />
+          </div>
+        </div>
+
+        <WalletSendPanel prefillTo={prefillTo} available={entryCredits} followed={followed} />
+      </section>
+
+      {typeof sp.error === "string" && <AlertBar tone="error" title={String(sp.error)} />}
+      {sp.sent && (
+        <AlertBar
+          tone="success"
+          title={`Sent ${String(sp.sent)} credits to @${String(sp.to ?? "")}`}
+          sub={`NUZEK ID #${String(sp.tid ?? "")} · Confirmed in their wallet now`}
+        />
+      )}
+
+      {/* Prize coins + style points */}
+      <div className="grid grid-cols-2 gap-3">
+        <section className="club-card p-4 sm:p-5" aria-label="Prize coins">
+          <div className="flex items-start gap-3">
+            <svg viewBox="0 0 48 40" className="h-10 w-12 shrink-0" aria-hidden>
+              <circle cx="15" cy="27" r="11" fill="#F5C542" stroke="#a97e10" strokeWidth="2" />
+              <circle cx="31" cy="27" r="11" fill="#FFD76A" stroke="#a97e10" strokeWidth="2" />
+              <circle cx="23" cy="14" r="11" fill="#F5C542" stroke="#a97e10" strokeWidth="2" />
+              <circle cx="23" cy="14" r="5.5" fill="none" stroke="#a97e10" strokeWidth="1.5" opacity="0.7" />
+            </svg>
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-[15px] font-extrabold text-[#F5F7FA]">
+                Prize Coins
+                <span title="Matured rewards from settled matches and tournaments" className="grid h-4 w-4 cursor-help place-items-center rounded-full border border-white/30 text-[9px] font-black text-[#93A1B3]" aria-hidden>?</span>
+              </p>
+              <p className="mt-1 font-display text-[36px] font-extrabold leading-none tabular-nums text-[#F5F7FA]">{prizeCoins.toLocaleString()}</p>
+              <p className="mt-1 text-xs font-semibold tabular-nums text-[#93A1B3]">≈ {formatCreditValue(prizeCoins, currency.code)}</p>
+            </div>
+          </div>
+          <a href="#history" className="press mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-[8px] border border-amber-300/60 px-4 text-sm font-black text-amber-300 transition-all hover:bg-amber-300/10 active:scale-[0.98] sm:w-auto">
+            View activity ›
+          </a>
         </section>
 
-        <section
-          aria-label="Style points"
-          className="relative overflow-hidden p-5 text-[#160b24] sm:p-6"
-          style={{
-            clipPath: "polygon(54px 0, 100% 0, 100% 100%, 0 100%, 0 54px)",
-            background: "linear-gradient(150deg, #cf9df5 0%, #b57edc 55%, #9d68cf 100%)",
-          }}
-        >
-          <div className="pointer-events-none absolute -right-10 -top-14 h-44 w-44 rounded-full bg-white/20" aria-hidden />
-          <div className="pointer-events-none absolute -bottom-16 -left-8 h-40 w-40 rounded-full bg-white/10" aria-hidden />
-          <div className="relative flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[12px] font-black uppercase tracking-[0.22em] text-[#160b24]/60">Style stash</p>
-              <p className="mt-2 font-display text-[54px] font-extrabold leading-none tabular-nums sm:text-[64px]">{stylePoints.toLocaleString()}</p>
-              <p className="mt-1.5 text-sm font-bold text-[#160b24]/75">cosmetic rewards</p>
-              <p className="mt-1 text-[11px] font-semibold text-[#160b24]/60">Costumes &amp; designs only — never converts to credits.</p>
-            </div>
-            <div className="relative shrink-0 pt-1">
-              <span className="grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-white/35 ring-2 ring-white/70 sm:h-28 sm:w-28">
-                <PlayerAvatar avatarKey={user.avatar_key} userId={Number(user.id)} label="Your avatar" size={104} />
-              </span>
-              <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#160b24] px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-white">
-                In your profile
-              </span>
+        <section className="club-card p-4 sm:p-5" aria-label="Style points">
+          <div className="flex items-start gap-3">
+            <svg viewBox="0 0 24 24" className="h-10 w-10 shrink-0 text-violet-400" fill="currentColor" aria-hidden>
+              <path d="m12 2.5 2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 15.9l-5.3 2.8 1.1-5.9L3.5 8.7l5.9-.8L12 2.5Z" />
+            </svg>
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-[15px] font-extrabold text-violet-200">
+                Style Points
+                <span title="Cosmetic-only currency. Spend it on avatar drops from your profile." className="grid h-4 w-4 cursor-help place-items-center rounded-full border border-white/30 text-[9px] font-black text-[#93A1B3]" aria-hidden>?</span>
+              </p>
+              <p className="mt-1 font-display text-[36px] font-extrabold leading-none tabular-nums text-[#F5F7FA]">{stylePoints.toLocaleString()}</p>
+              <p className="mt-1 text-xs font-medium text-[#93A1B3]">Unlock exclusive cosmetics</p>
             </div>
           </div>
-          <Link href="/profile" className="press relative mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-[8px] bg-[#160b24] px-5 text-sm font-black text-white transition-all hover:bg-[#2a1440] active:scale-[0.98]">
-            Browse collection →
+          <Link href="/profile" className="press mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-[8px] border border-violet-400/60 px-4 text-sm font-black text-violet-300 transition-all hover:bg-violet-400/10 active:scale-[0.98] sm:w-auto">
+            View Collection ›
           </Link>
         </section>
       </div>
 
-      {/* Stat cards */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <section className="club-card p-4 sm:p-5" aria-label="Available credits">
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#93A1B3]">Available</p>
-          <p className="mt-2 font-display text-[34px] font-extrabold leading-none tabular-nums text-[#F5F7FA]">
-            {entryCredits.toLocaleString()}
-            <span className="ml-1.5 align-middle font-sans text-[10px] font-black uppercase tracking-wide text-[#D7FF3F]">Play / share</span>
-          </p>
-          <p className="mt-2 text-[11px] font-medium text-[#93A1B3]">Gaming credits only</p>
-        </section>
-
-        <section className="club-card p-4 sm:p-5" aria-label="Pending credits">
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#93A1B3]">Pending</p>
-          <p className="mt-2 font-display text-[34px] font-extrabold leading-none tabular-nums text-[#F5F7FA]">
-            {pendingCredits.toLocaleString()}
-            <span className="ml-1.5 align-middle font-sans text-[10px] font-black uppercase tracking-wide text-amber-300">In review</span>
-          </p>
-          <p className="mt-2 text-[11px] font-medium text-[#93A1B3]">Unlocks after confirmation</p>
-        </section>
-
-        <section className="club-card p-4 sm:p-5" aria-label="Prize coins">
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#93A1B3]">Prize coins</p>
-          <p className="mt-2 font-display text-[34px] font-extrabold leading-none tabular-nums text-[#F5F7FA]">
-            {prizeCoins.toLocaleString()}
-            <span className="ml-1.5 align-middle font-sans text-[10px] font-black uppercase tracking-wide text-[#2EC5FF]">Rewards</span>
-          </p>
-          <p className="mt-2 text-[11px] font-medium text-[#93A1B3]">Matured match rewards</p>
-        </section>
-
-        <section className="club-card p-4 sm:p-5" aria-label="Quick send">
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#93A1B3]">Quick send</p>
-          <div className="mt-2.5 flex items-center justify-between gap-2">
-            {followed.length > 0 ? (
-              <span className="flex -space-x-2">
-                {followed.map((f: any) => (
-                  <Link key={f.id} href={`/wallet?to=${encodeURIComponent(String(f.username))}#send`} aria-label={`Send credits to @${f.username}`} className="press grid h-9 w-9 place-items-center overflow-hidden rounded-full ring-2 ring-[#0e141b] transition-transform hover:scale-110">
-                    <PlayerAvatar avatarKey={f.avatar_key} userId={Number(f.id)} label={`@${f.username}`} size={36} />
-                  </Link>
-                ))}
-              </span>
-            ) : (
-              <span className="grid h-9 w-9 place-items-center rounded-full border border-dashed border-white/25 font-data text-[10px] font-black text-[#93A1B3]" aria-hidden>?</span>
-            )}
-            <a href="#send" className="press inline-flex min-h-9 items-center justify-center rounded-[8px] bg-[#D7FF3F] px-3.5 text-xs font-black text-[#0B0F14] transition-all hover:bg-[#c6f02e] active:scale-[0.97]">
-              Send →
-            </a>
+      {/* Winnings / pending strip */}
+      <section className="club-card grid grid-cols-2 divide-x divide-white/10" aria-label="Winnings and pending">
+        <div className="flex items-center gap-3 p-4 sm:p-5">
+          <svg viewBox="0 0 24 24" className="h-9 w-9 shrink-0 text-[#2EC5FF]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M7 4h10v4a5 5 0 0 1-10 0Zm2 9h6l-1 4h2v3H8v-3h2Zm-5-9h2a4 4 0 0 1-2-3.5V4m14 0h-2a4 4 0 0 1 2-3.5V4" />
+          </svg>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-[#F5F7FA]">Credit Winnings</p>
+            <p className="font-display text-[26px] font-extrabold leading-tight tabular-nums text-[#F5F7FA]">
+              {creditWinnings.toLocaleString()} <span className="font-sans text-xs font-semibold text-[#93A1B3]">credits</span>
+            </p>
           </div>
-          <p className="mt-2 text-[11px] font-medium text-[#93A1B3]">
-            {followed.length > 0 ? "Send available credits to a friend" : "Follow players to send faster — or type a username below."}
-          </p>
-        </section>
-      </div>
-
-      {typeof sp.error === "string" && (
-        <div role="alert" className="nz-card px-4 py-3 text-sm font-semibold text-rose-200" style={{ borderTopColor: "rgba(251, 113, 133, 0.6)" }}>{String(sp.error)}</div>
-      )}
-      {sp.sent && (
-        <div role="status" className="nz-card px-4 py-3 text-sm font-bold text-[#2EC5FF]" style={{ borderTopColor: "rgba(46, 197, 255, 0.6)" }}>
-          Sent {String(sp.sent)} credits to @{String(sp.to ?? "")} (NUZEK ID #{String(sp.tid ?? "")}). Confirmed in their wallet now.
         </div>
-      )}
-
-      {/* Send + latest moves */}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-        <section id="send" className="club-card scroll-mt-24 p-5" aria-labelledby="send-heading">
-          <h2 id="send-heading" className="font-display text-[28px] font-extrabold italic leading-none text-[#F5F7FA]">Send credits</h2>
-          <p className="mt-1.5 text-sm font-medium leading-relaxed text-[#AEB9C6]">
-            Type their <span className="font-bold text-[#F5F7FA]">exact username</span> — credits land in their wallet instantly, and they see your username on the receipt. Double-check the spelling first.
-          </p>
-          <form action={transferCreditsAction} className="mt-4 grid gap-2">
-            <input required name="username" defaultValue={prefillTo} placeholder="Friend's exact username (e.g. tunde_pro)" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} className="club-field min-h-11 font-semibold" />
-            <input required name="amount" type="number" min="1" step="1" placeholder="Amount (credits)" className="club-field min-h-11 font-semibold tabular-nums" />
-            <button type="submit" className="club-matchpoint min-h-11 px-5 text-sm font-black uppercase">Send credits</button>
-          </form>
-          <p className="mt-3 text-[11px] leading-relaxed text-[#93A1B3]">
-            Sending uses your <span className="font-bold text-[#F5F7FA]">available</span> balance ({entryCredits.toLocaleString()} cr). Pending credits can&apos;t be sent.
-          </p>
-        </section>
-
-        <section id="history" className="club-card scroll-mt-24 overflow-hidden" aria-labelledby="tx-heading">
-          <div className="flex items-end justify-between gap-2 px-4 pb-3 pt-4 sm:px-5">
-            <h2 id="tx-heading" className="font-display text-[28px] font-extrabold italic leading-none text-[#F5F7FA]">Latest moves</h2>
-            <a href="#history" className="text-xs font-black text-[#D7FF3F] hover:underline">View all →</a>
+        <div className="flex items-center gap-3 p-4 sm:p-5">
+          <svg viewBox="0 0 24 24" className="h-9 w-9 shrink-0 text-amber-300" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+          </svg>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-[#F5F7FA]">Pending Credits</p>
+            <p className="font-display text-[26px] font-extrabold leading-tight tabular-nums text-[#F5F7FA]">
+              {pendingCredits.toLocaleString()} <span className="font-sans text-xs font-semibold text-[#93A1B3]">credits</span>
+            </p>
           </div>
+        </div>
+      </section>
+
+      {/* Recent activity */}
+      <section id="history" className="scroll-mt-24" aria-labelledby="tx-heading">
+        <div className="mb-3 flex items-center justify-between gap-2 px-1">
+          <h2 id="tx-heading" className="flex items-center gap-2.5 font-display text-[26px] font-extrabold leading-none text-[#F5F7FA]">
+            <svg viewBox="0 0 24 24" className="h-6 w-6 text-[#93A1B3]" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2M3.5 12a8.5 8.5 0 1 1 2.5 6" /><path d="M3.5 12H7M3.5 12l1.8-1.8" />
+            </svg>
+            Recent Activity
+          </h2>
+          <a href="#history" className="shrink-0 text-sm font-black text-[#2EC5FF] hover:underline">View All ›</a>
+        </div>
+        <div className="club-card overflow-hidden">
           {ledger.length === 0 ? (
             <p className="px-5 py-10 text-center text-sm font-medium text-[#93A1B3]">No credit activity yet. Join a match to get started.</p>
           ) : (
-            <ul className="max-h-[460px] divide-y divide-white/[0.06] overflow-y-auto">
+            <ul className="max-h-[470px] divide-y divide-white/[0.06] overflow-y-auto">
               {ledger.map((e) => {
                 const isCredit = e.direction === "credit";
                 const inReview = e.type === "prize_under_review";
@@ -291,16 +281,17 @@ export default async function WalletPage({
                 const title = String(e.note ?? "").trim() || humanType(e.type);
                 return (
                   <li key={e.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-[#18212C]/70 sm:px-5">
-                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${cls}`} aria-hidden>
+                    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${cls}`} aria-hidden>
                       <LedgerGlyph kind={kind} />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-bold text-[#F5F7FA]">{title}</span>
-                      <span className="mt-0.5 block truncate text-[11px] font-medium text-[#93A1B3]">
-                        {humanType(e.type)} · {formatStamp(e.created_at)}{inReview ? " · In review" : ""}
-                      </span>
+                      <span className="mt-0.5 block text-[11px] font-medium text-[#93A1B3]">{formatStamp(e.created_at)}</span>
                     </span>
-                    <span className={`shrink-0 font-data text-[17px] font-black tabular-nums ${inReview ? "text-amber-300" : isCredit ? "text-[#D7FF3F]" : "text-amber-300"}`}>
+                    <span className={`hidden shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wide sm:inline-flex ${inReview ? "border border-amber-300/50 bg-amber-300/10 text-amber-300" : "border border-emerald-400/40 bg-emerald-400/10 text-emerald-300"}`}>
+                      {inReview ? "In review" : "Completed"}
+                    </span>
+                    <span className={`shrink-0 font-data text-[17px] font-black tabular-nums ${inReview ? "text-amber-300" : isCredit ? "text-[#2EC5FF]" : "text-rose-300"}`}>
                       {isCredit ? "+" : "−"}{Number(e.amount).toLocaleString()} cr
                     </span>
                   </li>
@@ -308,8 +299,8 @@ export default async function WalletPage({
               })}
             </ul>
           )}
-        </section>
-      </div>
+        </div>
+      </section>
 
       <p className="text-[11px] leading-relaxed text-[#93A1B3]">
         Credits are virtual and have no cash value. Style Points are cosmetic only — spend them on avatar drops from your profile; they can&apos;t be sent or converted.

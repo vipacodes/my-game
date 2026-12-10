@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { login, registerUser } from "../actions";
+import { AlertBar } from "@/components/AlertBar";
 
 export const dynamic = "force-dynamic";
 
@@ -25,14 +26,8 @@ export default async function LoginPage({
         <p className="mt-2 text-sm text-[#93A1B3]">Pick up your record, credits and open matches.</p>
       </div>
 
-      {error && (
-        <div className="rounded-[8px] border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>
-      )}
-      {sp.reset && (
-        <div role="status" className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
-          Password updated. Sign in with your new password.
-        </div>
-      )}
+      {error && <AlertBar tone="error" title={error} />}
+      {sp.reset && <AlertBar tone="success" title="Password updated." sub="Sign in with your new password." />}
 
       <div className="grid gap-6 sm:grid-cols-2">
         <section className="club-card p-5">

@@ -1149,9 +1149,9 @@ export function GameClient({
 }
 
 /**
- * Floating HUD toast: a machined steel panel (nz-card brackets + lit top
- * edge) that pops over the match without shifting layout or scrolling the
- * player off the board. Replaces the old inline banner rectangles.
+ * Floating alert popup (NUZEK alert style): tinted panel, glowing left
+ * accent, solid circular icon badge, diagonal sheen — pops over the match
+ * without shifting layout or scrolling the player off the board.
  */
 function HudToast({
   tone,
@@ -1168,28 +1168,42 @@ function HudToast({
   return (
     <div
       role={role}
-      className={`nz-card animate-pop flex max-w-[92vw] items-start gap-2.5 px-3.5 py-2.5 shadow-[0_18px_40px_-16px_rgba(0,0,0,0.95)] sm:max-w-md ${warn ? "border-amber-300/50" : "border-rose-400/50"}`}
+      className="animate-pop relative flex max-w-[92vw] items-center gap-3 overflow-hidden rounded-[14px] border px-4 py-3 shadow-[0_18px_40px_-16px_rgba(0,0,0,0.95)] sm:max-w-md"
       style={{
-        borderTopColor: warn ? "rgba(251, 191, 36, 0.6)" : "rgba(251, 113, 133, 0.6)",
-        background:
-          "linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 72px), linear-gradient(180deg, #17202b 0%, #0d141d 100%)",
+        borderColor: warn ? "rgba(245,158,11,0.45)" : "rgba(244,63,94,0.45)",
+        background: warn
+          ? "linear-gradient(90deg, rgba(245,158,11,0.28), rgba(245,158,11,0.10) 48%, rgba(11,15,20,0.88))"
+          : "linear-gradient(90deg, rgba(244,63,94,0.28), rgba(244,63,94,0.10) 48%, rgba(11,15,20,0.88))",
       }}
     >
+      <span aria-hidden className="absolute inset-y-0 left-0 w-[5px]" style={{ background: warn ? "#f59e0b" : "#f43f5e", boxShadow: `0 0 14px ${warn ? "#f59e0b" : "#f43f5e"}` }} />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-y-0 right-0 w-1/2"
+        style={{
+          backgroundImage: "repeating-linear-gradient(115deg, transparent 0, transparent 10px, rgba(255,255,255,0.07) 10px, rgba(255,255,255,0.07) 17px)",
+          WebkitMaskImage: "linear-gradient(90deg, transparent, black 65%)",
+          maskImage: "linear-gradient(90deg, transparent, black 65%)",
+        }}
+      />
       {warn ? (
-        <span aria-hidden className="mt-0.5 h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-amber-300/25 border-t-amber-300" />
+        <span aria-hidden className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#f59e0b] text-[#201503]">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+            <path d="M12 3 2.5 20h19L12 3Zm0 6.2c.6 0 1 .4 1 1v3.6c0 .6-.4 1-1 1s-1-.4-1-1v-3.6c0-.6.4-1 1-1Zm0 7.4a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6Z" />
+          </svg>
+        </span>
       ) : (
-        <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
-          <path d="M12 9v4M12 17h.01" />
-        </svg>
+        <span aria-hidden className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#f43f5e] text-xl font-black leading-none text-white">
+          !
+        </span>
       )}
-      <p className="min-w-0 flex-1 text-xs font-semibold leading-snug text-zinc-100">{children}</p>
+      <p className="relative min-w-0 flex-1 text-[13px] font-semibold leading-snug text-white">{children}</p>
       {onDismiss && (
         <button
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss"
-          className="pointer-events-auto -mr-1 -mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-[4px] border border-white/15 bg-white/[0.04] text-sm font-bold leading-none text-zinc-300 transition-all hover:border-white/40 hover:text-white active:scale-95"
+          className="pointer-events-auto relative grid h-8 w-8 shrink-0 place-items-center rounded-full text-lg leading-none text-white/70 transition-all hover:bg-white/10 hover:text-white active:scale-95"
         >
           ×
         </button>
