@@ -1183,6 +1183,110 @@ function GameUnavailable({ name, reason }: { name: string; reason: string }) {
   );
 }
 
+/** Copyable invite link shown in the lobby so the host can send the room to an opponent. */
+function InviteBox({ view }: { view: View }) {
+  const [origin, setOrigin] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [canShare, setCanShare] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+    setCanShare(typeof navigator !== "undefined" && "share" in navigator);
+    return () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const link = origin ? `${origin}/play/${view.id}` : `/play/${view.id}`;
+
+  const copy = async () => {
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(link);
+      ok = true;
+    } catch {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = link;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, link.length);
+        ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      setCopied(true);
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => setCopied(false), 2000);
+    } else {
+      // Last resort: select the text so it can be copied by hand.
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  };
+
+  const share = async () => {
+    try {
+      await navigator.share({
+        title: view.title || "NUZEK match",
+        text: "Join my match on NUZEK GAMES",
+        url: link,
+      });
+    } catch {
+      /* user dismissed the share sheet */
+    }
+  };
+
+  return (
+    <div className="mx-auto mt-6 w-full max-w-md rounded-[8px] border border-[#2EC5FF]/40 bg-[#0D1620]/80 p-4 text-left">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#2EC5FF]">Invite link</p>
+        <span className="rounded-[6px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-2 py-0.5 font-data text-[11px] font-black tabular-nums text-[#2EC5FF]">
+          Room #{view.id}
+        </span>
+      </div>
+      <div className="mt-3 flex items-stretch gap-2">
+        <input
+          ref={inputRef}
+          readOnly
+          value={link}
+          aria-label="Invite link for this room"
+          onFocus={(e) => e.currentTarget.select()}
+          className="min-w-0 flex-1 rounded-[6px] border border-white/15 bg-[#0B0F14] px-3 py-2 font-data text-xs text-zinc-200 outline-none focus:border-[#2EC5FF]/60"
+        />
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className="press shrink-0 rounded-[6px] bg-[#2EC5FF] px-4 py-2 text-xs font-black uppercase text-[#0B0F14] transition-all hover:bg-[#1FB6F2] active:scale-[0.98]"
+        >
+          {copied ? "Copied ✓" : "Copy link"}
+        </button>
+      </div>
+      {canShare && (
+        <button
+          type="button"
+          onClick={() => void share()}
+          className="press mt-2 w-full rounded-[6px] border border-white/20 bg-transparent px-4 py-2 text-xs font-bold uppercase text-zinc-200 transition-all hover:border-[#2EC5FF]/60 hover:text-white active:scale-[0.98]"
+        >
+          Share invite
+        </button>
+      )}
+      <p className="mt-3 text-[11px] leading-relaxed text-zinc-400">
+        Send this link to your opponent — they open it, sign in, and take the open seat.
+        {Number(view.entryFee ?? 0) > 0 ? ` Entry is ${view.entryFee} credits each.` : " Free match — no entry fee."}
+      </p>
+    </div>
+  );
+}
+
 function WaitingRoom({ view }: { view: View }) {
   return (
     <div className="grid place-items-center rounded-[8px] border border-dashed border-zinc-800 bg-zinc-900/20 px-6 py-20 text-center">
@@ -1207,6 +1311,7 @@ function WaitingRoom({ view }: { view: View }) {
             ))}
           </div>
         )}
+        {!view.isPractice && (view.players?.length ?? 0) < Number(view.maxPlayers ?? 2) && <InviteBox view={view} />}
       </div>
     </div>
   );
