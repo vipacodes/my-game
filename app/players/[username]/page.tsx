@@ -8,6 +8,7 @@ import { badgesFor } from "@/lib/leaderboardMath";
 import { followUserAction, reportUserAction } from "@/app/actions";
 import { getFollowCounts, isFollowing } from "@/lib/profileData";
 import { bioStyleClass } from "@/lib/bioStyles";
+import { CountryFlag } from "@/components/CountryFlag";
 import { levelProgress, pointsForLevel } from "@/lib/achievements";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { GameIcon } from "@/components/GameIcon";
@@ -87,7 +88,7 @@ export default async function PublicPlayerPage({
             )}
             <p className="mt-1.5 flex flex-wrap gap-x-3 text-xs font-semibold text-[#f7f4e9]/50">
               <span className={onlineNow ? "text-[#3DDC84]" : ""}>{onlineNow ? "Online now" : "Offline"}</span>
-              {user.country ? <span>{user.country}</span> : null}
+              {user.country ? <CountryFlag country={user.country} size={15} withName /> : null}
               {joinedLabel ? <span>Joined {joinedLabel}</span> : null}
               <span>
                 Global rank {g ? `#${g.rank}` : "—"} · {(g?.hours ?? 0).toFixed(1)}h verified · NUZEK ID #{userId}

@@ -44,6 +44,32 @@ export function avatarPrice(key: string): number {
   return AVATAR_PRICES[key] ?? 0;
 }
 
+export interface AvatarTier {
+  label: "Starter" | "Rare" | "Epic" | "Legendary" | "Mythic";
+  color: string;
+}
+
+/** Price-driven rarity tier, purely visual (tile frame, plaque and label). */
+export function avatarTier(key: string): AvatarTier {
+  const price = avatarPrice(key);
+  if (price >= 200) return { label: "Mythic", color: "#FF5C8A" };
+  if (price >= 150) return { label: "Legendary", color: "#E8B34B" };
+  if (price >= 100) return { label: "Epic", color: "#A78BFA" };
+  if (price > 0) return { label: "Rare", color: "#2EC5FF" };
+  return { label: "Starter", color: "#93A1B3" };
+}
+
+/** Hex tint → rgba() string, for tier glows and hairlines. */
+export function withAlpha(hex: string, alpha: number): string {
+  const raw = hex.replace("#", "");
+  const full = raw.length === 3 ? raw.split("").map((c) => c + c).join("") : raw;
+  const n = parseInt(full, 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 /** Owned set = free avatars + purchased ones + whatever is currently equipped (grandfathered). */
 export function parseOwnedAvatars(raw: unknown, currentKey?: string | null): string[] {
   const owned = new Set<string>();

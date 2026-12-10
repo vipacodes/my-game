@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { updateProfileAction, purchaseBioStyleAction } from "@/app/actions";
 import { BIO_STYLES, bioStyleClass, parseOwnedStyles } from "@/lib/bioStyles";
-import { COUNTRIES } from "@/lib/countries";
+import { CountrySelect } from "@/components/CountrySelect";
 
 /** Edit Profile modal: fields + animated bio styles (bought with Style Points). */
 export function EditProfileButton({
@@ -70,15 +70,11 @@ export function EditProfileButton({
                   <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Display name</span>
                   <input name="display_name" defaultValue={displayName} maxLength={40} required className="club-field min-h-11" />
                 </label>
-                <label className="block">
-                  <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Country / region</span>
-                  <input name="country" defaultValue={country} maxLength={60} placeholder="e.g. Nigeria" className="club-field min-h-11" list="nuzek-countries" autoComplete="off" />
-                  <datalist id="nuzek-countries">
-                    {COUNTRIES.map((c) => (
-                      <option key={c.code2} value={c.name} />
-                    ))}
-                  </datalist>
-                </label>
+                <div className="block">
+                  <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Country</span>
+                  <CountrySelect defaultValue={country} />
+                  <span className="mt-1 block text-[11px] text-[#93A1B3]">Pick from the list — your flag shows on your profile.</span>
+                </div>
                 <label className="block">
                   <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Bio</span>
                   <textarea name="bio" defaultValue={bio} rows={3} maxLength={280} placeholder="A line about you — playstyle, favourite game, call-outs…" className="club-field resize-none" />

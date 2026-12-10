@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { setAvatarAction } from "@/app/actions";
-import { avatarPrice } from "@/lib/avatars";
+import { avatarPrice, avatarTier, withAlpha } from "@/lib/avatars";
 
 export interface AvatarOption {
   key: string;
@@ -77,19 +77,41 @@ export function AvatarPickerButton({
                   const isSelected = a.key === selectedKey;
                   const locked = ownedKeys ? !ownedKeys.includes(a.key) : false;
                   if (locked) {
+                    const tier = avatarTier(a.key);
+                    const tierStyle = {
+                      "--tier": tier.color,
+                      "--tier-soft": withAlpha(tier.color, 0.16),
+                      "--tier-line": withAlpha(tier.color, 0.45),
+                      "--tier-glow": withAlpha(tier.color, 0.4),
+                    } as CSSProperties;
                     return (
-                      <div
+                      <a
                         key={a.key}
-                        className="flex min-h-[118px] w-full flex-col items-center justify-center gap-1.5 rounded-[8px] border border-white/[0.07] bg-white/[0.02] p-2.5 opacity-70"
-                        aria-label={`${a.name} locked, ${avatarPrice(a.key)} Style Points in Wallet`}
+                        href="/wallet#drops"
+                        style={tierStyle}
+                        aria-label={`${a.name} — ${tier.label} drop, ${avatarPrice(a.key)} Style Points. Unlock it in your Wallet.`}
+                        className="nz-drop flex min-h-[140px] w-full flex-col items-center justify-between gap-1.5 px-2.5 pb-2.5 pt-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
                       >
-                        <span className="relative">
-                          <PlayerAvatar avatarKey={a.key} userId={userId} label={a.name} size={60} className="grayscale" />
-                          <span className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full bg-[#18212C] text-[11px]" aria-hidden>🔒</span>
+                        <span className="nz-drop-tier">{tier.label}</span>
+                        <span className="nz-drop-art relative grid place-items-center">
+                          <PlayerAvatar avatarKey={a.key} userId={userId} label={a.name} size={56} />
+                          <span className="nz-drop-lock" aria-hidden>
+                            <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                              <rect x="4.5" y="10.5" width="15" height="10" rx="2" />
+                              <path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7" />
+                            </svg>
+                          </span>
                         </span>
-                        <span className="max-w-full truncate text-[11px] font-bold text-[#F5F7FA]/70">{a.name}</span>
-                        <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-[#93A1B3]">{avatarPrice(a.key)} SP · Wallet</span>
-                      </div>
+                        <span className="w-full">
+                          <span className="block w-full truncate text-[11px] font-extrabold text-[#F5F7FA]">{a.name}</span>
+                          <span className="nz-drop-price mt-1">
+                            {avatarPrice(a.key)} SP
+                            <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                              <path d="M5 12h13M13 6l6 6-6 6" />
+                            </svg>
+                          </span>
+                        </span>
+                      </a>
                     );
                   }
                   return (

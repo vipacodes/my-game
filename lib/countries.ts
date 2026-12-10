@@ -71,3 +71,26 @@ export function normalizeCountry(input: string | null | undefined): string | nul
 export function isValidCountry(input: string | null | undefined): boolean {
   return normalizeCountry(input) !== null;
 }
+
+/** Lookup by canonical name, alpha-2 or alpha-3 (case-insensitive). */
+export function findCountry(input: string | null | undefined): Country | null {
+  const raw = String(input ?? "").trim();
+  if (!raw) return null;
+  const lower = raw.toLowerCase();
+  const upper = raw.toUpperCase();
+  return (
+    COUNTRIES.find((c) => c.name.toLowerCase() === lower) ??
+    COUNTRIES.find((c) => c.code2 === upper) ??
+    COUNTRIES.find((c) => c.code3 === upper) ??
+    null
+  );
+}
+
+/**
+ * Flag image for a stored country value. Flags render as PNG images because
+ * Windows browsers do not draw regional-indicator emoji as flags.
+ */
+export function countryFlagUrl(input: string | null | undefined): string | null {
+  const c = findCountry(input);
+  return c ? `https://flagcdn.com/w80/${c.code2.toLowerCase()}.png` : null;
+}

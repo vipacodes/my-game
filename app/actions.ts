@@ -22,14 +22,6 @@ export async function login(formData: FormData) {
   redirect("/");
 }
 
-export async function quickLogin(formData: FormData) {
-  const username = String(formData.get("username") || "");
-  const u = await get<any>("SELECT * FROM users WHERE username=$1", [username]);
-  if (!u) redirect("/login?error=Unknown+demo+user");
-  await setSession(Number(u.id));
-  redirect("/");
-}
-
 export async function registerUser(formData: FormData) {
   const username = String(formData.get("username") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
@@ -69,10 +61,13 @@ export async function setAvatarAction(formData: FormData) {
   }
   // Locked cosmetic drops must be bought in the Wallet first.
   const me = await get<any>("SELECT avatar_key, owned_avatars FROM users WHERE id=$1", [Number(user.id)]);
-  if (!parseOwnedAvatars(me?.owned_avatars, me?.avatar_key).includes(avatarKey)) {
+  const owned = parseOwnedAvatars(me?.owned_avatars, me?.avatar_key);
+  if (!owned.includes(avatarKey)) {
     redirect(`/profile?error=${encodeURIComponent(`That avatar is locked — buy it in your Wallet for ${avatarPrice(avatarKey)} Style Points.`)}`);
   }
-  await run("UPDATE users SET avatar_key=$1 WHERE id=$2", [avatarKey, Number(user.id)]);
+  // Ownership is permanent: the equipped avatar is written into owned_avatars
+  // so it stays yours after you switch to another one.
+  await run("UPDATE users SET avatar_key=$1, owned_avatars=$2 WHERE id=$3", [avatarKey, owned.join(","), Number(user.id)]);
   revalidatePath("/", "layout");
   redirect("/profile?saved=1");
 }
@@ -596,7 +591,7 @@ export async function updateProfileAction(formData: FormData) {
   const bio = String(formData.get("bio") || "").trim().slice(0, 280);
   try {
     if (displayName.length < 1) throw new Error("Display name cannot be empty.");
-    if (countryRaw && !country) throw new Error("Please enter a real country (e.g. Nigeria, Ghana, United Kingdom) — codes like NG also work.");
+    if (countryRaw && !country) throw new Error("Pick your country from the list.");
     await run("UPDATE users SET display_name=$1, country=$2, bio=$3 WHERE id=$4", [
       displayName,
       country,

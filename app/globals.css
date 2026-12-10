@@ -93,28 +93,64 @@ button {
   background: var(--lime);
 }
 
-/* The default surface: a sheet of the programme. */
-.club-card {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: 0 18px 40px -28px rgba(0, 0, 0, 0.8);
+/* ── HUD surfaces ───────────────────────────────────────────────
+   Every container is a machined panel: dark steel gradient, a lit
+   top edge, corner brackets and a crisp 1px outline. No soft
+   rounded SaaS cards. */
+.club-card,
+.nz-card {
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-top-color: rgba(46, 197, 255, 0.34);
+  border-radius: 6px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 92px),
+    linear-gradient(180deg, #141b25 0%, #0e141b 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 1px 0 rgba(0, 0, 0, 0.55),
+    0 22px 44px -34px rgba(0, 0, 0, 0.95);
+}
+.club-card::after,
+.nz-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(90deg, rgba(46, 197, 255, 0.7), rgba(46, 197, 255, 0)) top left / 20px 1px no-repeat,
+    linear-gradient(180deg, rgba(46, 197, 255, 0.7), rgba(46, 197, 255, 0)) top left / 1px 20px no-repeat,
+    linear-gradient(270deg, rgba(46, 197, 255, 0.45), rgba(46, 197, 255, 0)) bottom right / 20px 1px no-repeat,
+    linear-gradient(0deg, rgba(46, 197, 255, 0.45), rgba(46, 197, 255, 0)) bottom right / 1px 20px no-repeat;
+  opacity: 0.45;
+  transition: opacity 160ms ease;
+}
+.club-card:hover::after,
+.nz-card:hover::after {
+  opacity: 0.85;
 }
 
-/* Dark felt panel for hero moments and closing calls to action. */
+/* Dark steel panel for hero moments and closing calls to action. */
 .club-panel {
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: calc(var(--radius) + 6px);
+  position: relative;
+  border: 1px solid rgba(46, 197, 255, 0.22);
+  border-radius: calc(var(--radius) + 2px);
   background:
-    radial-gradient(110% 90% at 8% 0%, rgba(46, 197, 255, 0.1), transparent 54%),
+    linear-gradient(rgba(255, 255, 255, 0.026) 1px, transparent 1px) 0 0 / 34px 34px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.026) 1px, transparent 1px) 0 0 / 34px 34px,
+    radial-gradient(110% 90% at 8% 0%, rgba(46, 197, 255, 0.12), transparent 54%),
     radial-gradient(90% 90% at 100% 100%, rgba(57, 208, 255, 0.08), transparent 60%),
     linear-gradient(155deg, #121821 0%, #0d1218 52%, #0b0f14 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 30px 60px -50px rgba(0, 0, 0, 1);
   color: #f7f4e9;
 }
 
 /* Hairline rule used above section headings and inside tables. */
 .club-rule {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
 }
 
 /* Condensed tabular numerals for scores, counts and clocks. */
@@ -126,16 +162,17 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-/* Paper-tinted field used by forms and search. */
+/* Input field used by forms and search. */
 .club-field {
   width: 100%;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: #10161f;
   padding: 0.625rem 0.875rem;
   font-size: 0.875rem;
   color: var(--ink);
   outline: none;
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.5);
   transition: border-color 120ms ease, box-shadow 120ms ease, background 120ms ease;
 }
 .club-field::placeholder {
@@ -143,8 +180,8 @@ button {
 }
 .club-field:focus {
   border-color: var(--lime);
-  background: rgba(255, 255, 255, 0.07);
-  box-shadow: 0 0 0 3px rgba(46, 197, 255, 0.15);
+  background: #121a24;
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.4), 0 0 0 3px rgba(46, 197, 255, 0.16);
 }
 
 /* Quiet outline action used beside the solid ink button. */
@@ -155,8 +192,8 @@ button {
   justify-content: center;
   gap: 0.4rem;
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  background: transparent;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.02);
   color: var(--ink);
   font-size: 0.8125rem;
   font-weight: 600;
@@ -164,8 +201,8 @@ button {
   transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;
 }
 .club-ghost:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: var(--ink-3);
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(46, 197, 255, 0.55);
 }
 .club-ghost:active {
   transform: translateY(1px) scale(0.98);
@@ -182,17 +219,18 @@ button {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 8px;
-  background: #18212c;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  background: linear-gradient(180deg, #1e2836 0%, #151d27 100%);
   color: #f5f7fa;
   font-size: 0.8125rem;
   font-weight: 700;
   padding: 0.55rem 1rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 16px -12px #000;
   transition: background 140ms ease, transform 120ms ease, filter 120ms ease;
 }
 .club-solid:hover {
-  background: #1f2a38;
+  background: linear-gradient(180deg, #263444 0%, #1a2431 100%);
 }
 .club-solid:active {
   transform: translateY(1px) scale(0.98);
@@ -210,12 +248,13 @@ button {
   justify-content: center;
   gap: 0.4rem;
   border: 1px solid #1FB6F2;
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--lime);
   color: #0b0f14;
   font-size: 0.8125rem;
   font-weight: 800;
   padding: 0.55rem 1rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 10px 22px -14px rgba(46, 197, 255, 0.9);
   transition: background 140ms ease, transform 120ms ease, filter 120ms ease;
 }
 .club-matchpoint:hover {
@@ -231,20 +270,17 @@ button {
 
 /* ── NUZEK dark surfaces (homepage shell + leaderboards) ── */
 .nz-panel {
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: calc(var(--radius) + 6px);
+  position: relative;
+  border: 1px solid rgba(46, 197, 255, 0.2);
+  border-radius: calc(var(--radius) + 2px);
   background:
-    radial-gradient(110% 90% at 8% 0%, rgba(46, 197, 255, 0.09), transparent 54%),
+    linear-gradient(rgba(255, 255, 255, 0.024) 1px, transparent 1px) 0 0 / 34px 34px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.024) 1px, transparent 1px) 0 0 / 34px 34px,
+    radial-gradient(110% 90% at 8% 0%, rgba(46, 197, 255, 0.1), transparent 54%),
     radial-gradient(90% 90% at 100% 100%, rgba(57, 208, 255, 0.07), transparent 60%),
     linear-gradient(155deg, #121821 0%, #0d1218 55%, #0b0f14 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   color: #f5f7fa;
-}
-.nz-card {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--radius);
-  background: linear-gradient(180deg, #121821, #0f141b);
-  color: #e9edf3;
-  box-shadow: 0 24px 48px -44px rgba(0, 0, 0, 0.85);
 }
 .nz-rule {
   border-top: 1px solid rgba(255, 255, 255, 0.12);
@@ -252,12 +288,13 @@ button {
 .nz-field {
   width: 100%;
   border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
   padding: 0.625rem 0.875rem;
   font-size: 0.875rem;
   color: #f4f6ee;
   outline: none;
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.4);
   transition: border-color 120ms ease, background 120ms ease;
 }
 .nz-field::placeholder {
@@ -274,18 +311,119 @@ button {
   justify-content: center;
   gap: 0.4rem;
   border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 8px;
-  background: transparent;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.02);
   color: #f4f6ee;
   font-size: 0.8125rem;
   font-weight: 600;
   padding: 0.5rem 0.9rem;
-  transition: background 120ms ease, border-color 120ms ease;
+  transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
 }
 .nz-ghost:hover {
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(46, 197, 255, 0.6);
 }
+.nz-ghost:active {
+  transform: translateY(1px);
+}
+
+/* ── Cosmetic drops ─────────────────────────────────────────────
+   A locked avatar is a collectible behind glass, not a greyed-out
+   tile: tier-coloured frame, foil sweep, seal and price plaque. */
+.nz-drop {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--tier-line, rgba(255, 255, 255, 0.16));
+  border-radius: 6px;
+  background:
+    radial-gradient(120% 85% at 50% 0%, var(--tier-soft, rgba(255, 255, 255, 0.05)), transparent 62%),
+    linear-gradient(168deg, #161d28 0%, #0b1016 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 14px 30px -22px var(--tier-glow, rgba(0, 0, 0, 0.8));
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.nz-drop::before {
+  content: "";
+  position: absolute;
+  top: -70%;
+  bottom: -70%;
+  left: -85%;
+  width: 55%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.1) 45%, var(--tier-soft, rgba(255, 255, 255, 0.1)) 52%, transparent 60%);
+  transform: rotate(8deg);
+  pointer-events: none;
+}
+.nz-drop:hover,
+.nz-drop:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--tier, #2ec5ff);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 18px 34px -18px var(--tier-glow, rgba(46, 197, 255, 0.4));
+}
+.nz-drop:active {
+  transform: translateY(0) scale(0.985);
+}
+.nz-drop-tier {
+  font-family: var(--font-barlow-condensed), Impact, sans-serif;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--tier, #93a1b3);
+}
+.nz-drop-art {
+  width: 62px;
+  height: 62px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 50% 40%, var(--tier-soft, transparent), transparent 70%);
+  box-shadow: inset 0 0 0 1px var(--tier-line, rgba(255, 255, 255, 0.15));
+}
+.nz-drop-lock {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--tier-line, rgba(255, 255, 255, 0.3));
+  background: #0b0f14;
+  color: var(--tier, #f5f7fa);
+  box-shadow: 0 0 10px var(--tier-glow, rgba(0, 0, 0, 0.6));
+}
+.nz-drop-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid var(--tier-line, rgba(255, 255, 255, 0.2));
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.42);
+  padding: 2px 6px;
+  font-family: var(--font-barlow-condensed), Impact, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--tier, #f5f7fa);
+}
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nz-drop:hover::before {
+    animation: nz-foil 720ms ease-out;
+  }
+}
+@keyframes nz-foil {
+  from {
+    left: -85%;
+  }
+  to {
+    left: 135%;
+  }
 }
 
 /* ── one orchestrated page entrance ─────────────────────────── */

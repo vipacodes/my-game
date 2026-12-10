@@ -11,6 +11,7 @@ import { getFollowCounts, getMutuals } from "@/lib/profileData";
 import { AchievementGrid } from "@/components/AchievementGrid";
 import { EditProfileButton } from "@/components/EditProfileModal";
 import { AvatarPickerButton } from "@/components/AvatarPickerModal";
+import { CountryFlag } from "@/components/CountryFlag";
 import { bioStyleClass } from "@/lib/bioStyles";
 import { deleteAccountAction } from "@/app/actions";
 
@@ -128,9 +129,6 @@ export default async function ProfilePage({
     .slice(0, 4);
   const wallet = await get<any>("SELECT style_points FROM wallets WHERE user_id=$1", [Number(user.id)]);
   const mutuals = tab === "friends" ? await getMutuals(Number(user.id)) : [];
-  const unreadMessages = Number(
-    ((await get<any>("SELECT COUNT(*)::int AS c FROM messages WHERE receiver_id=$1 AND is_read=0", [Number(user.id)]).catch(() => null))?.c ?? 0)
-  );
 
   const statRow: [string, string, "trophy" | "star" | "pad" | "users", string][] = [
     ["Total Points", stats.points.toLocaleString(), "trophy", "text-[#F5C542]"],
@@ -189,7 +187,7 @@ export default async function ProfilePage({
             </p>
             <p className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs font-semibold text-[#F5F7FA]/55 sm:justify-start">
               <span>{onlineNow ? <span className="text-[#3DDC84]">● Online now</span> : "Offline"}</span>
-              {country && <span>{country}</span>}
+              {country && <CountryFlag country={country} size={15} withName />}
               {joined && <span>Joined {joined}</span>}
               <span>Level {stats.level}</span>
               <span className="rounded border border-white/15 bg-white/[0.05] px-1.5 py-0.5 font-data text-[10px] font-bold tabular-nums text-[#F5F7FA]/70">
@@ -199,14 +197,6 @@ export default async function ProfilePage({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <Link href="/messages" className="nz-ghost relative min-h-10 px-3.5 text-xs uppercase">
-              Messages
-              {unreadMessages > 0 && (
-                <span className="ml-1.5 rounded-full bg-[#2EC5FF] px-1.5 py-0.5 font-data text-[10px] font-black tabular-nums text-[#0B0F14]">
-                  {unreadMessages > 99 ? "99+" : unreadMessages}
-                </span>
-              )}
-            </Link>
             <EditProfileButton
               displayName={displayName}
               country={country}
