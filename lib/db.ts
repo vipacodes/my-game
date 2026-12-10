@@ -59,6 +59,17 @@ export function toPg(sql: string): string {
 let pool: any = null; // pg.Pool
 let readyPromise: Promise<void> | null = null;
 
+/**
+ * Bump when adding an idempotent migration below. The marker row in
+ * `public.platform_schema` lets a cold serverless instance skip the whole DDL
+ * block with two cheap catalog reads instead of ~30 round-trips (which could
+ * exceed the function timeout on the first request after a deploy).
+ */
+const SCHEMA_VERSION = 20261210130000;
+
+/** True when this instance read a current marker row — seeding can be skipped. */
+let schemaCurrent = false;
+
 /** Postgres DDL for the embedded backend. Mirrors the migrations deployed to Supabase. */
 const PG_SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -272,6 +283,19 @@ async function initBackend() {
   // Create the schema only when missing (Supabase migrations already deployed it).
   const probe = await pool.query("SELECT to_regclass('public.users') AS t");
   if (!probe.rows[0]?.t) await pool.query(PG_SCHEMA);
+
+  // Fast path: schema at the current version. Cold starts then pay two cheap
+  // catalog reads, not a full migration. Without this, the first request to a
+  // fresh instance spent seconds in DDL and could time out a server action.
+  const marker = await pool.query("SELECT to_regclass('public.platform_schema') AS t");
+  if (marker.rows[0]?.t) {
+    const v = await pool.query("SELECT version FROM public.platform_schema WHERE id=1");
+    if (Number(v.rows[0]?.version ?? 0) >= SCHEMA_VERSION) {
+      schemaCurrent = true;
+      return;
+    }
+  }
+
   // Additive, idempotent migration for existing databases as well as fresh installs.
   await pool.query("ALTER TABLE public.users ADD COLUMN IF NOT EXISTS avatar_key TEXT");
   await pool.query("ALTER TABLE public.users ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ");
@@ -448,6 +472,9 @@ async function initBackend() {
       );
     }
   }
+
+  // The version marker is written in ensureReady() AFTER seeding, so a
+  // current marker guarantees both migrations and seeds completed.
 }
 
 function wrap(c: any): DbRunner {
@@ -498,10 +525,31 @@ async function rawRun(sql: string, params: any[] = []): Promise<{ id?: number; c
   }
 }
 
+async function markSchemaCurrent(): Promise<void> {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS public.platform_schema (
+      id INTEGER PRIMARY KEY,
+      version BIGINT NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+  `);
+  await pool.query(
+    `INSERT INTO public.platform_schema (id, version) VALUES (1,$1)
+     ON CONFLICT (id) DO UPDATE SET version=EXCLUDED.version, updated_at=now()`,
+    [SCHEMA_VERSION]
+  );
+}
+
 async function ensureReady(): Promise<void> {
   if (!readyPromise) {
     readyPromise = initBackend()
       .then(() => seedIfEmpty())
+      .then(async () => {
+        if (!schemaCurrent) {
+          await markSchemaCurrent();
+          schemaCurrent = true;
+        }
+      })
       .catch((e) => {
         readyPromise = null;
         throw e;
@@ -596,6 +644,9 @@ async function seedUser(username: string, email: string, pw: string, display: st
 }
 
 async function seedIfEmpty() {
+  // Marker was current at cold start: a previous instance already migrated
+  // and seeded this database. Skip the catalogue/count round-trips.
+  if (schemaCurrent) return;
   // Game catalogue - idempotent (Supabase migrations already inserted these).
   const gameRows: [string, string, string, string][] = [
     ["Chess", "chess", "active", "Classical 1v1 chess"],

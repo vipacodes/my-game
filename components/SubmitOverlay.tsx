@@ -1,13 +1,39 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useFormStatus } from "react-dom";
 import { LoadingOverlay } from "./LoadingOverlay";
 
 /**
- * Client wrapper for server-action forms: shows the progress overlay the
- * moment the user taps, and keeps it up through the redirect. Use for any
- * button that submits a server action (Host / Practice / etc).
+ * Client wrappers for server-action forms.
+ *
+ * Progress comes from `useFormStatus`, which React clears as soon as the
+ * submission settles — including a failed request. A hand-rolled
+ * onSubmit/loading flag stayed up forever when an action errored or the
+ * connection dropped, which read as an infinite "Creating your match…".
  */
+
+function PendingButton({
+  children,
+  className,
+  title,
+  label,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  title?: string;
+  label: string;
+}) {
+  const { pending } = useFormStatus();
+  return (
+    <>
+      {pending && <LoadingOverlay label={label} />}
+      <button type="submit" className={className} title={title} disabled={pending}>
+        {children}
+      </button>
+    </>
+  );
+}
+
 export function SubmitOverlay({
   action,
   name,
@@ -21,30 +47,20 @@ export function SubmitOverlay({
   action: (formData: FormData) => void | Promise<void>;
   name: string;
   value: string;
-  children: ReactNode;
+  children: React.ReactNode;
   className?: string;
   label?: string;
   title?: string;
-  extra?: ReactNode;
+  extra?: React.ReactNode;
 }) {
-  const [loading, setLoading] = useState(false);
-  // Watchdog: a stalled server action must never leave a button locked forever.
-  useEffect(() => {
-    if (!loading) return;
-    const t = window.setTimeout(() => setLoading(false), 25000);
-    return () => window.clearTimeout(t);
-  }, [loading]);
   return (
-    <>
-      {loading && <LoadingOverlay label={label} />}
-      <form action={action} onSubmit={() => setLoading(true)} className="contents">
-        <input type="hidden" name={name} value={value} />
-        {extra}
-        <button type="submit" className={className} title={title} disabled={loading}>
-          {children}
-        </button>
-      </form>
-    </>
+    <form action={action} className="contents">
+      <input type="hidden" name={name} value={value} />
+      {extra}
+      <PendingButton className={className} title={title} label={label}>
+        {children}
+      </PendingButton>
+    </form>
   );
 }
 
@@ -55,34 +71,14 @@ export function SubmitButton({
   label = "Creating your match…",
   title,
 }: {
-  children: ReactNode;
+  children: React.ReactNode;
   className?: string;
   label?: string;
   title?: string;
 }) {
-  const [loading, setLoading] = useState(false);
-  // Watchdog: if the action stalls, release the button instead of spinning forever.
-  useEffect(() => {
-    if (!loading) return;
-    const t = window.setTimeout(() => setLoading(false), 25000);
-    return () => window.clearTimeout(t);
-  }, [loading]);
   return (
-    <>
-      {loading && <LoadingOverlay label={label} />}
-      <button
-        type="submit"
-        className={className}
-        title={title}
-        disabled={loading}
-        onClick={(event) => {
-          // Don't lock the form into a loading state when native validation
-          // blocks submission (for example, before the host confirms an entry fee).
-          if (!event.currentTarget.form || event.currentTarget.form.checkValidity()) setLoading(true);
-        }}
-      >
-        {children}
-      </button>
-    </>
+    <PendingButton className={className} title={title} label={label}>
+      {children}
+    </PendingButton>
   );
 }
