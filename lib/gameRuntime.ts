@@ -150,11 +150,19 @@ export async function joinRoom(roomId: number, userId: number): Promise<{ seat: 
   // Never strand a joiner in a lobby whose host has left: the host is the
   // first seat (creator) and must be present (heartbeat < 90s) to accept
   // opponents. Practice rooms (house bot) are exempt — the bot never leaves.
+  // The host themself is always allowed: creating the room is presence, and a
+  // host must never be locked out of their own match by a stale heartbeat.
+  const isOwnRoom = Number(room.host_id) === Number(userId);
   if (!room.is_practice) {
-    const host = await get<any>("SELECT last_seen_at FROM users WHERE id=$1", [room.host_id]);
-    const { isHostOnline } = await import("./presence");
-    if (!isHostOnline(host?.last_seen_at ?? null)) {
-      throw new Error("The host of this match is offline right now. Pick another room or host your own.");
+    if (isOwnRoom) {
+      const { touchPresence } = await import("./presence");
+      await touchPresence(userId).catch(() => {});
+    } else {
+      const host = await get<any>("SELECT last_seen_at FROM users WHERE id=$1", [room.host_id]);
+      const { isHostOnline } = await import("./presence");
+      if (!isHostOnline(host?.last_seen_at ?? null)) {
+        throw new Error("The host of this match is offline right now. Pick another room or host your own.");
+      }
     }
   }
 

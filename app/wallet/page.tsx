@@ -1,14 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import type { CSSProperties } from "react";
 import { get, all } from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { CurrencySelect } from "@/components/CurrencySelect";
 import { currencyOption, formatCreditValue } from "@/lib/currency";
-import { AVATARS, avatarPrice, avatarTier, parseOwnedAvatars, withAlpha } from "@/lib/avatars";
-import { PlayerAvatar } from "@/components/PlayerAvatar";
-import { transferCreditsAction, purchaseAvatarAction } from "@/app/actions";
+import { transferCreditsAction } from "@/app/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +27,7 @@ const SECONDARY_ACCOUNTS = [
   {
     key: "style_points",
     label: "Style points",
-    desc: "Cosmetic-only. Spend them in Cosmetic drops below.",
+    desc: "Cosmetic-only. Spend them on avatar drops from your profile.",
     tone: "text-[#F5F7FA]",
     pill: "bg-[#121821] border-white/20",
   },
@@ -69,11 +66,8 @@ export default async function WalletPage({
   const currency = currencyOption(currencyCode);
 
   const w = (await get("SELECT * FROM wallets WHERE user_id=$1", [user.id])) as any;
-  const me = (await get<any>("SELECT avatar_key, owned_avatars FROM users WHERE id=$1", [Number(user.id)]).catch(() => null)) as any;
   const ledger = (await all("SELECT * FROM ledger_entries WHERE user_id=$1 ORDER BY id DESC LIMIT 40", [user.id])) as any[];
   const entryCredits = Number(w?.entry_credits ?? 0);
-  const ownedAvatars = parseOwnedAvatars(me?.owned_avatars, me?.avatar_key);
-  const paidAvatars = AVATARS.filter((a) => avatarPrice(a.key) > 0);
 
   return (
     <div className="w-full space-y-8">
@@ -142,11 +136,7 @@ export default async function WalletPage({
           Sent {String(sp.sent)} credits to @{String(sp.to ?? "")} (NUZEK ID #{String(sp.tid ?? "")}). Confirmed in their wallet now.
         </div>
       )}
-      {sp.drops && (
-        <div role="status" className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-bold text-[#2EC5FF]">
-          Cosmetic equipped — it is live on your profile everywhere.
-        </div>
-      )}
+
 
       <section className="club-card p-5">
         <h2 className="font-display text-[28px] font-extrabold italic leading-none text-[#F5F7FA]">Send credits to a friend</h2>
@@ -158,63 +148,6 @@ export default async function WalletPage({
           <input required name="amount" type="number" min="1" step="1" placeholder="Amount (credits)" className="club-field min-h-11 font-semibold" />
           <button type="submit" className="club-matchpoint min-h-11 px-5 text-sm font-black uppercase">Send credits</button>
         </form>
-      </section>
-
-      <section id="drops" className="club-card scroll-mt-24 p-5" aria-labelledby="drops-heading">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 id="drops-heading" className="font-display text-[28px] font-extrabold italic leading-none text-[#F5F7FA]">Cosmetic drops</h2>
-            <p className="mt-1.5 text-sm font-medium text-[#AEB9C6]">Avatar cosmetics bought with Style Points — pure style, no gameplay effect.</p>
-          </div>
-          <span className="rounded-[8px] border border-white/20 bg-[#121821] px-3 py-1.5 font-data text-sm font-black tabular-nums text-[#F5F7FA]">
-            {Number(w?.style_points ?? 0).toLocaleString()} SP
-          </span>
-        </div>
-        <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          {paidAvatars.map((a) => {
-            const owned = ownedAvatars.includes(a.key);
-            const equipped = me?.avatar_key === a.key;
-            const tier = avatarTier(a.key);
-            const tierStyle = {
-              "--tier": tier.color,
-              "--tier-soft": withAlpha(tier.color, 0.16),
-              "--tier-line": withAlpha(tier.color, 0.45),
-              "--tier-glow": withAlpha(tier.color, 0.4),
-            } as CSSProperties;
-            return (
-              <li
-                key={a.key}
-                style={tierStyle}
-                className={`nz-drop flex flex-col items-center justify-between gap-1.5 px-3 pb-3 pt-2.5 text-center ${equipped ? "border-[#2EC5FF]" : ""}`}
-              >
-                <span className="nz-drop-tier">{tier.label}</span>
-                <span className="nz-drop-art relative grid place-items-center">
-                  <PlayerAvatar avatarKey={a.key} userId={Number(user.id)} label={a.name} size={64} />
-                  {!owned && (
-                    <span className="nz-drop-lock" aria-hidden>
-                      <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-                        <rect x="4.5" y="10.5" width="15" height="10" rx="2" />
-                        <path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7" />
-                      </svg>
-                    </span>
-                  )}
-                </span>
-                <span className="text-sm font-extrabold text-[#F5F7FA]">{a.name}</span>
-                <span className="text-[11px] font-medium leading-tight text-[#93A1B3]">{a.title}</span>
-                <form action={purchaseAvatarAction} className="mt-1 w-full">
-                  <input type="hidden" name="avatar_key" value={a.key} />
-                  <button
-                    type="submit"
-                    className={`min-h-10 w-full rounded-[6px] px-3 text-xs font-black uppercase transition-all active:scale-95 ${equipped ? "cursor-default border border-[#2EC5FF]/60 text-[#2EC5FF]" : owned ? "club-ghost" : "club-matchpoint"}`}
-                    aria-pressed={equipped}
-                  >
-                    {equipped ? "Equipped" : owned ? "Equip" : `Unlock · ${avatarPrice(a.key)} SP`}
-                  </button>
-                </form>
-              </li>
-            );
-          })}
-        </ul>
       </section>
 
       <section className="club-card overflow-hidden" aria-labelledby="tx-heading">

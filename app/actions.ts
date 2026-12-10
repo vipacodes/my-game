@@ -729,13 +729,12 @@ export async function purchaseAvatarAction(formData: FormData) {
     await run("UPDATE users SET owned_avatars=$1, avatar_key=$2 WHERE id=$3", [owned.join(","), avatarKey, Number(user.id)]);
   } catch (e: any) {
     if (isRedirect(e)) throw e;
-    redirect(`/wallet?error=${encodeURIComponent(e?.message || "Could not equip avatar")}`);
+    redirect(`/profile?error=${encodeURIComponent(e?.message || "Could not unlock avatar")}`);
     return;
   }
-  revalidatePath("/wallet");
   revalidatePath("/profile");
   revalidatePath("/", "layout");
-  redirect("/wallet?drops=1");
+  redirect("/profile?saved=avatar");
 }
 
 /** Admin only: release a held credit to the player's balance, or reject it. */

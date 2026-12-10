@@ -164,7 +164,7 @@ export default async function ProfilePage({
               aria-hidden
               className={`absolute bottom-1.5 right-1.5 h-4 w-4 rounded-full border-2 border-[#0B0F14] ${onlineNow ? "bg-[#3DDC84]" : "bg-zinc-500"}`}
             />
-            <AvatarPickerButton avatars={AVATARS} selectedKey={selected} userId={Number(user.id)} ownedKeys={parseOwnedAvatars(fresh?.owned_avatars, String(fresh?.avatar_key ?? selected))} />
+            <AvatarPickerButton avatars={AVATARS} selectedKey={selected} userId={Number(user.id)} ownedKeys={parseOwnedAvatars(fresh?.owned_avatars, String(fresh?.avatar_key ?? selected))} stylePoints={Number(wallet?.style_points ?? 0)} />
           </div>
 
           <div className="min-w-0 flex-1">
@@ -229,7 +229,11 @@ export default async function ProfilePage({
 
       {params.saved && (
         <div role="status" className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
-          {params.saved === "profile" ? "Profile saved." : "Avatar saved — you'll see it across the arena."}
+          {params.saved === "profile"
+            ? "Profile saved."
+            : params.saved === "avatar"
+              ? "Avatar unlocked and equipped — it is live everywhere."
+              : "Avatar saved — you'll see it across the arena."}
         </div>
       )}
       {params.error && (

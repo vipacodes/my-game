@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { LoadingOverlay } from "./LoadingOverlay";
 
 /**
@@ -28,6 +28,12 @@ export function SubmitOverlay({
   extra?: ReactNode;
 }) {
   const [loading, setLoading] = useState(false);
+  // Watchdog: a stalled server action must never leave a button locked forever.
+  useEffect(() => {
+    if (!loading) return;
+    const t = window.setTimeout(() => setLoading(false), 25000);
+    return () => window.clearTimeout(t);
+  }, [loading]);
   return (
     <>
       {loading && <LoadingOverlay label={label} />}
@@ -55,6 +61,12 @@ export function SubmitButton({
   title?: string;
 }) {
   const [loading, setLoading] = useState(false);
+  // Watchdog: if the action stalls, release the button instead of spinning forever.
+  useEffect(() => {
+    if (!loading) return;
+    const t = window.setTimeout(() => setLoading(false), 25000);
+    return () => window.clearTimeout(t);
+  }, [loading]);
   return (
     <>
       {loading && <LoadingOverlay label={label} />}

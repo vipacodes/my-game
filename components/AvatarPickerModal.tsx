@@ -3,7 +3,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
-import { setAvatarAction } from "@/app/actions";
+import { purchaseAvatarAction, setAvatarAction } from "@/app/actions";
 import { avatarPrice, avatarTier, withAlpha } from "@/lib/avatars";
 
 export interface AvatarOption {
@@ -18,11 +18,13 @@ export function AvatarPickerButton({
   selectedKey,
   userId,
   ownedKeys,
+  stylePoints = 0,
 }: {
   avatars: readonly AvatarOption[];
   selectedKey: string;
   userId: number;
   ownedKeys?: readonly string[];
+  stylePoints?: number;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -58,19 +60,24 @@ export function AvatarPickerButton({
           <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Choose your avatar">
             <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="absolute inset-0 cursor-default bg-black/75 backdrop-blur-sm" />
             <div className="animate-pop relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[16px] border border-white/15 bg-[#121821] p-5 pb-6 shadow-[0_32px_80px_-24px_rgba(0,0,0,0.9)] sm:rounded-[8px]">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 className="font-display text-[24px] font-extrabold italic uppercase leading-none text-[#F5F7FA]">Choose avatar</h2>
                   <p className="mt-1 text-xs text-[#93A1B3]">Cosmetic only — tap one to equip it everywhere.</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  aria-label="Close avatar picker"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-[8px] border border-white/20 bg-white/[0.05] text-lg font-bold text-white transition-all hover:bg-white/10 active:scale-95"
-                >
-                  ×
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="rounded-[6px] border border-[#2EC5FF]/45 bg-[#2EC5FF]/10 px-2 py-1 font-data text-[11px] font-black tabular-nums text-[#2EC5FF]" title="Style Points">
+                    {stylePoints.toLocaleString()} SP
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(false)}
+                    aria-label="Close avatar picker"
+                    className="grid h-9 w-9 place-items-center rounded-[8px] border border-white/20 bg-white/[0.05] text-lg font-bold text-white transition-all hover:bg-white/10 active:scale-95"
+                  >
+                    ×
+                  </button>
+                </div>
               </div>
               <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {avatars.map((a) => {
@@ -78,6 +85,8 @@ export function AvatarPickerButton({
                   const locked = ownedKeys ? !ownedKeys.includes(a.key) : false;
                   if (locked) {
                     const tier = avatarTier(a.key);
+                    const price = avatarPrice(a.key);
+                    const afford = stylePoints >= price;
                     const tierStyle = {
                       "--tier": tier.color,
                       "--tier-soft": withAlpha(tier.color, 0.16),
@@ -85,33 +94,43 @@ export function AvatarPickerButton({
                       "--tier-glow": withAlpha(tier.color, 0.4),
                     } as CSSProperties;
                     return (
-                      <a
-                        key={a.key}
-                        href="/wallet#drops"
-                        style={tierStyle}
-                        aria-label={`${a.name} — ${tier.label} drop, ${avatarPrice(a.key)} Style Points. Unlock it in your Wallet.`}
-                        className="nz-drop flex min-h-[140px] w-full flex-col items-center justify-between gap-1.5 px-2.5 pb-2.5 pt-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
-                      >
-                        <span className="nz-drop-tier">{tier.label}</span>
-                        <span className="nz-drop-art relative grid place-items-center">
-                          <PlayerAvatar avatarKey={a.key} userId={userId} label={a.name} size={56} />
-                          <span className="nz-drop-lock" aria-hidden>
-                            <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-                              <rect x="4.5" y="10.5" width="15" height="10" rx="2" />
-                              <path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7" />
-                            </svg>
+                      <form key={a.key} action={purchaseAvatarAction} className="contents">
+                        <input type="hidden" name="avatar_key" value={a.key} />
+                        <button
+                          type="submit"
+                          disabled={!afford}
+                          style={tierStyle}
+                          title={afford ? `Unlock for ${price} SP` : `Need ${price - stylePoints} more SP`}
+                          aria-label={`Unlock ${a.name} — ${tier.label} drop for ${price} Style Points`}
+                          className="nz-drop flex min-h-[146px] w-full flex-col items-center justify-between gap-1.5 px-2.5 pb-2.5 pt-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] disabled:cursor-not-allowed disabled:opacity-80"
+                        >
+                          <span className="nz-drop-tier">{tier.label}</span>
+                          <span className="nz-drop-art relative grid place-items-center">
+                            <PlayerAvatar avatarKey={a.key} userId={userId} label={a.name} size={56} />
+                            <span className="nz-drop-lock" aria-hidden>
+                              <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                                <rect x="4.5" y="10.5" width="15" height="10" rx="2" />
+                                <path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7" />
+                              </svg>
+                            </span>
                           </span>
-                        </span>
-                        <span className="w-full">
-                          <span className="block w-full truncate text-[11px] font-extrabold text-[#F5F7FA]">{a.name}</span>
-                          <span className="nz-drop-price mt-1">
-                            {avatarPrice(a.key)} SP
-                            <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                              <path d="M5 12h13M13 6l6 6-6 6" />
-                            </svg>
+                          <span className="w-full">
+                            <span className="block w-full truncate text-[11px] font-extrabold text-[#F5F7FA]">{a.name}</span>
+                            <span className="nz-drop-price mt-1">
+                              {afford ? (
+                                <>
+                                  {price} SP
+                                  <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                                    <path d="M5 12h13M13 6l6 6-6 6" />
+                                  </svg>
+                                </>
+                              ) : (
+                                <>Need {price - stylePoints} SP</>
+                              )}
+                            </span>
                           </span>
-                        </span>
-                      </a>
+                        </button>
+                      </form>
                     );
                   }
                   return (
@@ -137,6 +156,9 @@ export function AvatarPickerButton({
                   );
                 })}
               </div>
+              <p className="mt-3 text-[11px] leading-relaxed text-[#93A1B3]">
+                Locked drops unlock with Style Points and stay yours forever. Earn SP from matches and achievements.
+              </p>
             </div>
           </div>,
           document.body
