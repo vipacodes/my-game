@@ -11,15 +11,15 @@ const ITEMS: [string, string, React.ReactNode][] = [
   ["/wallet", "Wallet", <path key="wallet-icon" d="M3 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1h-2V7H5v10h12v-1h2v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm14 3h4v4h-4a2 2 0 0 1 0-4Z" />],
 ];
 
-/** Professional mobile bottom navigation (hidden on desktop and inside live gameplay). */
+/** Professional mobile bottom navigation. Always visible (including during
+ *  and after matches); fullscreen game boards pad above it. Hidden on desktop. */
 export function BottomNav() {
   const pathname = usePathname();
-  if (pathname.startsWith("/play/") || pathname.startsWith("/levels/play")) return null;
 
   return (
     <nav
       aria-label="Main navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0B0F14]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-[60] border-t border-white/10 bg-[#0B0F14]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
       <div className="grid grid-cols-5">
         {ITEMS.map(([href, label, icon]) => {

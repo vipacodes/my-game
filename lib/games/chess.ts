@@ -441,8 +441,9 @@ export const chess: GameModule<ChessConfig, ChessState> = {
     if (!Number.isInteger(from) || !Number.isInteger(to)) throw new Error("Malformed move.");
 
     const moves = legalMoves(state, colour);
+    const promoWanted = String(payload?.promotion ?? "q").toLowerCase();
     const match = moves.find(
-      (m) => m.from === from && m.to === to && (m.promotion ?? "q") === (payload?.promotion ?? "q")
+      (m) => m.from === from && m.to === to && (m.promotion ?? "q") === promoWanted
     );
     if (!match) throw new Error("Illegal move.");
 

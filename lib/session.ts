@@ -42,7 +42,8 @@ export function readSessionValue(value: string | undefined): number | null {
 }
 
 const GUEST_COOKIE = "guest_id";
-const guestCache = new Map<string, any>();
+const guestCache = new Map<string, { u: any; t: number }>();
+const GUEST_TTL_MS = 30_000;
 
 /**
  * Testing mode (GUEST_PLAY=1): anonymous visitors get a stable per-browser
@@ -55,10 +56,11 @@ async function ensureGuest(gid: string): Promise<any | null> {
   const username = `guest_${gid.slice(0, 8)}`;
   const cols = "id, username, display_name, country, trust_badge, is_admin, avatar_key";
   const cached = guestCache.get(username);
+  if (cached && Date.now() - cached.t < GUEST_TTL_MS) return cached.u;
   if (cached) {
-    const latest = await get(`SELECT ${cols} FROM users WHERE id=$1`, [cached.id]);
+    const latest = await get(`SELECT ${cols} FROM users WHERE id=$1`, [cached.u.id]);
     if (latest) {
-      guestCache.set(username, latest);
+      guestCache.set(username, { u: latest, t: Date.now() });
       return latest;
     }
   }
@@ -76,7 +78,7 @@ async function ensureGuest(gid: string): Promise<any | null> {
       );
     }
   }
-  if (u) guestCache.set(username, u);
+  if (u) guestCache.set(username, { u, t: Date.now() });
   return u;
 }
 
@@ -105,6 +107,23 @@ export async function currentUser(): Promise<any | null> {
 export async function currentUserId(): Promise<number | null> {
   const u = await currentUser();
   return u ? Number(u.id) : null;
+}
+
+/**
+ * Cheap identity for hot polling endpoints: a valid signed `sid` cookie is
+ * authoritative on its own (HMAC-verified), so signed-in players cost zero DB
+ * round-trips per poll. Falls back to the full lookup for guests. Callers
+ * must still enforce membership/restriction rules against the DB.
+ */
+export async function fastUserId(): Promise<number | null> {
+  try {
+    const c = await cookies();
+    const uid = readSessionValue(c.get(COOKIE)?.value);
+    if (uid) return uid;
+  } catch {
+    /* fall through to the full lookup */
+  }
+  return currentUserId();
 }
 
 export async function setSession(userId: number) {

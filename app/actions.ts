@@ -26,16 +26,26 @@ export async function registerUser(formData: FormData) {
   const username = String(formData.get("username") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
   const email = String(formData.get("email") || "").trim().toLowerCase();
+  // Letters and numbers are both welcome (underscores too). Usernames are
+  // stored lowercase and must be unique across all players, case-insensitively.
   if (!/^[a-z0-9_]{3,20}$/.test(username)) redirect("/login?error=Username+must+be+3-20+letters%2C+numbers+or+underscores");
+  if (username.startsWith("guest_") || username === "practice_bot") redirect("/login?error=That+username+is+reserved");
   if (password.length < 6) redirect("/login?error=Password+must+be+at+least+6+characters");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) redirect("/login?error=Enter+a+valid+email+%E2%80%94+it+is+used+only+for+password+recovery");
-  if (await get("SELECT 1 FROM users WHERE username=$1", [username])) redirect("/login?error=Username+already+taken");
+  if (await get("SELECT 1 FROM users WHERE lower(username)=$1", [username])) redirect("/login?error=Username+already+taken");
   if (await get("SELECT 1 FROM users WHERE lower(email)=$1", [email])) redirect("/login?error=That+email+already+has+an+account+%E2%80%94+sign+in+or+reset+your+password");
-  const r = await run(
-    "INSERT INTO users (username, email, password_hash, display_name) VALUES ($1,$2,$3,$4) RETURNING id",
-    [username, email, hashPassword(password), username]
-  );
-  const id = r.id as number;
+  let id: number;
+  try {
+    const r = await run(
+      "INSERT INTO users (username, email, password_hash, display_name) VALUES ($1,$2,$3,$4) RETURNING id",
+      [username, email, hashPassword(password), username]
+    );
+    id = r.id as number;
+  } catch (e: any) {
+    // Concurrent signups racing for the same name: the UNIQUE index decides.
+    if (e?.code === "23505") redirect("/login?error=Username+already+taken");
+    throw e;
+  }
   await run("INSERT INTO wallets (user_id, entry_credits) VALUES ($1, 500)", [id]);
   await run(
     `INSERT INTO ledger_entries (user_id, account, type, amount, direction, reference, note, balance_before, balance_after)
@@ -566,7 +576,7 @@ export async function transferCreditsAction(formData: FormData) {
       throw new Error("Credits can only be sent to registered players.");
     if (Number(target.is_restricted) === 1) throw new Error("That player's account is restricted and cannot receive credits.");
 
-    await engine.transferCreditsAtomic(Number(user.id), { id: Number(target.id), username: String(target.username) }, amount);
+    await engine.transferCreditsAtomic(Number(user.id), { id: Number(target.id), username: String(target.username) }, amount, String(user.username));
     await engine.notify(Number(target.id), "credits_received", `@${user.username} sent you ${amount} credits (NUZEK ID #${user.id}).`);
     await engine.notify(Number(user.id), "credits_sent", `You sent ${amount} credits to @${target.username} (NUZEK ID #${target.id}).`);
     receipt = { username: String(target.username), id: Number(target.id) };

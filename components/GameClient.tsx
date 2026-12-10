@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { GameIcon } from "./GameIcon";
 import { PlayerAvatar } from "./PlayerAvatar";
@@ -484,14 +484,32 @@ export function GameClient({
                 : "space-y-5"
       }
       style={
+        // Fullscreen boards pad above the always-visible mobile bottom nav
+        // (~62px + safe-area) so no board edge is covered by it.
         immersiveChess
-          ? { paddingTop: "max(4px, env(safe-area-inset-top))", paddingBottom: "max(4px, env(safe-area-inset-bottom))" }
+          ? { paddingTop: "max(4px, env(safe-area-inset-top))", paddingBottom: "calc(62px + env(safe-area-inset-bottom))" }
           : immersiveQuiz
-            ? { paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }
-            : undefined
+            ? { paddingTop: "env(safe-area-inset-top)", paddingBottom: "calc(62px + env(safe-area-inset-bottom))" }
+            : immersivePool
+              ? { paddingBottom: "calc(62px + env(safe-area-inset-bottom))" }
+              : undefined
       }
     >
       {loadingLabel && <LoadingOverlay label={loadingLabel} />}
+      {(error || reconnecting) && (
+        <div className="pointer-events-none fixed inset-x-0 top-[max(10px,env(safe-area-inset-top))] z-[65] flex flex-col items-center gap-2 px-3">
+          {error && (
+            <HudToast tone="error" role="alert" onDismiss={() => setError(null)}>
+              {error}
+            </HudToast>
+          )}
+          {reconnecting && (
+            <HudToast tone="warn" role="status">
+              Connection interrupted — reconnecting to the match. Your last board state is preserved.
+            </HudToast>
+          )}
+        </div>
+      )}
       {immersiveQuiz || immersivePool ? null : immersiveChess ? (
         <header className="flex shrink-0 items-center gap-2 border-b border-white/10 px-1 py-1.5">
           {/* Opponent (left) */}
@@ -699,12 +717,6 @@ export function GameClient({
           </div>
         </div>
 
-        {error && (
-          <div className="mt-4 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
-            {error}
-          </div>
-        )}
-
         {view.isPractice && state !== "finished" && (
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <span className="rounded-[8px] border border-white/15 bg-[#18212C] px-3 py-1.5 text-[11px] font-bold capitalize text-[#93A1B3]">
@@ -785,16 +797,6 @@ export function GameClient({
         )}
       </header>
         </>
-      )}
-      {reconnecting && (
-        <div className="mx-2 mt-1 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs text-amber-100" role="status">
-          Connection interrupted — reconnecting to the match. Your last board state is preserved.
-        </div>
-      )}
-      {immersive && error && (
-        <div className="mx-2 mt-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs text-rose-200" role="status">
-          {error}
-        </div>
       )}
 
       <div
@@ -1141,6 +1143,56 @@ export function GameClient({
             </div>
           </section>
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Floating HUD toast: a machined steel panel (nz-card brackets + lit top
+ * edge) that pops over the match without shifting layout or scrolling the
+ * player off the board. Replaces the old inline banner rectangles.
+ */
+function HudToast({
+  tone,
+  role,
+  onDismiss,
+  children,
+}: {
+  tone: "warn" | "error";
+  role: "status" | "alert";
+  onDismiss?: () => void;
+  children: ReactNode;
+}) {
+  const warn = tone === "warn";
+  return (
+    <div
+      role={role}
+      className={`nz-card animate-pop flex max-w-[92vw] items-start gap-2.5 px-3.5 py-2.5 shadow-[0_18px_40px_-16px_rgba(0,0,0,0.95)] sm:max-w-md ${warn ? "border-amber-300/50" : "border-rose-400/50"}`}
+      style={{
+        borderTopColor: warn ? "rgba(251, 191, 36, 0.6)" : "rgba(251, 113, 133, 0.6)",
+        background:
+          "linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 72px), linear-gradient(180deg, #17202b 0%, #0d141d 100%)",
+      }}
+    >
+      {warn ? (
+        <span aria-hidden className="mt-0.5 h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-amber-300/25 border-t-amber-300" />
+      ) : (
+        <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+          <path d="M12 9v4M12 17h.01" />
+        </svg>
+      )}
+      <p className="min-w-0 flex-1 text-xs font-semibold leading-snug text-zinc-100">{children}</p>
+      {onDismiss && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss"
+          className="pointer-events-auto -mr-1 -mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-[4px] border border-white/15 bg-white/[0.04] text-sm font-bold leading-none text-zinc-300 transition-all hover:border-white/40 hover:text-white active:scale-95"
+        >
+          ×
+        </button>
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 import { get, run } from "./db";
-import { getRoom, roomPlayers, submitAction } from "./gameRuntime";
+import { getRoom, roomPlayers, submitAction, type RoomRow } from "./gameRuntime";
 import { getGame } from "./games";
 import { legalMoves, inCheck } from "./games/chess";
 import { normalizeAnswer } from "./games/quiz";
@@ -369,15 +369,18 @@ function poolBotShot(state: any, botSeat: number, diff: Difficulty): { angle: nu
 /**
  * Advance a practice match if the bot is due to move. No-op for normal rooms.
  * `force` bypasses the pacing gate (used by the E2E verification script).
+ * `knownRoom` lets the poll route pass the row it just read so no-op polls
+ * cost no extra query. Returns true when the bot actually submitted a move
+ * (callers must then re-read the room instead of reusing their copy).
  */
-export async function botStep(roomId: number, force = false): Promise<void> {
-  const room = await getRoom(roomId);
-  if (!room || Number(room.is_practice) !== 1 || room.state !== "playing") return;
+export async function botStep(roomId: number, force = false, knownRoom?: RoomRow | null): Promise<boolean> {
+  const room = knownRoom ?? (await getRoom(roomId));
+  if (!room || Number(room.is_practice) !== 1 || room.state !== "playing") return false;
 
   const mod = getGame(room.game);
-  if (mod.unavailable) return;
+  if (mod.unavailable) return false;
   const state = JSON.parse(room.game_state_json || "{}");
-  if (mod.isFinished(state)) return;
+  if (mod.isFinished(state)) return false;
 
   const diff = roomDifficulty(room);
   // Quiz progress token changes when either player has used their one attempt
@@ -394,13 +397,13 @@ export async function botStep(roomId: number, force = false): Promise<void> {
   const now = Date.now();
   // Quiz uses persisted per-question thinking timestamps (`roundStartAt`) so
   // delays survive serverless cold starts and never fire instantaneously on Q1.
-  if (room.game !== "quiz" && !force && now - (lastStep.get(gate) ?? 0) < (PACING[room.game] ?? 2000)) return;
+  if (room.game !== "quiz" && !force && now - (lastStep.get(gate) ?? 0) < (PACING[room.game] ?? 2000)) return false;
 
   // Most polls fall inside the pace gate. Avoid loading the room roster unless
   // this request may actually produce a bot action.
   const players = await roomPlayers(roomId);
   const bot = players.find((p) => p.username === PRACTICE_BOT_USERNAME);
-  if (!bot) return;
+  if (!bot) return false;
 
   const actor = { userId: Number(bot.user_id), name: bot.display_name || bot.username, seat: bot.seat };
   let payload: any = null;
@@ -408,9 +411,9 @@ export async function botStep(roomId: number, force = false): Promise<void> {
   switch (room.game) {
     case "chess": {
       const botIsWhite = Number(state.whiteSeat) === Number(bot.seat);
-      if ((state.turn === "w") !== botIsWhite) return; // human to move
+      if ((state.turn === "w") !== botIsWhite) return false; // human to move
       const moves = legalMoves(state);
-      if (!moves.length) return;
+      if (!moves.length) return false;
       const m = chessBotMove(state, moves, Number(bot.seat), botIsWhite ? "w" : "b", diff, now);
       payload = { from: m.from, to: m.to, promotion: (m as any).promotion };
       break;
@@ -422,7 +425,7 @@ export async function botStep(roomId: number, force = false): Promise<void> {
       const board = state.boards?.[bot.seat];
       const rows = board?.length ?? 0;
       const cols = board?.[0]?.length ?? 0;
-      if (!rows || !cols) return;
+      if (!rows || !cols) return false;
       const pairs: { from: [number, number]; to: [number, number] }[] = [];
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
@@ -480,7 +483,7 @@ export async function botStep(roomId: number, force = false): Promise<void> {
       } else {
         payload = best?.payload ?? null;
       }
-      if (!payload) return;
+      if (!payload) return false;
       break;
     }
     case "quiz": {
@@ -494,9 +497,9 @@ export async function botStep(roomId: number, force = false): Promise<void> {
         current.outcome != null ||
         current.answers?.[bot.seat] != null ||
         (Array.isArray(current.wrongBy) && current.wrongBy.includes(bot.seat))
-      ) return;
+      ) return false;
       if (phase === "playing" && state.sessionEndsAt && now >= state.sessionEndsAt && state.scores?.[0] !== state.scores?.[1]) {
-        return;
+        return false;
       }
 
       if (!force) {
@@ -516,7 +519,7 @@ export async function botStep(roomId: number, force = false): Promise<void> {
         if (typeof humanWrongAt === "number" && humanWrongAt > 0) {
           readyAt = Math.min(readyAt, humanWrongAt + 1400);
         }
-        if (now < readyAt) return;
+        if (now < readyAt) return false;
       }
 
       const accuracy = diff === "easy" ? 0.35 : diff === "hard" ? 0.8 : 0.58;
@@ -532,12 +535,12 @@ export async function botStep(roomId: number, force = false): Promise<void> {
       break;
     }
     case "pool": {
-      if (Number(state.turn) !== Number(bot.seat)) return;
+      if (Number(state.turn) !== Number(bot.seat)) return false;
       // Wait for the previous shot replay to settle plus a short human-like pause
       // so the bot never fires mid-animation while still staying comfortably inside 15s.
       if (!force && typeof state.turnStartsAt === "number") {
         const thinkMs = diff === "easy" ? 1500 : diff === "medium" ? 1150 : 850;
-        if (now < state.turnStartsAt + thinkMs) return;
+        if (now < state.turnStartsAt + thinkMs) return false;
       }
       if (state.ballInHand?.[bot.seat]) {
         const spot = poolBotPlace(state, Number(bot.seat), diff);
@@ -558,7 +561,7 @@ export async function botStep(roomId: number, force = false): Promise<void> {
       const kickIndex = totalKicks;
       const clamp01 = (n: number) => Math.max(-0.3, Math.min(1.3, n));
       if (Number(bot.seat) === kicker) {
-        if (state.phase !== "aim" || state.pending?.shot) return;
+        if (state.phase !== "aim" || state.pending?.shot) return false;
         if (!force) await new Promise((resolve) => setTimeout(resolve, diff === "easy" ? 900 : diff === "medium" ? 550 : 250));
         let target: { x: number; y: number };
         let power: number;
@@ -576,7 +579,7 @@ export async function botStep(roomId: number, force = false): Promise<void> {
         }
         payload = { type: "shoot", target, power, kickIndex };
       } else {
-        if (state.phase !== "flight" || state.pending?.save || !state.pending?.shot) return;
+        if (state.phase !== "flight" || state.pending?.save || !state.pending?.shot) return false;
         if (!force) await new Promise((resolve) => setTimeout(resolve, diff === "easy" ? 420 : diff === "medium" ? 200 : 100));
         const shotTarget = state.pending.shot.target as { x: number; y: number };
         let target: { x: number; y: number };
@@ -611,7 +614,7 @@ export async function botStep(roomId: number, force = false): Promise<void> {
       const letters: string[] = Array.isArray(state.letters) ? state.letters : [];
       const mine: string[] = Array.isArray(state.words?.[Number(bot.seat)]) ? state.words[Number(bot.seat)] : [];
       const candidates = formableWords(letters).filter((w: string) => !mine.includes(w));
-      if (!candidates.length) return;
+      if (!candidates.length) return false;
       const rnd = rng(((now >>> 0) ^ Math.imul(roomId, 2246822519)) >>> 0);
       const byLen = (list: string[]) => list.sort((a, b) => b.length - a.length);
       let poolWords = candidates;
@@ -625,13 +628,15 @@ export async function botStep(roomId: number, force = false): Promise<void> {
       break;
     }
     default:
-      return;
+      return false;
   }
 
   lastStep.set(gate, now);
   try {
     await submitAction(roomId, Number(bot.user_id), payload);
+    return true;
   } catch {
     /* lost a race with the human or the round moved on - harmless */
+    return false;
   }
 }

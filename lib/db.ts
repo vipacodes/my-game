@@ -65,7 +65,7 @@ let readyPromise: Promise<void> | null = null;
  * block with two cheap catalog reads instead of ~30 round-trips (which could
  * exceed the function timeout on the first request after a deploy).
  */
-const SCHEMA_VERSION = 20261210130000;
+const SCHEMA_VERSION = 20261210140000;
 
 /** True when this instance read a current marker row — seeding can be skipped. */
 let schemaCurrent = false;
@@ -301,6 +301,14 @@ async function initBackend() {
   await pool.query("ALTER TABLE public.users ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ");
   await pool.query("CREATE INDEX IF NOT EXISTS tournaments_state_idx ON public.tournaments(state)");
   await pool.query("CREATE INDEX IF NOT EXISTS users_last_seen_idx ON public.users(last_seen_at)");
+  // One account per username, case-insensitively (app also lowercases on
+  // signup/login). Guarded: if legacy case-variant duplicates ever existed,
+  // index creation fails here without breaking boot — app checks still apply.
+  try {
+    await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_uidx ON public.users (lower(username))");
+  } catch (e) {
+    console.error("[db] username unique index skipped:", (e as Error)?.message);
+  }
   await pool.query("UPDATE public.games SET name='Penalty Shootout' WHERE slug='penalty' AND name='Penalty Duel'");
 
   // Account safety + homepage ad slot (mirrors 20261209020000 migration).

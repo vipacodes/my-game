@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { currentUserId } from "@/lib/session";
+import { fastUserId } from "@/lib/session";
 import {
   roomView,
   getRoom,
@@ -25,11 +25,16 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   const { id } = await ctx.params;
   const roomId = Number(id);
   if (!Number.isInteger(roomId)) return NextResponse.json({ error: "Bad room id" }, { status: 400 });
-  const uid = await currentUserId();
+  const uid = await fastUserId();
   try {
-    // Practice rooms: let the house bot take its step before serving the view.
-    await botStep(roomId).catch(() => {});
-    const view = await roomView(roomId, uid);
+    // Read the room once: pass it to the practice bot and (when the bot did
+    // not move) reuse it for the view instead of re-reading per poll.
+    const hint = await getRoom(roomId).catch(() => null);
+    let stepped = false;
+    if (hint && Number(hint.is_practice) === 1 && hint.state === "playing") {
+      stepped = await botStep(roomId, false, hint).catch(() => false);
+    }
+    const view = await roomView(roomId, uid, stepped ? undefined : hint ?? undefined);
     if (!view) return NextResponse.json({ error: "Match not found" }, { status: 404 });
     return NextResponse.json(view);
   } catch (e: any) {
@@ -40,7 +45,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
 export async function POST(req: NextRequest, ctx: Ctx) {
   const { id } = await ctx.params;
   const roomId = Number(id);
-  const uid = await currentUserId();
+  const uid = await fastUserId();
   if (!uid) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
 
   let body: any = {};

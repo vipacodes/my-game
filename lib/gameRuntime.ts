@@ -332,6 +332,9 @@ export async function submitAction(roomId: number, userId: number, payload: any)
     mod.tick?.(state, now);
 
     const finished = mod.isFinished(state);
+    // Chess undo snapshots are practice-only; dropping them from real
+    // matches keeps stored state (and every poll parse) small.
+    if (Number(lockedRoom.is_practice) !== 1 && state && typeof state === "object") delete (state as any).undoStack;
     const encoded = JSON.stringify(state);
     if (finished) {
       const res = mod.result(state);
@@ -532,8 +535,8 @@ export async function sendChat(roomId: number, userId: number, body: string): Pr
   await run("INSERT INTO game_chat (room_id, user_id, body) VALUES ($1,$2,$3)", [roomId, userId, clean]);
 }
 
-export async function chatHistory(roomId: number, limit = 50) {
-  const room = await getRoom(roomId);
+export async function chatHistory(roomId: number, limit = 50, knownRoom?: RoomRow | null) {
+  const room = knownRoom ?? (await getRoom(roomId));
   if (!room || room.state === "finished") return []; // session chat never outlives the game
   const rows = await all<{
     body: string;
@@ -555,8 +558,8 @@ export async function chatHistory(roomId: number, limit = 50) {
 }
 
 /** Full read model for a client polling a match. */
-export async function roomView(roomId: number, userId: number | null) {
-  const room = await getRoom(roomId);
+export async function roomView(roomId: number, userId: number | null, knownRoom?: RoomRow | null) {
+  const room = knownRoom ?? (await getRoom(roomId));
   if (!room) return null;
   const mod = getGame(room.game);
   const players = await roomPlayers(roomId);
@@ -619,6 +622,9 @@ export async function roomView(roomId: number, userId: number | null) {
         if (lockedRoom.game === "quiz") {
           await recordQuizSeenQuestions(roomId, current, players, r);
         }
+        // Chess undo snapshots are practice-only; dropping them from real
+        // matches keeps stored state (and every poll parse) small.
+        if (Number(lockedRoom.is_practice) !== 1 && current && typeof current === "object") delete (current as any).undoStack;
         const encoded = JSON.stringify(current);
         const finished = mod.isFinished(current);
         let winnerUserId = lockedRoom.winner_user_id;
@@ -657,8 +663,8 @@ export async function roomView(roomId: number, userId: number | null) {
 
   const view = mod.view && gameState && seat !== null
     ? (mod.view as any)(gameState, seat, now)
-    : (room.game === "quiz" || room.game === "penalty" || room.game === "pool") && mod.view && gameState
-    ? (mod.view as any)(gameState, null, now) // spectators only receive a sanitized public view
+    : (room.game === "quiz" || room.game === "penalty" || room.game === "pool" || room.game === "chess") && mod.view && gameState
+    ? (mod.view as any)(gameState, null, now) // spectators only receive a sanitized public view (never the raw stored state)
     : room.game === "match3" && mod.view && gameState
     ? // Spectators watch seat 0 for the clock + FX, but must never receive that
       // seat's refill RNG cursor / tile-id cursor: with them a spectator could
@@ -713,7 +719,7 @@ export async function roomView(roomId: number, userId: number | null) {
     result: gameState && mod.isFinished(gameState) ? mod.result(gameState) : null,
     summary: gameState ? mod.summary(gameState) : null,
     gameState: room.state === "lobby" ? null : view,
-    chat: await chatHistory(roomId),
+    chat: await chatHistory(roomId, 50, room),
     now,
     // Practice rooms expose the bot level so the in-game control can show it.
     practiceDifficulty: Number(room.is_practice) === 1 ? practiceLevel(room.config_json) : null,

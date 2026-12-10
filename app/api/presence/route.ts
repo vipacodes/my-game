@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { currentUserId } from "@/lib/session";
+import { fastUserId } from "@/lib/session";
 import { touchPresence } from "@/lib/presence";
 
 export const dynamic = "force-dynamic";
 
 /** Heartbeat: open tabs POST every 20s so hosted rooms stay listed only while the host is actually here. */
 export async function POST() {
-  const uid = await currentUserId();
+  const uid = await fastUserId();
   if (!uid) return NextResponse.json({ ok: false }, { status: 401 });
   try {
     await touchPresence(uid);

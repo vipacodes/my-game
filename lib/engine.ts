@@ -170,9 +170,12 @@ export async function reviewCreditDecision(reviewId: number, adminId: number, de
  * and credits the exact recipient (resolved by unique username by the
  * caller) — either both sides land or neither does.
  */
-export async function transferCreditsAtomic(fromId: number, target: { id: number; username: string }, amount: number): Promise<string> {
+export async function transferCreditsAtomic(fromId: number, target: { id: number; username: string }, amount: number, senderUsername?: string): Promise<string> {
   const ref = `transfer-${Date.now()}-${fromId}-${target.id}`;
   await tx(async (r) => {
+    const senderName =
+      senderUsername ??
+      (await r.get<any>("SELECT username FROM users WHERE id=$1", [fromId]))?.username;
     const afterFrom = await r.get<any>(
       "UPDATE wallets SET entry_credits = entry_credits - $1 WHERE user_id=$2 AND entry_credits >= $1 RETURNING entry_credits AS v",
       [amount, fromId]
@@ -189,7 +192,7 @@ export async function transferCreditsAtomic(fromId: number, target: { id: number
     );
     await r.run(
       "INSERT INTO ledger_entries (user_id, account, type, amount, direction, reference, note, balance_before, balance_after) VALUES ($1,'entry_credits','transfer_in',$2,'credit',$3,$4,$5,$6)",
-      [target.id, amount, ref, `Received from NUZEK ID #${fromId}`, Number(afterTo.v) - amount, Number(afterTo.v)]
+      [target.id, amount, ref, senderName ? `Received from @${senderName} (NUZEK ID #${fromId})` : `Received from NUZEK ID #${fromId}`, Number(afterTo.v) - amount, Number(afterTo.v)]
     );
   });
   return ref;
