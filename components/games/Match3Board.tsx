@@ -131,8 +131,8 @@ const SPECIAL_NAMES: Record<string, string> = {
   prop: "Propeller",
 };
 
-const TILE_A = "rgba(255,255,255,0.032)";
-const TILE_B = "rgba(255,255,255,0.006)";
+const TILE_A = "rgba(255,255,255,0.07)";
+const TILE_B = "rgba(255,255,255,0.018)";
 const TONES: Record<Tone, string> = {
   combo: "text-amber-200",
   cascade: "text-emerald-200",
@@ -254,7 +254,7 @@ function makeScene(opts: {
   const stages = Array.isArray(fx.stages) ? fx.stages : [];
   const travelMs = reduced ? 20 : Math.max(60, opts.swapMs);
   const popLeadMs = reduced ? 0 : opts.popLeadMs;
-  const clearDur = reduced ? 30 : 185;
+  const clearDur = reduced ? 30 : 150;
   const fallPerCellMs = reduced ? 10 : opts.fallPerCellMs;
   const geo = fallGeometry(stages, travelMs, popLeadMs, clearDur, fallPerCellMs);
   const waves = Math.max(1, Math.ceil(stages.length / 2));
@@ -289,8 +289,10 @@ function calloutFor(combo: string | null, step: FxStep | undefined, chain: numbe
   if (!step) return null;
   const sub = `+${fmt(step.gained)}`;
   if (combo && chain === 1) return { title: `${combo}!`, sub, tone: "combo" as Tone };
-  if (chain >= 2)
-    return { title: `${chain >= 4 ? "MEGA " : ""}CASCADE ×${chain}`, sub: `+1,000 chain · ${sub}`, tone: "cascade" as Tone };
+  if (chain >= 2) {
+    const word = chain >= 5 ? "Sugar Rush!" : chain === 4 ? "Divine!" : chain === 3 ? "Tasty!" : "Sweet!";
+    return { title: `${word} Cascade ×${chain}`, sub: `+1,000 chain · ${sub}`, tone: "cascade" as Tone };
+  }
   if (step.cleared >= 10) return { title: step.cleared >= 18 ? "GEM STORM!" : "BIG BLAST!", sub, tone: "big" as Tone };
   return null;
 }
@@ -386,7 +388,7 @@ const CellView = memo(function CellView({
       <span className={`pointer-events-none absolute inset-0 grid place-items-center ${travel ? "z-30" : ""}`} style={motion}>
         <span
           className={`grid h-[94%] w-[94%] place-items-center ${
-            special ? "drop-shadow-[0_0_6px_rgba(255,255,255,0.35)]" : "drop-shadow-[0_2px_3px_rgba(0,0,0,0.5)]"
+            special ? "drop-shadow-[0_0_6px_rgba(255,255,255,0.35)]" : ""
           } ${selected ? "scale-110" : ""} ${hinted ? "animate-hint" : ""}`}
           style={
             fallDur
@@ -426,6 +428,18 @@ const PopView = memo(function PopView({
   dur: number;
 }) {
   const pal = GEM_COLORS[colourOf(cell.c)];
+  // Deterministic shard burst: six colour chips fly out of the pop centre.
+  const shards = Array.from({ length: 6 }, (_, k) => {
+    const ang = (((r * 37 + c * 61 + k * 60) % 360) * Math.PI) / 180;
+    const dist = 26 + ((r * 13 + c * 7 + k * 11) % 15);
+    return {
+      dx: Math.round(Math.cos(ang) * dist),
+      dy: Math.round(Math.sin(ang) * dist) - 6,
+      rot: (k * 47 + r * 3) % 180,
+      size: 4 + (k % 2),
+      color: k % 2 === 0 ? pal.light : pal.mid,
+    };
+  });
   return (
     <span
       className="pointer-events-none absolute z-20 p-[2px]"
@@ -437,6 +451,23 @@ const PopView = memo(function PopView({
       }}
       aria-hidden
     >
+      {shards.map((s, k) => (
+        <span
+          key={k}
+          className="absolute left-1/2 top-1/2 rounded-[1.5px]"
+          style={
+            {
+              width: s.size,
+              height: s.size,
+              background: s.color,
+              "--dx": `${s.dx}px`,
+              "--dy": `${s.dy}px`,
+              "--rot": `${s.rot}deg`,
+              animation: `gr-shard ${Math.round(dur * 1.15)}ms cubic-bezier(0.17,0.84,0.44,1) ${delay}ms both`,
+            } as React.CSSProperties
+          }
+        />
+      ))}
       <span
         className="relative grid h-full w-full place-items-center"
         style={{ animation: `gr-gem-pop ${dur}ms cubic-bezier(0.3,0.6,0.3,1) ${delay}ms both` }}
@@ -1353,7 +1384,7 @@ export function Match3Board({
                 aspectRatio: `${cols} / ${rows}`,
                 backgroundColor: "#2c4a6b",
                 backgroundImage:
-                  "radial-gradient(130% 100% at 50% 0%, rgba(255,255,255,0.13), transparent 55%), linear-gradient(180deg,#375b80,#2b4767 60%,#243d5a)",
+                  "radial-gradient(130% 100% at 50% 0%, rgba(255,255,255,0.16), transparent 55%), linear-gradient(180deg,#406d9c,#33597f 60%,#29496b)",
                 boxShadow: "inset 0 2px 10px rgba(0,0,0,0.28)",
               }}
             >

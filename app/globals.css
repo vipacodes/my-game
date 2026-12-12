@@ -626,6 +626,11 @@ button {
   0% { transform: scale(0.45); opacity: 0.95; }
   100% { transform: scale(1.55); opacity: 0; }
 }
+/* Colour shards that fly out of a popping gem (Royal-Match style burst). */
+@keyframes gr-shard {
+  0% { transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(1); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) rotate(var(--rot, 0deg)) scale(0.15); opacity: 0; }
+}
 
 /* Gravity translation (outer) + impact squash (inner) compose without fighting
    over one transform property. */

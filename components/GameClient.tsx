@@ -17,7 +17,7 @@ import { PracticeDifficultyControl } from "./games/PracticeButton";
 /** Keep opponent updates responsive without flooding the shared room API. */
 const POLL_MS: Record<string, number> = {
   quiz: 650,
-  match3: 1000,
+  match3: 650,
   chess: 600,
   pool: 950,
   penalty: 900,

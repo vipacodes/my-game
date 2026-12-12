@@ -152,7 +152,7 @@ export const HINT_DELAY_MS = 2000;
  * we overlap the pop with gravity (tiny anticipation lead) at 34ms/cell so waves
  * land in ~150–280ms instead of pausing on empty holes first.
  */
-export const FALL_PER_CELL_MS = 34;
+export const FALL_PER_CELL_MS = 26;
 /** Short pop anticipation before falling gems start moving (explosion continues concurrently). */
 export const POP_LEAD_MS = 50;
 /** Server views only ship replay stages while fresh, so steady-state polls stay tiny. */

@@ -28,7 +28,7 @@ export const PRACTICE_BOT_USERNAME = "practice_bot";
 /** Minimum ms between two bot steps per game (approximate "thinking" pace). */
 const PACING: Record<string, number> = {
   chess: 250,
-  match3: 1400,
+  match3: 900,
   quiz: 2000,
   pool: 1500,
   penalty: 1100,
