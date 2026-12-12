@@ -1933,7 +1933,7 @@ export function PoolTable({
             >
               <div
                 className={styles.powerFill}
-                style={{ height: `${displayedPower * 100}%` }}
+                style={{ height: `${Math.max(displayedPower, 0.07) * 100}%` }}
               />
               <div className={styles.powerTicks} aria-hidden />
               <div

@@ -58,9 +58,12 @@
  * Placed after .poolArenaCompact so rotated safe areas always win. */
 .poolArenaRotated {
   position: fixed;
-  top: 50%;
+  /* Leave the bottom strip clear for the always-visible mobile bottom nav:
+     the meter column (right edge of the landscape frame) rotates to the
+     screen bottom, so the frame must end above the nav, not under it. */
+  top: calc(50% - (62px + env(safe-area-inset-bottom)) / 2);
   left: 50%;
-  width: 100dvh;
+  width: calc(100dvh - 62px - env(safe-area-inset-bottom));
   height: 100dvw;
   transform: translate(-50%, -50%) rotate(90deg);
   transform-origin: center center;
