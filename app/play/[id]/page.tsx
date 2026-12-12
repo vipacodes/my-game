@@ -14,8 +14,17 @@ export default async function PlayPage({ params }: { params: Promise<{ id: strin
   const view = await roomView(roomId, user ? Number(user.id) : null);
   if (!view) notFound();
 
+  // Word Frenzy plays edge-to-edge on phones (the arena fills the width).
+  const bareWord = view.game === "wordfrenzy" && view.state !== "lobby";
+
   return (
-    <div className="mx-auto max-w-6xl rounded-[8px] border border-slate-800 bg-[#0D1017] p-4 text-slate-100 shadow-xl sm:p-6">
+    <div
+      className={
+        bareWord
+          ? "-mx-4 text-slate-100 sm:mx-auto sm:max-w-6xl sm:rounded-[8px] sm:border sm:border-slate-800 sm:bg-[#0D1017] sm:p-6 sm:shadow-xl"
+          : "mx-auto max-w-6xl rounded-[8px] border border-slate-800 bg-[#0D1017] p-4 text-slate-100 shadow-xl sm:p-6"
+      }
+    >
       <GameClient roomId={roomId} initial={view} signedIn={!!user} />
     </div>
   );

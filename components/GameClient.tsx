@@ -242,7 +242,23 @@ export function GameClient({
    * jumps.
    */
   const actionSeq = useRef(0);
+  // Word Frenzy submissions queue instead of being dropped: the next word can
+  // go out while the previous one is still in flight, so the input and Submit
+  // button are never disabled waiting on the network.
+  const wordQueueRef = useRef<Promise<any>>(Promise.resolve());
   useEffect(() => setSoundOn(soundEnabled()), []);
+  // A new game (fresh page, start, or rematch) must open at the top of the
+  // arena, not scrolled down where the previous result/chat left off.
+  const lastPhaseRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!view) return;
+    const prev = lastPhaseRef.current;
+    lastPhaseRef.current = view.state;
+    if (prev === null || (view.state === "playing" && prev !== "playing")) {
+      window.scrollTo({ top: 0, behavior: "auto" });
+      document.documentElement.scrollTop = 0;
+    }
+  }, [view?.state, view?.gameState?.startedAt, roomId]);
   useEffect(() => {
     if (!resignConfirmOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -428,6 +444,22 @@ export function GameClient({
    * back to the server's truth.
    */
   const act = async (payload: any, optimistic?: (v: View) => View) => {
+    // Word Frenzy: words are independent, so send them one after another
+    // instead of dropping a submission made while the previous one is in
+    // flight. The board stays interactive the whole time.
+    if (payload && typeof payload === "object" && typeof payload.word === "string") {
+      const run = async () => {
+        const data = await post({ op: "action", payload });
+        if (!data || data.ok === false) refresh(true);
+        return data;
+      };
+      const next = wordQueueRef.current.then(run, run);
+      wordQueueRef.current = next.then(
+        () => undefined,
+        () => undefined
+      );
+      return next;
+    }
     if (flightRef.current > 0) return null; // don't overlap game moves/actions
     pollAbortRef.current?.abort();
     actionSeq.current += 1; // marks every view fetched before this point as stale
@@ -484,6 +516,8 @@ export function GameClient({
   // Gem Rush gets a compact live shell (no tall header card, no ambient blurs
   // behind the board) while keeping the Circuit Club chrome around it.
   const compactMatch3 = view.game === "match3" && state === "playing";
+  // Word Frenzy plays bare on phones: no outer frame, arena spans the viewport.
+  const plainWord = view.game === "wordfrenzy" && state !== "lobby";
   const immersive = immersiveChess || immersiveQuiz || immersivePool;
   const unreadChat = chatOpen ? 0 : Math.max(0, (view.chat?.length ?? 0) - seenChatCount);
   const chessState = view.gameState;
@@ -683,6 +717,8 @@ export function GameClient({
             </span>
           )}
         </header>
+      ) : view.game === "wordfrenzy" && state !== "lobby" ? (
+        <WordSessionPanel view={view} me={me} />
       ) : (
         <>
       {/* Match header */}
@@ -844,12 +880,14 @@ export function GameClient({
                   ? "relative flex h-full min-h-0 w-full items-center justify-center overflow-hidden"
                   : compactMatch3
                     ? "relative -mx-3 overflow-hidden rounded-[8px] border border-zinc-800/80 bg-zinc-900/30 p-1 sm:-mx-4 sm:p-1.5"
-                    : "relative overflow-hidden rounded-[8px] border border-zinc-800 bg-zinc-900/40 p-4 sm:p-6"
+                    : plainWord
+                      ? "relative overflow-hidden sm:rounded-[8px] sm:border sm:border-zinc-800 sm:bg-zinc-900/40 sm:p-6"
+                      : "relative overflow-hidden rounded-[8px] border border-zinc-800 bg-zinc-900/40 p-4 sm:p-6"
               }
             >
               {/* Ambient drifting glows behind non-immersive boards (skipped for
                   Gem Rush: large blurs stall low-power GPUs mid-swipe). */}
-              {!immersive && !compactMatch3 && <div aria-hidden className="pointer-events-none absolute inset-0 opacity-50">
+              {!immersive && !compactMatch3 && !plainWord && <div aria-hidden className="pointer-events-none absolute inset-0 opacity-50">
                 <div
                   className="absolute -left-16 -top-20 h-56 w-56 rounded-full bg-emerald-500/15 blur-3xl"
                   style={{ animation: "tp-ambient 11s ease-in-out infinite alternate" }}
@@ -926,7 +964,18 @@ export function GameClient({
                 <PenaltyBoard view={view} me={me} onAct={act} busy={sending} />
               )}
               {view.game === "wordfrenzy" && (
-                <WordFrenzyBoard view={view} me={me} onAct={act} busy={sending} />
+                <WordFrenzyBoard
+                  view={view}
+                  me={me}
+                  onAct={act}
+                  soundOn={soundOn}
+                  onToggleSound={() => {
+                    const next = !soundOn;
+                    setSoundOn(next);
+                    setSoundEnabled(next);
+                    if (next) sfx.tap();
+                  }}
+                />
               )}
               </div>
             </div>
@@ -948,7 +997,7 @@ export function GameClient({
 
         {!immersive && !compactMatch3 && (
           <aside className="space-y-4">
-            {view.game !== "chess" && (
+            {view.game !== "chess" && view.game !== "wordfrenzy" && (
               <section className="overflow-hidden rounded-[8px] border border-zinc-800 bg-zinc-900/40">
                 <h2 className="flex items-center gap-2 border-b border-zinc-800/80 bg-zinc-950/70 px-4 py-2.5 text-[11px] font-black uppercase tracking-[0.16em] text-zinc-400">
                   <svg viewBox="0 0 24 24" className="h-4 w-4 text-emerald-400" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -1446,6 +1495,102 @@ function VictoryRibbons() {
   );
 }
 
+const SESSION_DOT_COLORS = ["#2EC5FF", "#fb7185", "#f59e0b", "#34d399", "#a78bfa", "#22d3ee", "#f472b6", "#facc15"];
+
+/**
+ * Full-session word feed, presented above the board in place of the old match
+ * header card. Every accepted word for the room, newest last, with the player
+ * who played it. Sticks to the latest unless the reader scrolls back.
+ */
+function WordSessionPanel({ view, me }: { view: View; me: any }) {
+  const recent: any[] = view.gameState?.recent ?? [];
+  const players: any[] = view.players ?? [];
+  const mySeat = view.yourSeat ?? players.find((p: any) => Number(p.userId) === Number(me?.userId))?.seat ?? null;
+  const feedRef = useRef<HTMLDivElement>(null);
+  const atBottomRef = useRef(true);
+  const [atBottom, setAtBottom] = useState(true);
+
+  useEffect(() => {
+    const el = feedRef.current;
+    if (el && atBottomRef.current) el.scrollTop = el.scrollHeight;
+  }, [recent.length]);
+
+  const onScroll = () => {
+    const el = feedRef.current;
+    if (!el) return;
+    const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+    atBottomRef.current = atEnd;
+    setAtBottom((prev) => (prev === atEnd ? prev : atEnd));
+  };
+
+  const nameFor = (seat: number) =>
+    players.find((p: any) => Number(p.seat) === seat)?.name || `Player ${seat + 1}`;
+
+  return (
+    <section
+      aria-label="Session words"
+      className="overflow-hidden rounded-[16px] border border-white/10 shadow-[0_18px_50px_-30px_rgba(0,0,0,0.9)]"
+      style={{
+        background:
+          "repeating-linear-gradient(115deg, transparent 0, transparent 46px, rgba(255,255,255,0.025) 46px, rgba(255,255,255,0.025) 47px), linear-gradient(160deg, #101a3d 0%, #0a1030 48%, #05081f 100%)",
+      }}
+    >
+      <header className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-2.5">
+        <h2 className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-[#AEB9C6]">
+          <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#2EC5FF]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M4 6h16M4 12h16M4 18h10" />
+          </svg>
+          Session words
+        </h2>
+        <span className="rounded-full border border-[#2EC5FF]/35 bg-[#2EC5FF]/10 px-2.5 py-0.5 font-data text-[10px] font-black tabular-nums text-[#2EC5FF]">
+          {recent.length} total
+        </span>
+      </header>
+      {recent.length === 0 ? (
+        <p className="px-4 py-4 text-center text-sm font-semibold text-[#93A1B3]">No words yet — the first accepted word lands here.</p>
+      ) : (
+        <>
+          <div
+            ref={feedRef}
+            onScroll={onScroll}
+            tabIndex={0}
+            aria-label="All accepted words this session"
+            className="max-h-[168px] overflow-y-auto px-2 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2EC5FF] sm:max-h-[196px]"
+          >
+            <ul className="space-y-0.5">
+              {recent.map((r: any, i: number) => (
+                <li key={`${r.at}-${i}`} className="flex items-center gap-2 rounded-[8px] px-2 py-1 even:bg-white/[0.03]">
+                  <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: SESSION_DOT_COLORS[Number(r.seat) % SESSION_DOT_COLORS.length] ?? "#93A1B3" }} />
+                  <span className="shrink-0 text-sm font-black uppercase tracking-wide text-[#F5F7FA]">{r.word}</span>
+                  <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-[#93A1B3]">
+                    {nameFor(Number(r.seat))}
+                    {Number(r.seat) === Number(mySeat) ? " · you" : ""}
+                  </span>
+                  <span className="shrink-0 font-data text-xs font-black tabular-nums text-[#2EC5FF]">+{r.points}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {!atBottom && (
+            <button
+              type="button"
+              onClick={() => {
+                const el = feedRef.current;
+                if (el) el.scrollTop = el.scrollHeight;
+                atBottomRef.current = true;
+                setAtBottom(true);
+              }}
+              className="press w-full border-t border-white/10 bg-[#2EC5FF]/10 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-[#2EC5FF]"
+            >
+              ↓ Jump to latest
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch: () => void }) {
   const [open, setOpen] = useState(true);
   const result = view.result;
@@ -1482,9 +1627,36 @@ function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch:
     return (
       <button
         onClick={() => setOpen(true)}
-        className="press mt-5 w-full rounded-[8px] border border-zinc-700 bg-zinc-900/70 px-4 py-3 text-sm font-semibold text-zinc-200"
+        className={`press mt-5 flex w-full items-center gap-3 rounded-[14px] border p-4 text-left transition-colors ${
+          draw
+            ? "border-zinc-600 bg-zinc-900/85"
+            : iWon
+              ? "border-amber-400/45 bg-amber-400/[0.09] hover:bg-amber-400/[0.14]"
+              : "border-rose-500/45 bg-rose-500/[0.10] hover:bg-rose-500/[0.16]"
+        }`}
+        style={{
+          boxShadow: iWon
+            ? "0 14px 40px -24px rgba(251,191,36,0.55)"
+            : "0 14px 40px -24px rgba(244,63,94,0.5)",
+        }}
       >
-        {draw ? "Draw" : iWon ? "Victory" : "Defeat"} — view result
+        <span
+          aria-hidden
+          className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-lg font-black ${
+            draw ? "bg-zinc-700 text-zinc-200" : iWon ? "bg-amber-400 text-[#201503]" : "bg-rose-500 text-white"
+          }`}
+        >
+          {draw ? "–" : iWon ? "★" : "✕"}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400">Match result</span>
+          <span className={`block text-lg font-black tracking-wide ${draw ? "text-zinc-200" : iWon ? "text-amber-300" : "text-rose-300"}`}>
+            {draw ? "DRAW" : iWon ? "VICTORY" : "DEFEAT"}
+          </span>
+        </span>
+        <span className="shrink-0 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-white">
+          View result
+        </span>
       </button>
     );
   }
@@ -1511,13 +1683,18 @@ function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch:
         </div>
       )}
       <div
-        className={`animate-pop relative w-full max-w-sm rounded-[8px] border p-7 text-center ${
-          draw ? "border-zinc-600 bg-zinc-900" : iWon ? "border-amber-400/50 bg-zinc-950" : "border-rose-500/40 bg-zinc-950"
+        className={`animate-pop relative w-full max-w-sm rounded-[14px] border p-7 text-center ${
+          draw ? "border-zinc-600" : iWon ? "border-amber-400/50" : "border-rose-500/45"
         }`}
         style={{
+          background: draw
+            ? "linear-gradient(180deg, #1a2130 0%, #0b1120 100%)"
+            : iWon
+              ? "radial-gradient(120% 95% at 50% 0%, rgba(251,191,36,0.20) 0%, #0b1120 58%)"
+              : "radial-gradient(120% 95% at 50% 0%, rgba(244,63,94,0.20) 0%, #0b1120 58%)",
           boxShadow: iWon
             ? "0 0 70px -12px rgba(251,191,36,0.4), 0 30px 60px -20px rgba(0,0,0,0.85)"
-            : "0 30px 60px -20px rgba(0,0,0,0.85)",
+            : "0 0 70px -18px rgba(244,63,94,0.35), 0 30px 60px -20px rgba(0,0,0,0.85)",
         }}
       >
         <button
@@ -1535,7 +1712,7 @@ function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch:
         ) : draw ? (
           <h2 className="mt-2 text-3xl font-black tracking-wide text-sky-300">DRAW</h2>
         ) : (
-          <h2 className="mt-2 text-3xl font-black tracking-wide text-zinc-300">DEFEAT</h2>
+          <h2 className="mt-2 text-3xl font-black tracking-wide text-rose-200">DEFEAT</h2>
         )}
         {!iWon && !draw && winner && (
           <div className="mt-3 flex items-center justify-center gap-2 text-xs text-zinc-400">

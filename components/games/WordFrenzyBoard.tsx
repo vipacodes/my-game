@@ -6,8 +6,6 @@ import { sfx } from "./sound";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 
 const SCORE_BY_LEN = [0, 0, 2, 4, 6, 9, 12]; // index = word length (3..7)
-const SEAT_COLORS = ["#2EC5FF", "#fb7185", "#f59e0b", "#34d399"];
-const RANK_COLORS = ["#F5C542", "#2EC5FF", "#fb923c", "#93A1B3"];
 
 function fmtClock(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -18,12 +16,14 @@ export function WordFrenzyBoard({
   view,
   me,
   onAct,
-  busy,
+  soundOn,
+  onToggleSound,
 }: {
   view: any;
   me: any;
   onAct: (payload: any) => void;
-  busy: boolean;
+  soundOn?: boolean;
+  onToggleSound?: () => void;
 }) {
   const gs = view.gameState;
   const players: any[] = view.players ?? [];
@@ -37,28 +37,6 @@ export function WordFrenzyBoard({
   const letters: string[] = (gs?.letters ?? []).map((l: string) => String(l).toUpperCase());
   const scores: number[] = gs?.scores ?? [];
   const myWords: string[] = gs?.wordsBySeat?.[mySeat] ?? [];
-  const recent: any[] = gs?.recent ?? [];
-  // Session feed scroll: stick to the bottom unless the player scrolled up to review.
-  const feedRef = useRef<HTMLDivElement>(null);
-  const feedAtBottomRef = useRef(true);
-  const [feedAtBottom, setFeedAtBottom] = useState(true);
-  useEffect(() => {
-    const el = feedRef.current;
-    if (el && feedAtBottomRef.current) el.scrollTop = el.scrollHeight;
-  }, [recent.length]);
-  const onFeedScroll = () => {
-    const el = feedRef.current;
-    if (!el) return;
-    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
-    feedAtBottomRef.current = atBottom;
-    setFeedAtBottom((prev) => (prev === atBottom ? prev : atBottom));
-  };
-  const jumpToLatest = () => {
-    const el = feedRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-    feedAtBottomRef.current = true;
-    setFeedAtBottom(true);
-  };
   const finished = view.state === "finished";
   const leaderSeat = (gs?.ranked?.[0]?.points ?? 0) > 0 ? gs.ranked[0].seat : -1;
 
@@ -89,7 +67,7 @@ export function WordFrenzyBoard({
 
   function submit() {
     const w = word.trim().toLowerCase();
-    if (!w || busy || finished) return;
+    if (!w || finished) return;
     if (myWords.includes(w)) {
       setFeedback({ kind: "bad", text: "You already submitted that word" });
       return;
@@ -104,7 +82,7 @@ export function WordFrenzyBoard({
   if (!gs) return <p className="py-10 text-center text-sm text-zinc-500">Loading letters…</p>;
 
   const playerName = (seat: number) =>
-    players.find((p) => Number(p.seat) === seat)?.display_name || players.find((p) => Number(p.seat) === seat)?.username || `Player ${seat + 1}`;
+    players.find((p) => Number(p.seat) === seat)?.name || players.find((p) => Number(p.seat) === seat)?.username || `Player ${seat + 1}`;
 
   const urgent = remaining < 15000 && !finished;
   const wordUp = word.toUpperCase();
@@ -118,6 +96,10 @@ export function WordFrenzyBoard({
     return ord < (wordLetterCounts.get(l) ?? 0);
   });
   const myPts = scores[mySeat] ?? 0;
+  // Avatars sit right under the timer. They scale down as the lobby grows so
+  // 3, 4 or 8 players never push the letters off the screen.
+  const avatarSize = players.length <= 2 ? 44 : players.length <= 4 ? 34 : players.length <= 6 ? 28 : 24;
+  const chipTight = players.length > 2;
 
   return (
     <div
@@ -127,16 +109,47 @@ export function WordFrenzyBoard({
           "repeating-linear-gradient(115deg, transparent 0, transparent 46px, rgba(255,255,255,0.025) 46px, rgba(255,255,255,0.025) 47px), linear-gradient(160deg, #101a3d 0%, #0a1030 48%, #05081f 100%)",
       }}
     >
-      {/* Title + live pill */}
+      {/* Title + status */}
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-display text-[30px] font-extrabold italic leading-none tracking-tight">
-          <span className="text-[#F5F7FA]">Word </span>
-          <span className="bg-gradient-to-r from-[#a855f7] to-[#2EC5FF] bg-clip-text text-transparent">Frenzy</span>
-        </h2>
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-emerald-300">
-          <span className={`h-1.5 w-1.5 rounded-full bg-emerald-300 ${finished ? "" : "animate-pulse"}`} aria-hidden />
-          {finished ? "Finished" : "Live"}
-        </span>
+        <div className="min-w-0">
+          <h2 className="font-display text-[30px] font-extrabold italic leading-none tracking-tight">
+            <span className="text-[#F5F7FA]">Word </span>
+            <span className="bg-gradient-to-r from-[#a855f7] to-[#2EC5FF] bg-clip-text text-transparent">Frenzy</span>
+          </h2>
+          {view.isPractice && (
+            <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-300/90">
+              Practice · {view.practiceDifficulty ?? "medium"} bot
+            </p>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {onToggleSound && (
+            <button
+              type="button"
+              onClick={onToggleSound}
+              className={`press grid h-8 w-8 shrink-0 place-items-center rounded-full border transition-colors ${soundOn ? "border-[#2EC5FF]/60 bg-[#2EC5FF]/10 text-[#2EC5FF]" : "border-white/15 bg-white/[0.04] text-[#93A1B3] hover:text-white"}`}
+              aria-label={soundOn ? "Sound on — tap to mute" : "Sound off — tap to unmute"}
+              title={soundOn ? "Sound on" : "Sound off"}
+            >
+              {soundOn ? (
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M11 5 6 9H3v6h3l5 4Z" />
+                  <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+                  <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M11 5 6 9H3v6h3l5 4Z" />
+                  <path d="m16 9 6 6M22 9l-6 6" />
+                </svg>
+              )}
+            </button>
+          )}
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-emerald-300">
+            <span className={`h-1.5 w-1.5 rounded-full bg-emerald-300 ${finished ? "" : "animate-pulse"}`} aria-hidden />
+            {finished ? "Finished" : "Live"}
+          </span>
+        </div>
       </div>
 
       {/* Timer bar */}
@@ -169,24 +182,24 @@ export function WordFrenzyBoard({
 
       {/* Player chips */}
       {players.length > 0 && (
-        <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${players.length}, minmax(0, 1fr))` }} aria-label="Players">
+        <div className={`grid ${chipTight ? "gap-1.5" : "gap-2"}`} style={{ gridTemplateColumns: `repeat(${players.length}, minmax(0, 1fr))` }} aria-label="Players">
           {players.map((p) => {
             const seat = Number(p.seat);
             const isLeader = seat === leaderSeat;
             const isMe = seat === mySeat;
             return (
               <div
-                key={p.user_id}
-                className={`flex flex-col items-center gap-1 rounded-[14px] border px-1.5 py-2.5 text-center ${
-                  isLeader ? "border-amber-300/50 bg-amber-300/[0.07]" : "border-white/[0.07] bg-white/[0.03]"
-                }`}
+                key={p.userId ?? p.seat}
+                className={`flex min-w-0 flex-col items-center rounded-[14px] border text-center ${
+                  chipTight ? "gap-0.5 px-0.5 py-1.5" : "gap-1 px-1.5 py-2.5"
+                } ${isLeader ? "border-amber-300/50 bg-amber-300/[0.07]" : "border-white/[0.07] bg-white/[0.03]"}`}
                 style={isLeader ? { boxShadow: "inset 0 -3px 0 #F5C542" } : undefined}
               >
-                <PlayerAvatar avatarKey={p.avatar_key} userId={Number(p.user_id)} label={`${playerName(seat)} avatar`} size={40} className="shrink-0 ring-2" />
-                <span className={`max-w-full truncate text-xs font-black ${isMe ? "text-[#2EC5FF]" : "text-[#F5F7FA]"}`}>
+                <PlayerAvatar avatarKey={p.avatarKey} userId={Number(p.userId)} label={`${playerName(seat)} avatar`} size={avatarSize} className="shrink-0 ring-2" />
+                <span className={`max-w-full truncate font-black ${chipTight ? "text-[10px]" : "text-xs"} ${isMe ? "text-[#2EC5FF]" : "text-[#F5F7FA]"}`}>
                   {isMe ? "YOU" : playerName(seat)}
                 </span>
-                <span className={`font-data text-xl font-black leading-none tabular-nums ${isLeader ? "text-amber-300" : "text-[#F5F7FA]"}`}>{scores[seat] ?? 0}</span>
+                <span className={`font-data font-black leading-none tabular-nums ${chipTight ? "text-base" : "text-xl"} ${isLeader ? "text-amber-300" : "text-[#F5F7FA]"}`}>{scores[seat] ?? 0}</span>
               </div>
             );
           })}
@@ -256,7 +269,7 @@ export function WordFrenzyBoard({
             <input
               ref={inputRef}
               value={word}
-              disabled={busy}
+              disabled={finished}
               onChange={(e) => setWord(e.target.value.replace(/[^a-zA-Z]/g, "").slice(0, 7))}
               placeholder="Type a word…"
               aria-label="Your word"
@@ -282,7 +295,7 @@ export function WordFrenzyBoard({
           </div>
           <button
             type="submit"
-            disabled={busy || !word.trim()}
+            disabled={!word.trim()}
             className="press mt-3 flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-full text-lg font-black text-[#201503] shadow-[0_6px_0_rgba(0,0,0,0.35)] transition-all hover:brightness-105 active:translate-y-0.5 active:shadow-none disabled:opacity-50 disabled:shadow-none"
             style={{ background: "linear-gradient(180deg, #ffd23f 0%, #ffb800 100%)" }}
           >
@@ -354,66 +367,6 @@ export function WordFrenzyBoard({
           </p>
         </div>
       )}
-
-      {/* Leaderboard */}
-      <section aria-label="Leaderboard" className="rounded-[18px] border border-white/10 bg-[#070d24]/80 p-4">
-        <h3 className="flex items-center gap-2.5 text-sm font-black uppercase tracking-[0.14em] text-[#F5F7FA]">
-          <svg viewBox="0 0 24 24" className="h-6 w-6 text-amber-300" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M7 4h10v4a5 5 0 0 1-10 0Zm2 9h6l-1 4h2v3H8v-3h2Zm-5-9h2a4 4 0 0 1-2-3.5V4m14 0h-2a4 4 0 0 1 2-3.5V4" />
-          </svg>
-          Leaderboard
-        </h3>
-        <ol className="mt-3 divide-y divide-white/[0.06]">
-          {(gs.ranked ?? []).map((r: any, i: number) => (
-            <li key={r.seat} className="flex items-center gap-3 py-2.5">
-              <span className="w-6 shrink-0 text-center font-data text-xl font-black tabular-nums" style={{ color: RANK_COLORS[i] ?? "#93A1B3" }}>
-                {i + 1}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-[15px] font-bold text-[#F5F7FA]">
-                {r.seat === mySeat ? <span className="text-[#2EC5FF]">YOU</span> : playerName(r.seat)}
-                <span className="ml-1.5 text-[11px] font-semibold text-[#93A1B3]">{r.words} words</span>
-              </span>
-              <span className={`font-data text-xl font-black tabular-nums ${i === 0 && r.points > 0 ? "text-amber-300" : "text-[#F5F7FA]"}`}>{r.points}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {/* Every word submitted this session, in order, with who played it */}
-      <section aria-label="Session words" className="rounded-[18px] border border-white/10 bg-[#070d24]/80 p-4">
-        <h3 className="text-sm font-bold text-[#F5F7FA]">
-          Session words
-          <span className="ml-1.5 text-[11px] font-semibold text-[#93A1B3]">{recent.length} total · scroll to review</span>
-        </h3>
-        {recent.length === 0 ? (
-          <p className="mt-2 text-sm text-[#93A1B3]">No words yet — be the first on the board.</p>
-        ) : (
-          <>
-            <div ref={feedRef} onScroll={onFeedScroll} tabIndex={0} aria-label="All accepted words this session" className="mt-2 max-h-[300px] overflow-y-auto pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]">
-              <ul className="space-y-1">
-                {recent.map((r: any, i: number) => (
-                  <li key={`${r.at}-${i}`} className="flex items-center gap-2 rounded-[8px] border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5">
-                    <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SEAT_COLORS[Number(r.seat) % 4] ?? "#93A1B3" }} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[11px] font-bold text-[#F5F7FA]/80">
-                        {playerName(r.seat)}
-                        {r.seat === mySeat && <span className="ml-1 text-[9px] font-black text-[#2EC5FF]">YOU</span>}
-                      </span>
-                      <span className="block truncate text-sm font-black uppercase tracking-wide text-[#F5F7FA]">{r.word}</span>
-                    </span>
-                    <span className="shrink-0 font-data text-sm font-black tabular-nums text-[#2EC5FF]">+{r.points}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            {!feedAtBottom && (
-              <button type="button" onClick={jumpToLatest} className="press mt-2 w-full rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-3 py-1.5 text-xs font-black text-[#2EC5FF]">
-                ↓ Jump to latest
-              </button>
-            )}
-          </>
-        )}
-      </section>
     </div>
   );
 }
