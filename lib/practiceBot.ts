@@ -28,7 +28,7 @@ export const PRACTICE_BOT_USERNAME = "practice_bot";
 /** Minimum ms between two bot steps per game (approximate "thinking" pace). */
 const PACING: Record<string, number> = {
   chess: 250,
-  match3: 900,
+  match3: 1500,
   quiz: 2000,
   pool: 1500,
   penalty: 1100,
@@ -405,6 +405,14 @@ export async function botStep(roomId: number, force = false, knownRoom?: RoomRow
   const bot = players.find((p) => p.username === PRACTICE_BOT_USERNAME);
   if (!bot) return false;
 
+  // Persisted pace gate: lastMove survives cold starts, so a fresh instance
+  // cannot move again immediately just because its in-memory map is empty.
+  // (Matches were moving on nearly every poll — the bot "played itself".)
+  if (!force && room.game !== "quiz") {
+    const lm = state.lastMove;
+    if (lm && Number(lm.seat) === Number(bot.seat) && now - Number(lm.at ?? 0) < (PACING[room.game] ?? 2000)) return false;
+  }
+
   const actor = { userId: Number(bot.user_id), name: bot.display_name || bot.username, seat: bot.seat };
   let payload: any = null;
 
@@ -438,7 +446,7 @@ export async function botStep(roomId: number, force = false, knownRoom?: RoomRow
         const j = Math.floor(rnd() * (i + 1));
         [pairs[i], pairs[j]] = [pairs[j], pairs[i]];
       }
-      const tries = Math.min(pairs.length, diff === "hard" ? 90 : diff === "medium" ? 36 : 12);
+      const tries = Math.min(pairs.length, diff === "hard" ? 90 : diff === "medium" ? 14 : 30);
       type SwapPayload = { from: [number, number]; to: [number, number] };
       const legal: { payload: SwapPayload; gain: number }[] = [];
       let best: { payload: SwapPayload; gain: number } | null = null;
@@ -476,10 +484,11 @@ export async function botStep(roomId: number, force = false, knownRoom?: RoomRow
         if (!best || gain > best.gain) best = entry;
         if (diff === "hard" && best.gain >= 1200) break; // cascade (+1,000) or combo found
       }
-      if (diff === "medium" && legal.length > 1 && rnd() < 0.25) {
-        // Medium spots good cascades most of the time but occasionally settles
-        // for an ordinary match so practice doesn't feel like a perfect solver.
-        payload = legal[Math.floor(rnd() * legal.length)].payload;
+      if (diff === "medium" && legal.length > 1) {
+        // Medium plays a good move, not the perfect cascade every time:
+        // pick from the top few scoring swaps instead of the argmax.
+        const top = [...legal].sort((a, b) => b.gain - a.gain).slice(0, Math.min(3, legal.length));
+        payload = top[Math.floor(rnd() * top.length)].payload;
       } else {
         payload = best?.payload ?? null;
       }

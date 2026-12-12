@@ -299,6 +299,48 @@ function calloutFor(combo: string | null, step: FxStep | undefined, chain: numbe
 
 /* ------------------------------------------------------------- tile views */
 
+type CellViewProps = {
+  r: number;
+  c: number;
+  cell: Cell;
+  selected: boolean;
+  hinted: boolean;
+  clickable: boolean;
+  travel?: { ms: number; x: number; y: number } | null;
+  bounce?: { x: number; y: number } | null;
+  fallStart?: number;
+  fallDur?: number;
+  fallDist?: number;
+  onTap: (r: number, c: number) => void;
+  onKey: (e: React.KeyboardEvent<HTMLButtonElement>, r: number, c: number) => void;
+};
+
+/**
+ * Value equality for cells: polls deliver fresh JSON objects every cycle, so
+ * identity memo never hits and all 96 SVG tiles re-rendered per poll. Compare
+ * by tile values instead (callbacks are stable useCallbacks).
+ */
+function cellPropsEqual(a: CellViewProps, b: CellViewProps): boolean {
+  return (
+    a.r === b.r &&
+    a.c === b.c &&
+    a.selected === b.selected &&
+    a.hinted === b.hinted &&
+    a.clickable === b.clickable &&
+    a.cell?.c === b.cell?.c &&
+    a.cell?.s === b.cell?.s &&
+    (a.cell as any)?.id === (b.cell as any)?.id &&
+    a.fallStart === b.fallStart &&
+    a.fallDur === b.fallDur &&
+    a.fallDist === b.fallDist &&
+    a.travel?.ms === b.travel?.ms &&
+    a.travel?.x === b.travel?.x &&
+    a.travel?.y === b.travel?.y &&
+    a.bounce?.x === b.bounce?.x &&
+    a.bounce?.y === b.bounce?.y
+  );
+}
+
 const CellView = memo(function CellView({
   r,
   c,
@@ -313,21 +355,7 @@ const CellView = memo(function CellView({
   fallDist,
   onTap,
   onKey,
-}: {
-  r: number;
-  c: number;
-  cell: Cell;
-  selected: boolean;
-  hinted: boolean;
-  clickable: boolean;
-  travel?: { ms: number; x: number; y: number } | null;
-  bounce?: { x: number; y: number } | null;
-  fallStart?: number;
-  fallDur?: number;
-  fallDist?: number;
-  onTap: (r: number, c: number) => void;
-  onKey: (e: React.KeyboardEvent<HTMLButtonElement>, r: number, c: number) => void;
-}) {
+}: CellViewProps) {
   const special = cell.s ? SPECIAL_NAMES[cell.s] : null;
   const gemName = GEM_NAMES[colourOf(cell.c)];
 
@@ -401,7 +429,7 @@ const CellView = memo(function CellView({
       </span>
     </button>
   );
-});
+}, cellPropsEqual);
 
 /** Colour-matched pop: the real gem flashes, bursts its colour, then pops. */
 const STAR_POINTS = Array.from({ length: 24 }, (_, k) => {
@@ -914,7 +942,7 @@ export function Match3Board({
     if (!sc?.predicted || !snapshot.fp) return;
     if (snapshot.fp === sc.expectedFp) return;
     const t = setTimeout(() => {
-      if (sceneRef.current === sc && snapshot.fp !== sc.expectedFp && Date.now() > actedAtRef.current + 700) {
+      if (sceneRef.current === sc && snapshot.fp !== sc.expectedFp && Date.now() > actedAtRef.current + Math.max(700, sc.endMs + 400)) {
         endScene();
       }
     }, 750);
@@ -925,6 +953,7 @@ export function Match3Board({
   const [floatMy, setFloatMy] = useState<FloatScore | null>(null);
   const [floatOpp, setFloatOpp] = useState<FloatScore | null>(null);
   const prevScoresRef = useRef<{ match: number | undefined; scores: [number, number] } | null>(null);
+  const lastOppSfxAtRef = useRef(0);
   useEffect(() => {
     const cur: [number, number] = [snapshot.scores[0], snapshot.scores[1]];
     const prev = prevScoresRef.current;
@@ -933,7 +962,12 @@ export function Match3Board({
     const dMy = cur[mySeat] - prev.scores[mySeat];
     const dOpp = cur[oppSeat] - prev.scores[oppSeat];
     if (dOpp > 0) {
-      sfx.opponentScore();
+      // Throttle: in practice the bot scores on nearly every poll — a sound
+      // per move feels like the game is playing itself non-stop.
+      if (dOpp >= 180 && Date.now() - lastOppSfxAtRef.current > 2500) {
+        lastOppSfxAtRef.current = Date.now();
+        sfx.opponentScore();
+      }
       setFloatOpp({ id: nextId(), n: dOpp });
       const id = idRef.current;
       schedule(() => setFloatOpp((f) => (f?.id === id ? null : f)), 1100);
@@ -1209,28 +1243,31 @@ export function Match3Board({
     if (cell && cell[0] === d.r && cell[1] === d.c) handleTap(d.r, d.c);
   }
 
-  function onCellKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, r: number, c: number) {
-    pokeIdle();
-    const deltas: Record<string, Coord> = {
-      ArrowUp: [-1, 0],
-      ArrowDown: [1, 0],
-      ArrowLeft: [0, -1],
-      ArrowRight: [0, 1],
-    };
-    const delta = deltas[e.key];
-    if (!delta) return;
-    e.preventDefault();
-    const cur = selectedRef.current;
-    if (e.altKey && cur) {
-      const nr = cur[0] + delta[0];
-      const nc = cur[1] + delta[1];
-      if (nr >= 0 && nc >= 0 && nr < rows && nc < cols) submitSwap(cur, [nr, nc]);
-      return;
-    }
-    const nr = Math.min(rows - 1, Math.max(0, r + delta[0]));
-    const nc = Math.min(cols - 1, Math.max(0, c + delta[1]));
-    gridRef.current?.querySelector<HTMLButtonElement>(`[data-cell="${nr}-${nc}"]`)?.focus();
-  }
+  const onCellKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLButtonElement>, r: number, c: number) => {
+      pokeIdle();
+      const deltas: Record<string, Coord> = {
+        ArrowUp: [-1, 0],
+        ArrowDown: [1, 0],
+        ArrowLeft: [0, -1],
+        ArrowRight: [0, 1],
+      };
+      const delta = deltas[e.key];
+      if (!delta) return;
+      e.preventDefault();
+      const cur = selectedRef.current;
+      if (e.altKey && cur) {
+        const nr = cur[0] + delta[0];
+        const nc = cur[1] + delta[1];
+        if (nr >= 0 && nc >= 0 && nr < rows && nc < cols) submitSwap(cur, [nr, nc]);
+        return;
+      }
+      const nr = Math.min(rows - 1, Math.max(0, r + delta[0]));
+      const nc = Math.min(cols - 1, Math.max(0, c + delta[1]));
+      gridRef.current?.querySelector<HTMLButtonElement>(`[data-cell="${nr}-${nc}"]`)?.focus();
+    },
+    [pokeIdle, submitSwap, rows, cols]
+  );
 
   if (!gs || !serverBoard) {
     return <p className="py-10 text-center text-sm text-zinc-500">Loading board…</p>;
@@ -1385,7 +1422,7 @@ export function Match3Board({
                 backgroundColor: "#2c4a6b",
                 backgroundImage:
                   "radial-gradient(130% 100% at 50% 0%, rgba(255,255,255,0.16), transparent 55%), linear-gradient(180deg,#406d9c,#33597f 60%,#29496b)",
-                boxShadow: "inset 0 2px 10px rgba(0,0,0,0.28)",
+                boxShadow: "inset 0 2px 10px rgba(0,0,0,0.28), 0 0 0 2px rgba(140,190,240,0.30), 0 18px 40px -18px rgba(0,0,0,0.8)",
               }}
             >
               {cells}
