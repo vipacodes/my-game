@@ -2,6 +2,7 @@ import {
   BALL_R,
   CORNER_OPEN,
   POCKET_WELLS,
+  POCKETS,
   SIDE_OPEN,
   TABLE_W,
 } from "@/lib/games/pool";
@@ -529,7 +530,12 @@ export class PoolRenderer {
     return Math.max(0, tMax);
   }
 
-  draw(room: RenderRoom, aim: PoolAim | null = null, cuePlacement: PoolPoint | null = null) {
+  draw(
+    room: RenderRoom,
+    aim: PoolAim | null = null,
+    cuePlacement: PoolPoint | null = null,
+    pocketCall?: { invite: boolean; called: number | null; verdict: "won" | "lost" | null } | null
+  ) {
     const ctx = this.ctx;
     const layout = this.layout();
     const { width, height } = layout;
@@ -642,6 +648,31 @@ export class PoolRenderer {
         ctx.restore();
       } else {
         this.cueStrike = null;
+      }
+    }
+
+    // Called-pocket highlight: pulsing amber invites, red call, green verdict.
+    if (pocketCall) {
+      const ringAt = (idx: number, color: string, width: number, scalePulse: number) => {
+        const p = POCKETS[idx];
+        if (!p) return;
+        const w = this.poolToWorld({ x: p[0], y: p[1] });
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(w.x, w.y, BALL_RADIUS_PX * 2.6 * scalePulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      };
+      const pulse = this.reducedMotion ? 1 : 0.85 + 0.15 * Math.sin(performance.now() / 240);
+      if (pocketCall.invite) {
+        POCKETS.forEach((_, i) => ringAt(i, "rgba(245,158,11,0.8)", 3, pulse));
+      }
+      if (pocketCall.called !== null) {
+        ringAt(pocketCall.called, pocketCall.verdict === "won" ? "#22c55e" : "#f43f5e", 5, pulse);
       }
     }
 

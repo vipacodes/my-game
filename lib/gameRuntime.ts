@@ -791,10 +791,12 @@ export async function rematchRoom(roomId: number, userId: number): Promise<void>
     const stamps = players.map((p) => Number(votes[String(p.user_id)] ?? 0));
     // Practice rooms: the house bot never votes, so the human's single tap
     // restarts immediately instead of waiting on an opponent who can't act.
+    // (The bot's missing stamp is 0 — it must not count in the window diff.)
+    const isPractice = Number((room as any).is_practice) === 1;
     const bothVoted =
-      Number((room as any).is_practice) === 1 ||
+      isPractice ||
       (players.length >= 2 && stamps.every((stamp) => stamp > 0));
-    if (bothVoted && Math.max(...stamps) - Math.min(...stamps) <= 10_000) {
+    if (bothVoted && (isPractice || Math.max(...stamps) - Math.min(...stamps) <= 10_000)) {
       const config = JSON.parse(room.config_json || "{}");
       if (room.game === "quiz") {
         // Ensure every question served in the just-finished match is recorded

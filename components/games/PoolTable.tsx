@@ -7,6 +7,7 @@ import {
   DEFAULT_SHOT_CLOCK_MS,
   groupOf,
   POCKET_WELLS,
+  POCKETS,
   simulate,
   type Ball,
   type CompactBall,
@@ -88,6 +89,8 @@ type PoolGameStateView = Pick<
   turnMsLeft?: number;
   lastBanner?: PoolEventBanner | null;
   remaining?: { solid: number; stripe: number };
+  calledPocket?: { seat: number; pocket: number } | null;
+  blackPocket?: number | null;
 };
 
 type PoolRoomPlayer = {
@@ -288,6 +291,11 @@ export function PoolTable({
   const canAim = !!gs && myTurn && !busy && !animating;
   const myGroup = (gs?.groups?.[mySeat] ?? null) as Group | null;
   const oppGroup = (gs?.groups?.[oppSeat] ?? null) as Group | null;
+  // Called-pocket rule: on the black, a pocket must be called (tapped) before shooting.
+  const calledPocket = (gs?.calledPocket ?? null) as { seat: number; pocket: number } | null;
+  const onEightMeNow = !!myGroup && !!gs && !gs.balls.some((b) => !b.potted && groupOf(b.id) === myGroup);
+  const calledByMe = calledPocket?.seat === mySeat;
+  const callPhaseUncalled = canAim && onEightMeNow && !calledByMe;
   const myPlayer = view.players?.find((p) => p.seat === mySeat) ?? me;
   const oppPlayer = view.players?.find((p) => p.seat === oppSeat);
   const shotClockMs = gs?.shotClockMs ?? gs?.config?.shotClockMs ?? DEFAULT_SHOT_CLOCK_MS;
@@ -981,7 +989,20 @@ export function PoolTable({
                     pulling: isPullingRef.current || kbdPowerRef.current > 0,
                   }
                 : null;
-            renderer.draw(renderRoom, aimPayload, placementRef.current);
+            const cp = (st as any).calledPocket as { seat: number; pocket: number } | null;
+            const seatNow = Number((cur.view as any)?.yourSeat ?? 0);
+            const grpNow = st.groups?.[seatNow];
+            const onEightNow = !!grpNow && !(st.balls ?? []).some((b: any) => !b.potted && groupOf(b.id) === grpNow);
+            const pocketFx = {
+              invite: !!cur.canAim && onEightNow && cp?.seat !== seatNow,
+              called: cp ? cp.pocket : null,
+              verdict: (cur.view?.state === "finished" && st.blackPocket != null && cp && st.blackPocket === cp.pocket
+                ? "won"
+                : cur.view?.state === "finished" && st.blackPocket != null
+                  ? "lost"
+                  : null) as "won" | "lost" | null,
+            };
+            renderer.draw(renderRoom, aimPayload, placementRef.current, pocketFx);
           }
         }
         lastDraw = nowTs;
@@ -1002,6 +1023,7 @@ export function PoolTable({
     (rawPower: number) => {
       const power = Math.max(CANCEL_THRESHOLD, Math.min(1, rawPower));
       if (!gs || !canAim || power < CANCEL_THRESHOLD) return;
+      if (onEightMeNow && !calledByMe) { sfx.invalid(); return; }
       const cue = gs.balls.find((b) => b.id === 0 && !b.potted);
       if (!cue) return;
 
@@ -1062,7 +1084,7 @@ export function PoolTable({
         );
       }
     },
-    [gs, canAim, inHand, myGroup, buildTrail, onAct, beginAnimation]
+    [gs, canAim, inHand, myGroup, onEightMeNow, calledByMe, buildTrail, onAct, beginAnimation]
   );
 
   // ---------------- Global Escape & Keyboard Aiming ----------------
@@ -1093,15 +1115,15 @@ export function PoolTable({
         return;
       }
       if (!canAim || menuOpen) return;
-      const stepDeg = e.shiftKey ? 4.5 : 0.6;
+      const stepDeg = e.shiftKey ? 2 : 0.25;
       if (e.key === "ArrowLeft") {
         e.preventDefault();
         updateAngle(aimAngleRef.current - (stepDeg * Math.PI) / 180);
-        setWheelOffset((v) => v - (e.shiftKey ? 18 : 4));
+        setWheelOffset((v) => v - (e.shiftKey ? 8 : 2));
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
         updateAngle(aimAngleRef.current + (stepDeg * Math.PI) / 180);
-        setWheelOffset((v) => v + (e.shiftKey ? 18 : 4));
+        setWheelOffset((v) => v + (e.shiftKey ? 8 : 2));
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -1125,6 +1147,22 @@ export function PoolTable({
     if (!cue) return;
     const cueWorld = renderer.poolToWorld({ x: cue.x, y: cue.y });
     const distToCue = Math.hypot(world.x - cueWorld.x, world.y - cueWorld.y);
+
+    // Called pocket: on the black, tapping a pocket calls it instead of aiming.
+    if (onEightMeNow && myTurn) {
+      const poolPt = renderer.worldToPool(world);
+      let best = -1;
+      let bd = Infinity;
+      POCKETS.forEach((p, i) => {
+        const d = Math.hypot(p[0] - poolPt.x, p[1] - poolPt.y);
+        if (d < bd) { bd = d; best = i; }
+      });
+      if (best >= 0 && bd < 0.17) {
+        sfx.select();
+        onAct({ type: "call-pocket", pocket: best });
+        return;
+      }
+    }
 
     // Dragging the cue ball when player has ball-in-hand (or is adjusting before striking).
     if (canReposition && (distToCue <= BALL_RADIUS_PX * 3.1 || (inHand && distToCue <= 56))) {
@@ -1173,12 +1211,15 @@ export function PoolTable({
     const cue = gs.balls.find((b) => b.id === 0 && !b.potted);
     if (!cue) return;
     const cueWorld = renderer.poolToWorld({ x: cue.x, y: cue.y });
-    if (Math.hypot(world.x - cueWorld.x, world.y - cueWorld.y) < 10) return;
+    const distCue = Math.hypot(world.x - cueWorld.x, world.y - cueWorld.y);
+    if (distCue < 10) return;
     const nextPtrAngle = Math.atan2(world.y - cueWorld.y, world.x - cueWorld.x);
     const delta = wrapPi(nextPtrAngle - drag.prevAngle);
     drag.prevAngle = nextPtrAngle;
-    updateAngle(aimAngleRef.current + delta);
-    setWheelOffset((v) => v + delta * 180);
+    // Damp near the cue ball: small pointer moves there used to swing aim wildly.
+    const damp = Math.min(1, Math.max(0.18, distCue / 260));
+    updateAngle(aimAngleRef.current + delta * damp);
+    setWheelOffset((v) => v + delta * damp * 180);
   }
 
   function handleCanvasUp(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -1244,9 +1285,9 @@ export function PoolTable({
     const dy = arenaDeltaY(e.clientX - d.lastX, e.clientY - d.lastY, rotatedRef.current);
     d.lastX = e.clientX;
     d.lastY = e.clientY;
-    // Fine precision: ~0.13 degrees per CSS pixel dragged!
-    updateAngle(aimAngleRef.current + dy * 0.0023);
-    setWheelOffset((v) => (v + dy) % 240);
+    // Fine precision: ~0.06 degrees per CSS pixel dragged (gentle + precise).
+    updateAngle(aimAngleRef.current + dy * 0.0011);
+    setWheelOffset((v) => (v + dy * 0.48) % 240);
   }
 
   function handleWheelEnd(e: React.PointerEvent<HTMLDivElement>) {
@@ -1259,8 +1300,8 @@ export function PoolTable({
     if (!canAim) return;
     e.preventDefault();
     const dir = e.deltaY > 0 ? 1 : -1;
-    updateAngle(aimAngleRef.current + (dir * 0.35 * Math.PI) / 180);
-    setWheelOffset((v) => (v + dir * 4) % 240);
+    updateAngle(aimAngleRef.current + (dir * 0.18 * Math.PI) / 180);
+    setWheelOffset((v) => (v + dir * 2) % 240);
   }
 
   function handleWheelKey(e: React.KeyboardEvent<HTMLDivElement>) {
@@ -1286,7 +1327,10 @@ export function PoolTable({
 
   // ---------------- Right Pull-Back Power Meter (release to shoot!) ----------------
   function handlePowerDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (!canAim) return;
+    if (!canAim || callPhaseUncalled) {
+      if (callPhaseUncalled) sfx.invalid();
+      return;
+    }
     unlockSound();
     if (spinOpen) setSpinOpen(false);
     e.preventDefault();
@@ -1344,7 +1388,7 @@ export function PoolTable({
   }
 
   function handlePowerKey(e: React.KeyboardEvent<HTMLDivElement>) {
-    if (!canAim) return;
+    if (!canAim || callPhaseUncalled) return;
     if (e.key === "ArrowDown" || e.key === "+") {
       e.preventDefault();
       const next = Math.min(1, Math.round((kbdPowerRef.current + 0.08) * 100) / 100);
@@ -1466,6 +1510,9 @@ export function PoolTable({
     } else if (placement) {
       statusText = placementValid ? "Release to place the cue ball" : "Spot blocked — drag to open cloth";
       statusKind = placementValid ? "hand" : "warn";
+    } else if (myOnEight && !calledByMe) {
+      statusText = "Call your pocket — tap the pocket for the black ball";
+      statusKind = "warn";
     } else if (inHand) {
       statusText = "Ball in hand — drag the cue ball, or pull meter to shoot";
       statusKind = "hand";
@@ -1912,7 +1959,7 @@ export function PoolTable({
               className={`${styles.powerSlot} ${
                 isPulling || kbdPower > 0 ? styles.powerSlotPulling : ""
               } ${inCancelZone ? styles.powerSlotCancel : ""} ${
-                !canAim ? styles.powerSlotDisabled : ""
+                !canAim || callPhaseUncalled ? styles.powerSlotDisabled : ""
               }`}
               style={miniCueVars}
               onPointerDown={handlePowerDown}

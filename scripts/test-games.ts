@@ -2344,7 +2344,7 @@ console.log("\n=== WORD FRENZY ===");
   } catch (e: any) {
     shortErr = e.message;
   }
-  check("1-letter word rejected", /at least 2/i.test(shortErr), shortErr);
+  check("1-letter word rejected", /at least 3/i.test(shortErr), shortErr);
 
   // Tiebreak: seat0 one 4-letter (4pts, best 4) vs seat1 two 3-letter (2+2=4pts, best 2)
   const s2 = wordfrenzy.init(4242, { seconds: 120, seats: 4 });

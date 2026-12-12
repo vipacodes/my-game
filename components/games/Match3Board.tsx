@@ -110,6 +110,7 @@ interface Scene {
   fallStarts: Map<string, number>;
   fallDurs: Map<string, number>;
   fallDists: Map<string, number>;
+  waveStarts: number[];
   travelMs: number;
   popLeadMs: number;
   clearDur: number;
@@ -201,10 +202,12 @@ function fallGeometry(
   const durs = new Map<string, number>();
   const dists = new Map<string, number>();
   const waves = Math.ceil(stages.length / 2);
+  const waveStarts: number[] = [];
   let waveStart = travelMs + popLeadMs + clearDur;
   let maxFall = 0;
 
   for (let w = 0; w < waves; w++) {
+    waveStarts.push(waveStart);
     const from = stages[2 * w];
     const to = stages[2 * w + 1];
     if (!from || !to) break;
@@ -237,7 +240,7 @@ function fallGeometry(
     if (waveMax > maxFall) maxFall = waveMax;
     waveStart += clearDur + waveMax;
   }
-  return { starts, durs, dists, maxFall };
+  return { starts, durs, dists, maxFall, waveStarts };
 }
 
 function makeScene(opts: {
@@ -254,13 +257,18 @@ function makeScene(opts: {
   const stages = Array.isArray(fx.stages) ? fx.stages : [];
   const travelMs = reduced ? 20 : Math.max(60, opts.swapMs);
   const popLeadMs = reduced ? 0 : opts.popLeadMs;
-  const clearDur = reduced ? 30 : 150;
-  const fallPerCellMs = reduced ? 10 : opts.fallPerCellMs;
+  // Long cascades compress so a freak chain still settles in ~2s instead of
+  // playing itself for 4+ seconds.
+  const waves0 = Math.max(1, Math.ceil(stages.length / 2));
+  const speed = reduced ? 1 : waves0 > 5 ? Math.max(0.45, 5 / waves0) : 1;
+  const clearDur = reduced ? 30 : Math.max(80, Math.round(150 * speed));
+  const fallPerCellMs = reduced ? 10 : Math.max(11, Math.round(opts.fallPerCellMs * speed));
   const geo = fallGeometry(stages, travelMs, popLeadMs, clearDur, fallPerCellMs);
   const waves = Math.max(1, Math.ceil(stages.length / 2));
   const waveMs = reduced ? 40 : clearDur + Math.max(80, geo.maxFall);
   const blastMs = reduced ? 30 : 235;
-  const endMs = stages.length ? travelMs + waves * waveMs + geo.maxFall + 60 : reduced ? 30 : 160;
+  const lastWaveStart = geo.waveStarts.length ? geo.waveStarts[geo.waveStarts.length - 1] : travelMs;
+  const endMs = stages.length ? lastWaveStart + clearDur + geo.maxFall + 60 : reduced ? 30 : 160;
   return {
     key: opts.key,
     seq: typeof fx.seq === "number" ? fx.seq : fx.at,
@@ -275,6 +283,7 @@ function makeScene(opts: {
     fallStarts: geo.starts,
     fallDurs: geo.durs,
     fallDists: geo.dists,
+    waveStarts: geo.waveStarts,
     travelMs,
     popLeadMs,
     clearDur,
@@ -963,8 +972,9 @@ export function Match3Board({
     const dOpp = cur[oppSeat] - prev.scores[oppSeat];
     if (dOpp > 0) {
       // Throttle: in practice the bot scores on nearly every poll — a sound
-      // per move feels like the game is playing itself non-stop.
-      if (dOpp >= 180 && Date.now() - lastOppSfxAtRef.current > 2500) {
+      // per move feels like the game is playing itself non-stop. Silent in
+      // practice entirely; the scoreboard floater is enough.
+      if (dOpp >= 180 && !view.isPractice && Date.now() - lastOppSfxAtRef.current > 2500) {
         lastOppSfxAtRef.current = Date.now();
         sfx.opponentScore();
       }
@@ -1437,7 +1447,7 @@ export function Match3Board({
                       c={pc}
                       rows={rows}
                       cols={cols}
-                      delay={scene.travelMs + scene.popLeadMs + w * scene.waveMs}
+                      delay={Math.max(scene.travelMs, (scene.waveStarts[w] ?? scene.travelMs + scene.popLeadMs + w * scene.waveMs) - scene.clearDur)}
                       dur={scene.clearDur}
                     />
                   ) : null
@@ -1452,7 +1462,7 @@ export function Match3Board({
                     rows={rows}
                     cols={cols}
                     dur={scene.blastMs}
-                    delay={scene.travelMs + w * scene.waveMs}
+                    delay={Math.max(scene.travelMs, (scene.waveStarts[w] ?? scene.travelMs + w * scene.waveMs) - scene.clearDur)}
                   />
                 ))
               )}
@@ -1464,7 +1474,7 @@ export function Match3Board({
                   style={{
                     top: `${32 + w * 5}%`,
                     textShadow: "0 2px 6px rgba(0,0,0,0.95)",
-                    animation: `gr-score-pop 640ms ease-out ${scene.travelMs + scene.popLeadMs + w * scene.waveMs}ms both`,
+                    animation: `gr-score-pop 640ms ease-out ${Math.max(scene.travelMs, (scene.waveStarts[w] ?? scene.travelMs + scene.popLeadMs + w * scene.waveMs) - scene.clearDur)}ms both`,
                   }}
                   aria-hidden
                 >

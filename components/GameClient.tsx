@@ -202,6 +202,23 @@ export function GameClient({
 }) {
   const [view, setView] = useState<View>(initial);
   const [error, setError] = useState<string | null>(null);
+  // Error popups auto-dismiss after 3 seconds so they never linger over the board.
+  useEffect(() => {
+    if (!error) return;
+    const t = window.setTimeout(() => setError(null), 3000);
+    return () => window.clearTimeout(t);
+  }, [error]);
+  // Pool wins: hold the board ~3s with falling ribbons before the result card.
+  const [finishHold, setFinishHold] = useState(false);
+  useEffect(() => {
+    if (view.game !== "pool" || view.state !== "finished") {
+      setFinishHold(false);
+      return;
+    }
+    setFinishHold(true);
+    const t = window.setTimeout(() => setFinishHold(false), 3000);
+    return () => window.clearTimeout(t);
+  }, [view.game, view.state]);
   const [chatBody, setChatBody] = useState("");
   const [sending, setSending] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
@@ -309,7 +326,15 @@ export function GameClient({
   }, [refresh, view?.state, view?.game, view?.gameState?.phase]);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ block: "nearest" });
+    // Scroll only the chat container — scrollIntoView here yanked the whole
+    // page down to the chat on mount (games appeared to "start from down").
+    let node: HTMLElement | null = chatEndRef.current?.parentElement ?? null;
+    for (let i = 0; node && i < 5; i++, node = node.parentElement) {
+      if (node.scrollHeight > node.clientHeight + 4) {
+        node.scrollTop = node.scrollHeight;
+        break;
+      }
+    }
     if (chatOpen) setSeenChatCount(view?.chat?.length ?? 0);
   }, [view?.chat?.length, chatOpen]);
 
@@ -907,7 +932,8 @@ export function GameClient({
             </div>
           )}
 
-          {state === "finished" && (
+          {view.game === "pool" && state === "finished" && finishHold && me && Number(view.winnerUserId) === Number(me.userId) && <VictoryRibbons />}
+          {state === "finished" && !(view.game === "pool" && finishHold) && (
             <ResultBanner
               view={view}
               me={me}
@@ -1294,7 +1320,7 @@ function InviteBox({ view }: { view: View }) {
       timerRef.current = window.setTimeout(() => setCopied(false), 2000);
     } else {
       // Last resort: select the text so it can be copied by hand.
-      inputRef.current?.focus();
+      inputRef.current?.focus({ preventScroll: true });
       inputRef.current?.select();
     }
   };
@@ -1385,6 +1411,41 @@ function WaitingRoom({ view }: { view: View }) {
 
 const CONFETTI_COLORS = ["#fbbf24", "#34d399", "#38bdf8", "#fb7185", "#a78bfa", "#f472b6"];
 
+/** Falling victory ribbons shown ~3s over a finished pool board before the result card. */
+function VictoryRibbons() {
+  const colors = ["#2EC5FF", "#D7FF3F", "#f43f5e", "#f59e0b", "#a855f7", "#22c55e"];
+  const pieces = Array.from({ length: 42 }, (_, i) => ({
+    left: (i * 37.7) % 100,
+    delay: (i % 9) * 0.28,
+    dur: 2.1 + (i % 5) * 0.35,
+    sway: ((i % 7) - 3) * 26,
+    rot: (i * 53) % 360,
+    color: colors[i % 6],
+    round: i % 3 === 0,
+  }));
+  return (
+    <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden" aria-hidden>
+      {pieces.map((p, i) => (
+        <span
+          key={i}
+          className={p.round ? "absolute top-0 rounded-full" : "absolute top-0 rounded-[2px]"}
+          style={
+            {
+              left: `${p.left}%`,
+              width: p.round ? 9 : 8,
+              height: p.round ? 9 : 20,
+              background: p.color,
+              "--sway": `${p.sway}px`,
+              "--rot": `${p.rot}deg`,
+              animation: `gr-ribbon-fall ${p.dur}s linear ${p.delay}s both`,
+            } as React.CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
 function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch: () => void }) {
   const [open, setOpen] = useState(true);
   const result = view.result;
@@ -1410,9 +1471,12 @@ function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch:
     return () => window.clearInterval(timer);
   }, [rm?.expiresAt]);
   const windowExpired = !!rm && nowMs >= rm.expiresAt;
-  const expired = !!myVote && !oppVote && windowExpired;
-  const waiting = !!myVote && !oppVote && !windowExpired;
-  const offered = !myVote && !!oppVote && !windowExpired;
+  // Practice: the bot auto-accepts — a single tap restarts instantly, so the
+  // vote window/countdown must never show (it previously looped on "expired").
+  const isPractice = !!view.isPractice;
+  const expired = !isPractice && !!myVote && !oppVote && windowExpired;
+  const waiting = !isPractice && !!myVote && !oppVote && !windowExpired;
+  const offered = !isPractice && !myVote && !!oppVote && !windowExpired;
 
   if (!open) {
     return (
@@ -1526,6 +1590,11 @@ function ResultBanner({ view, me, onRematch }: { view: View; me: any; onRematch:
             Exit
           </Link>
         </div>
+        {isPractice && (
+          <p className="mt-2 text-center text-xs font-semibold text-zinc-400">
+            Practice rematch starts instantly — no waiting on the bot.
+          </p>
+        )}
         {offered && !expired && !waiting && (
           <p className="mt-2 text-center text-xs font-semibold text-amber-300">
             Opponent wants a rematch — accept within the window.

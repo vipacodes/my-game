@@ -12,19 +12,124 @@ import WORDS7 from "./words7.json";
  */
 
 export const SCORE_BY_LENGTH = [0, 0, 1, 2, 4, 6, 9, 12]; // index = word length
-const MIN_WORD = 2;
+const MIN_WORD = 3;
 const MAX_WORD = 7;
 const MIN_SUBMIT_GAP_MS = 250;
 const LETTER_SET_SIZE = 7;
 
 const DICTIONARY = new Set<string>(WORDS7 as string[]);
+// Closed-class function words WordNet lemmas omit (articles, auxiliaries,
+// pronouns, common adverbs) — all full original English words, 3–7 letters.
+const FUNCTION_WORDS = [
+  "the", "and", "for", "are", "but", "not", "you", "all", "can", "had", "her", "was", "one", "our", "out",
+  "has", "have", "been", "were", "they", "them", "then", "than", "into", "over", "under", "after", "before",
+  "between", "about", "would", "there", "these", "those", "being", "where", "which", "while", "since", "shall",
+  "will", "might", "must", "should", "could", "from", "with", "this", "that", "what", "when", "your", "yours",
+  "ours", "theirs", "himself", "herself", "itself", "myself", "yourself", "themselves", "some", "any", "each",
+  "every", "other", "another", "same", "only", "also", "just", "even", "still", "already", "always", "never",
+  "often", "sometimes", "usually", "really", "very", "too", "quite", "rather", "almost", "enough", "away",
+  "back", "down", "here", "now", "once", "twice", "today", "she", "him", "his", "hers", "who", "whom", "whose",
+  "why", "how", "yes", "yeah", "wow", "hey", "okay", "well", "way", "far", "off", "per", "via", "upon", "onto",
+  "among", "within", "without", "across", "behind", "below", "above", "during", "inside", "outside", "against",
+  "through", "toward", "towards", "around", "along", "beside", "besides", "unless", "until", "whether", "because",
+  "although", "though", "however", "therefore", "otherwise", "instead", "meanwhile", "moreover", "furthermore",
+  "am", "is", "be", "do", "does", "did", "done", "doing", "goes", "went", "gone", "say", "says", "said", "get",
+  "gets", "got", "make", "makes", "made", "know", "knows", "knew", "think", "thinks", "thought", "take", "takes",
+  "took", "come", "comes", "came", "see", "sees", "saw", "look", "looks", "want", "wants", "give", "gives", "gave",
+  "use", "uses", "used", "find", "finds", "found", "tell", "tells", "told", "work", "works", "worked", "call",
+  "calls", "called", "try", "tries", "tried", "ask", "asks", "asked", "need", "needs", "needed", "feel", "feels",
+  "felt", "become", "becomes", "became", "leave", "leaves", "left", "put", "puts", "mean", "means", "meant",
+  "keep", "keeps", "kept", "let", "lets", "begin", "begins", "began", "seem", "seems", "seemed", "help", "helps",
+  "helped", "talk", "talks", "talked", "turn", "turns", "turned", "start", "starts", "started", "show", "shows",
+  "showed", "shown", "hear", "hears", "heard", "play", "plays", "played", "run", "runs", "ran", "move", "moves",
+  "moved", "live", "lives", "lived", "believe", "believes", "believed", "hold", "holds", "held", "bring", "brings",
+  "brought", "happen", "happens", "happened", "write", "writes", "wrote", "written", "provide", "provides",
+  "provided", "sit", "sits", "sat", "stand", "stands", "stood", "lose", "loses", "lost", "pay", "pays", "paid",
+  "meet", "meets", "met", "include", "includes", "included", "continue", "continues", "continued", "set", "sets",
+  "learn", "learns", "learned", "change", "changes", "changed", "lead", "leads", "led", "understand", "understands",
+  "understood", "watch", "watches", "watched", "follow", "follows", "followed", "stop", "stops", "stopped",
+  "create", "creates", "created", "speak", "speaks", "spoke", "spoken", "read", "reads", "allow", "allows",
+  "allowed", "add", "adds", "added", "spend", "spends", "spent", "grow", "grows", "grew", "grown", "open", "opens",
+  "opened", "walk", "walks", "walked", "win", "wins", "won", "offer", "offers", "offered", "remember", "remembers",
+  "remembered", "love", "loves", "loved", "consider", "considers", "considered", "appear", "appears", "appeared",
+  "buy", "buys", "bought", "wait", "waits", "waited", "serve", "serves", "served", "die", "dies", "died", "send",
+  "sends", "sent", "expect", "expects", "expected", "build", "builds", "built", "stay", "stays", "stayed", "fall",
+  "falls", "fell", "fallen", "cut", "cuts", "reach", "reaches", "reached", "kill", "kills", "killed", "remain",
+  "remains", "remained",
+];
+for (const w of FUNCTION_WORDS) if (w.length >= 3 && w.length <= 7) DICTIONARY.add(w);
 const LONG_WORDS = (WORDS7 as string[]).filter((w) => w.length >= 5);
 const VOWELS = "aeiou";
 const CONSONANT_BAG = "bcdfghjklmnpqrstvwxzbcdfgklmnprst";
 
-/** Is this (lowercase) word in the dictionary? */
+/**
+ * Dictionary = clean English lemmas (WordNet, 3–7 letters, abbreviations
+ * removed at build time — see words7.json). Regular inflections of lemmas
+ * (plurals, past tense, -ing, comparatives, adverbs) are accepted by
+ * suffix-stripping back to the lemma, plus a small irregular map.
+ */
+const IRREGULAR: Record<string, string> = {
+  men: "man", women: "woman", children: "child", teeth: "tooth", feet: "foot",
+  geese: "goose", mice: "mouse", people: "person", leaves: "leaf", knives: "knife",
+  wives: "wife", lives: "life", halves: "half", elves: "elf", shelves: "shelf",
+  wolves: "wolf", babies: "baby", stories: "story", cities: "city", bodies: "body",
+  went: "go", gone: "go", took: "take", taken: "take", saw: "see", seen: "see",
+  ate: "eat", eaten: "eat", ran: "run", sang: "sing", swam: "swim", wrote: "write",
+  written: "write", broke: "break", broken: "break", spoke: "speak", spoken: "speak",
+  bought: "buy", brought: "bring", thought: "think", taught: "teach", caught: "catch",
+  sold: "sell", told: "tell", found: "find", gave: "give", given: "give",
+  better: "good", best: "good", worse: "bad", worst: "bad",
+};
+
+/** Is this (lowercase) word a real English word or a regular inflection of one? */
 export function isDictionaryWord(word: string): boolean {
-  return DICTIONARY.has(word);
+  if (DICTIONARY.has(word)) return true;
+  const irr = IRREGULAR[word];
+  if (irr && DICTIONARY.has(irr)) return true;
+  const tries = new Set<string>();
+  const add = (s: string) => {
+    if (s.length >= 3) tries.add(s);
+  };
+  const undouble = (b: string) => {
+    if (b.length >= 3 && b[b.length - 1] === b[b.length - 2]) add(b.slice(0, -1));
+  };
+  if (word.endsWith("ies") && word.length > 4) add(word.slice(0, -3) + "y");
+  if (word.endsWith("ing") && word.length > 4) {
+    const b = word.slice(0, -3);
+    add(b);
+    add(b + "e");
+    undouble(b);
+  }
+  if (word.endsWith("ed") && word.length > 3) {
+    if (word.endsWith("ied")) add(word.slice(0, -3) + "y");
+    const b = word.slice(0, -2);
+    add(b);
+    add(b + "e");
+    undouble(b);
+  }
+  if (word.endsWith("iest") && word.length > 5) add(word.slice(0, -4) + "y");
+  else if (word.endsWith("est") && word.length > 4) {
+    const b = word.slice(0, -3);
+    add(b);
+    add(b + "e");
+    undouble(b);
+  }
+  if (word.endsWith("ier") && word.length > 4) add(word.slice(0, -3) + "y");
+  else if (word.endsWith("er") && word.length > 3) {
+    const b = word.slice(0, -2);
+    add(b);
+    add(b + "e");
+    undouble(b);
+  }
+  if (word.endsWith("ily") && word.length > 4) add(word.slice(0, -3) + "y");
+  else if (word.endsWith("ly") && word.length > 4) add(word.slice(0, -2));
+  if (word.endsWith("es") && word.length > 3) {
+    add(word.slice(0, -2));
+    add(word.slice(0, -1));
+  }
+  if (word.endsWith("s") && !word.endsWith("ss") && word.length > 3) add(word.slice(0, -1));
+  for (const t of tries) if (DICTIONARY.has(t)) return true;
+  return false;
 }
 
 function letterCounts(letters: string[]): Map<string, number> {
@@ -189,8 +294,10 @@ export const wordfrenzy: GameModule<WordFrenzyConfig, WordFrenzyState> = {
     state.scores[s] += points;
     if (points > state.bestWordPoints[s]) state.bestWordPoints[s] = points;
     state.lastSubmitAt[s] = nowMs;
-    state.recent.push({ seat: s, word, points, at: nowMs });
-    if (state.recent.length > 40) state.recent = state.recent.slice(-40);
+    // Full session record: every accepted word stays in the feed (bounded
+    // only as a safety net for marathon sessions).
+    (state.recent ??= []).push({ seat: s, word, points, at: nowMs });
+    if (state.recent.length > 1000) state.recent = state.recent.slice(-1000);
   },
 
   tick(state: WordFrenzyState, nowMs: number): void {
@@ -227,7 +334,7 @@ export function wordfrenzyView(state: WordFrenzyState, seat: Seat, nowMs: number
     wordsBySeat: state.words,
     bestWordPoints: state.bestWordPoints,
     ranked,
-    recent: state.recent.slice(-12),
+    recent: state.recent ?? [],
     yourSeat: seat,
     result: state.result,
   };

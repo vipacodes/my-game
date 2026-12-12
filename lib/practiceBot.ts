@@ -28,7 +28,7 @@ export const PRACTICE_BOT_USERNAME = "practice_bot";
 /** Minimum ms between two bot steps per game (approximate "thinking" pace). */
 const PACING: Record<string, number> = {
   chess: 250,
-  match3: 1500,
+  match3: 2100,
   quiz: 2000,
   pool: 1500,
   penalty: 1100,
@@ -446,7 +446,7 @@ export async function botStep(roomId: number, force = false, knownRoom?: RoomRow
         const j = Math.floor(rnd() * (i + 1));
         [pairs[i], pairs[j]] = [pairs[j], pairs[i]];
       }
-      const tries = Math.min(pairs.length, diff === "hard" ? 90 : diff === "medium" ? 14 : 30);
+      const tries = Math.min(pairs.length, diff === "hard" ? 90 : diff === "medium" ? 24 : 30);
       type SwapPayload = { from: [number, number]; to: [number, number] };
       const legal: { payload: SwapPayload; gain: number }[] = [];
       let best: { payload: SwapPayload; gain: number } | null = null;
@@ -550,6 +550,21 @@ export async function botStep(roomId: number, force = false, knownRoom?: RoomRow
       if (!force && typeof state.turnStartsAt === "number") {
         const thinkMs = diff === "easy" ? 1500 : diff === "medium" ? 1150 : 850;
         if (now < state.turnStartsAt + thinkMs) return false;
+      }
+      // Called-pocket rule: on the black, the bot must call its pocket first.
+      const botGroup = (state.groups?.[bot.seat] ?? null) as any;
+      const botOnEight = !!botGroup && !(state.balls as any[]).some((b) => !b.potted && groupOf(b.id) === botGroup);
+      if (botOnEight && state.calledPocket?.seat !== bot.seat) {
+        const eightBall = (state.balls as any[]).find((b) => b.id === 8);
+        if (eightBall) {
+          let pocket = 0;
+          let bd = Infinity;
+          POCKETS.forEach((p, i) => {
+            const d = Math.hypot(p[0] - eightBall.x, p[1] - eightBall.y);
+            if (d < bd) { bd = d; pocket = i; }
+          });
+          await submitAction(roomId, Number(bot.user_id), { type: "call-pocket", pocket }).catch(() => {});
+        }
       }
       if (state.ballInHand?.[bot.seat]) {
         const spot = poolBotPlace(state, Number(bot.seat), diff);

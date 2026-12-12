@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 export type AlertTone = "success" | "error" | "warning" | "info" | "reward";
 
@@ -81,6 +81,11 @@ export function AlertBar({
   actionHref?: string;
 }) {
   const [visible, setVisible] = useState(true);
+  // Popups auto-dismiss after 3 seconds (× still closes instantly).
+  useEffect(() => {
+    const t = window.setTimeout(() => setVisible(false), 3000);
+    return () => window.clearTimeout(t);
+  }, []);
   if (!visible) return null;
   const t = TONES[tone];
   return (

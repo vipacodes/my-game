@@ -128,6 +128,10 @@ export interface PoolState {
   lastShot: ShotRecord | null;
   lastBanner: PoolEventBanner | null;
   result: { winner: Seat | null; reason: string } | null;
+  /** Pocket the shooter must pot the 8-ball in — called by tapping it before shooting at the black. */
+  calledPocket: { seat: Seat; pocket: number } | null;
+  /** Pocket the 8-ball actually fell in (called-pocket verdict display). */
+  blackPocket: number | null;
 }
 
 const DEFAULT_CONFIG: Required<PoolConfig> = {
@@ -144,6 +148,24 @@ export const POCKETS: [number, number][] = [
   [TABLE_W / 2, TABLE_H],
   [TABLE_W, TABLE_H],
 ];
+
+export const POCKET_NAMES = ["top-left", "top-middle", "top-right", "bottom-left", "bottom-middle", "bottom-right"] as const;
+
+/** Pocket a (potted) ball ended up in, by nearest pocket centre after capture snap. */
+export function pocketIndexOfBall(state: PoolState, id: number): number {
+  const b = state.balls.find((x) => x.id === id);
+  if (!b) return -1;
+  let best = -1;
+  let bd = Infinity;
+  POCKETS.forEach((p, i) => {
+    const d = Math.hypot(b.x - p[0], b.y - p[1]);
+    if (d < bd) {
+      bd = d;
+      best = i;
+    }
+  });
+  return bd < 0.12 ? best : -1;
+}
 
 /**
  * Slightly recessed pocket capture wells so balls rolling cleanly parallel along
@@ -765,6 +787,8 @@ export const pool: GameModule<PoolConfig, PoolState> = {
         subtitle: "15s shot clock",
       },
       result: null,
+      calledPocket: null,
+      blackPocket: null,
     };
   },
 
@@ -791,6 +815,7 @@ export const pool: GameModule<PoolConfig, PoolState> = {
     const nextSeat = ((state.turn + totalFlips) % 2) as Seat;
 
     state.turn = nextSeat;
+    state.calledPocket = null;
     state.ballInHand[0] = nextSeat === 0;
     state.ballInHand[1] = nextSeat === 1;
     state.canRepositionCue = true;
@@ -868,6 +893,16 @@ export const pool: GameModule<PoolConfig, PoolState> = {
       return;
     }
 
+    if (payload?.type === "call-pocket") {
+      const pocket = Number(payload.pocket);
+      if (!Number.isInteger(pocket) || pocket < 0 || pocket > 5) throw new Error("Tap a pocket on the table to call it.");
+      const g = state.groups[seat];
+      if (!g || !groupCleared(state.balls, g)) throw new Error("Pocket calls are only for the black ball.");
+      state.calledPocket = { seat, pocket };
+      state.log.push(`${actor.name} calls the ${POCKET_NAMES[pocket]} pocket for the black.`);
+      return;
+    }
+
     if (payload?.type !== "shoot" && payload?.angle === undefined) {
       throw new Error("Unknown action.");
     }
@@ -882,6 +917,14 @@ export const pool: GameModule<PoolConfig, PoolState> = {
         state.ballInHand[seat] = false;
       } else {
         throw new Error("Place the cue ball before shooting.");
+      }
+    }
+
+    // On the black, the shooter must first call the pocket (tap it) — no call, no shot.
+    {
+      const g0 = state.groups[seat];
+      if (g0 && groupCleared(state.balls, g0) && state.calledPocket?.seat !== seat) {
+        throw new Error("Call a pocket first — tap the pocket for the black ball.");
       }
     }
 
@@ -955,6 +998,7 @@ export const pool: GameModule<PoolConfig, PoolState> = {
     let eightRespot = false;
     if (eightPotted && isBreak) {
       respotEightBall(state);
+      state.blackPocket = null;
       const idx = pottedOrder.indexOf(8);
       if (idx !== -1) pottedOrder.splice(idx, 1);
       eightRespot = true;
@@ -989,6 +1033,26 @@ export const pool: GameModule<PoolConfig, PoolState> = {
           subtitle: "Match over",
         };
         state.log.push(`${actor.name} pocketed the 8-ball early — loss.`);
+        return;
+      }
+      // Called-pocket verdict: the black must fall in the pocket that was called.
+      const blackPocketIdx = pocketIndexOfBall(state, 8);
+      state.blackPocket = blackPocketIdx >= 0 ? blackPocketIdx : null;
+      const calledRight =
+        state.calledPocket?.seat === seat && blackPocketIdx >= 0 && state.calledPocket.pocket === blackPocketIdx;
+      if (!calledRight) {
+        state.result = { winner: otherSeat, reason: "8-ball pocketed in the wrong pocket — loss" };
+        state.lastBanner = {
+          seq: state.turnSeq,
+          kind: "win",
+          seat: otherSeat,
+          title: "Wrong Pocket!",
+          subtitle:
+            state.calledPocket?.seat === seat
+              ? `Called the ${POCKET_NAMES[state.calledPocket.pocket]} pocket — black fell in pocket ${blackPocketIdx + 1}`
+              : "No pocket was called",
+        };
+        state.log.push(`${actor.name} pocketed the 8-ball in the wrong pocket — loss.`);
         return;
       }
       if (cueScratch) {
@@ -1071,6 +1135,7 @@ export const pool: GameModule<PoolConfig, PoolState> = {
     if (foul) {
       state.log.push(`Foul — ${foul}. Ball in hand to the opponent.`);
       state.turn = otherSeat;
+      state.calledPocket = null;
       if (cueScratch || !isValidCueSpot(state.balls, state.balls[0].x, state.balls[0].y)) {
         repositionCue(state, otherSeat);
       } else {
@@ -1117,6 +1182,7 @@ export const pool: GameModule<PoolConfig, PoolState> = {
     } else {
       state.log.push("No pot — turn passes.");
       state.turn = otherSeat;
+      state.calledPocket = null;
       state.lastBanner = {
         seq: state.turnSeq,
         kind: "turn",
@@ -1184,6 +1250,8 @@ export function poolView(state: PoolState, seat: Seat | null, nowMs = Date.now()
     lastShot: state.lastShot,
     lastBanner: state.lastBanner ?? null,
     cueVisible: !cue.potted,
+    calledPocket: state.calledPocket ?? null,
+    blackPocket: state.blackPocket ?? null,
     remaining: {
       solid: state.balls.filter((b) => !b.potted && groupOf(b.id) === "solid").length,
       stripe: state.balls.filter((b) => !b.potted && groupOf(b.id) === "stripe").length,
