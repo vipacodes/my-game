@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import "@fontsource/barlow/400.css";
 import "@fontsource/barlow/500.css";
 import "@fontsource/barlow/600.css";
@@ -22,6 +23,7 @@ import { ClickFeedback } from "@/components/ClickFeedback";
 import { avatarKeyForUser } from "@/lib/avatars";
 import { getSettings } from "@/lib/settings";
 import { isPlatformOwner } from "@/lib/owner";
+import { logout } from "./actions";
 
 export const metadata: Metadata = {
   title: "NUZEK GAMES — Play. Compete. Win.",
@@ -32,6 +34,10 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
   const settings = await getSettings();
+  const host = (await headers()).get("host")?.toLowerCase().split(":")[0] ?? "";
+  const adminHost = (process.env.NEXT_PUBLIC_ADMIN_HOST || "nuzek-platform-admin.vercel.app").toLowerCase();
+  const isAdminHost = host === adminHost || host.startsWith("nuzek-platform-admin.");
+  const playerUrl = process.env.NEXT_PUBLIC_PLAYER_URL || "https://nuzek-games.vercel.app";
   let entryCredits: number | null = null;
   let level: number | null = null;
   let unread = 0;
@@ -52,9 +58,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en">
       <body className="min-h-screen bg-[#0B0F14] font-sans text-[#F5F7FA] antialiased">
         <LoadingSplash />
-        <PresenceBeacon signedIn={!!user} />
+        <PresenceBeacon signedIn={!!user && !isAdminHost} />
         <ClickFeedback />
-        {settings["announcement.enabled"] === "1" && settings["announcement.text"] && (
+        {!isAdminHost && settings["announcement.enabled"] === "1" && settings["announcement.text"] && (
           <div className="border-b border-white/10 bg-[#2EC5FF] text-[#04222e]">
             <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-center text-xs font-bold sm:px-6">
               <span>{settings["announcement.text"]}</span>
@@ -77,6 +83,24 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <LogoLockup markSize={38} />
             </Link>
 
+            {isAdminHost ? (
+              <div className="ml-auto flex items-center gap-2 sm:gap-3">
+                <span className="hidden font-display text-sm font-extrabold uppercase tracking-[0.18em] text-[#F5F7FA]/70 sm:inline">
+                  Platform Admin
+                </span>
+                <a href={playerUrl} className="nz-ghost min-h-10 px-3 text-xs uppercase">
+                  Player site
+                </a>
+                {user && (
+                  <form action={logout}>
+                    <button type="submit" className="club-matchpoint min-h-10 px-4 text-xs uppercase">
+                      Sign out
+                    </button>
+                  </form>
+                )}
+              </div>
+            ) : (
+              <>
             {/* Mobile header action: notifications + profile (navigation lives in the bottom bar) */}
             <div className="ml-auto flex items-center gap-2 lg:hidden">
               {user ? (
@@ -121,19 +145,21 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               level={level}
               unread={unread}
             />
+              </>
+            )}
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] px-4 pb-24 pt-5 sm:px-6 lg:pb-10 lg:pt-6">{children}</main>
+        <main className={`mx-auto w-full max-w-[1440px] px-4 pt-5 sm:px-6 lg:pt-6 ${isAdminHost ? "pb-10" : "pb-24 lg:pb-10"}`}>{children}</main>
 
         <footer className="border-t border-white/10 bg-[#0b0e0c] text-[#f7f4e9]/60">
           <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs sm:px-6">
             <span className="font-display text-base text-[#2EC5FF]">NUZEK</span>
-            <span>{settings["brand.footer_tagline"]}</span>
+            <span>{isAdminHost ? "NUZEK Platform Admin — private control panel." : settings["brand.footer_tagline"]}</span>
           </div>
         </footer>
 
-        <BottomNav />
+        {!isAdminHost && <BottomNav />}
       </body>
     </html>
   );
