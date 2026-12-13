@@ -15,6 +15,7 @@ import { SlidesManager } from "@/components/admin/SlidesManager";
 import { SettingsPanel } from "@/components/admin/SettingsPanel";
 import { VendorsPanel } from "@/components/admin/VendorsPanel";
 import { AutoDismiss } from "@/components/admin/AutoDismiss";
+import { AdminNav } from "@/components/admin/AdminNav";
 import { getSettings } from "@/lib/settings";
 import { getVendors } from "@/lib/vendors";
 
@@ -126,8 +127,8 @@ export default async function AdminPage({
   ];
 
   return (
-    <div className="w-full space-y-8">
-      <div className="club-enter relative overflow-hidden rounded-[14px] border border-[#2EC5FF]/25 bg-[linear-gradient(120deg,#0D1A28_0%,#0B0F14_62%)] p-5 sm:p-7">
+    <div className="mx-auto w-full max-w-[1040px] space-y-6">
+      <div id="top" className="club-enter relative scroll-mt-40 overflow-hidden rounded-[14px] border border-[#2EC5FF]/25 bg-[linear-gradient(120deg,#0D1A28_0%,#0B0F14_62%)] p-5 sm:p-7">
         <span aria-hidden className="absolute inset-y-0 left-0 w-[4px] bg-[#2EC5FF]" />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
@@ -174,35 +175,17 @@ export default async function AdminPage({
         </AutoDismiss>
       )}
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[232px_minmax(0,1fr)]">
-        <aside className="lg:sticky lg:top-24">
-          <nav aria-label="Admin sections" className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
-            {navLinks.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="flex shrink-0 items-center justify-between gap-3 rounded-[8px] border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-sm font-bold text-[#F5F7FA]/80 transition-colors hover:border-[#2EC5FF]/60 hover:text-[#F5F7FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] lg:w-full"
-              >
-                <span>{link.label}</span>
-                {link.count !== undefined && link.count > 0 && (
-                  <span className="min-w-6 rounded-full bg-[#2EC5FF] px-1.5 py-0.5 text-center font-data text-[11px] font-black tabular-nums text-[#04222e]">
-                    {link.count}
-                  </span>
-                )}
-              </a>
-            ))}
-          </nav>
-          <p className="mt-3 hidden px-1 text-[11px] leading-relaxed text-[#93A1B3] lg:block">
-            Counts show items waiting for your decision. Everything here is owner-only.
-          </p>
-        </aside>
+      <AdminNav
+        links={navLinks}
+        attention={pendingTournaments.length + openReports.length + heldCredits.length + unpaidPayouts}
+      />
 
-        <div className="min-w-0 space-y-8">
+      <div className="min-w-0 space-y-6">
       <SettingsPanel settings={settings} action={adminSaveSettingsAction} />
       <VendorsPanel vendors={vendors} saveAction={adminSaveVendorAction} deleteAction={adminDeleteVendorAction} />
 
       {/* Tournament verification queue */}
-      <section id="approvals" className="club-card scroll-mt-28 overflow-hidden">
+      <section id="approvals" className="club-card scroll-mt-40 overflow-hidden">
         <div className="club-rule px-5 py-4">
           <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Tournament approvals</h2>
           <p className="mt-1 text-xs text-[#93A1B3]">
@@ -239,7 +222,7 @@ export default async function AdminPage({
       </section>
 
       {/* Moderation: reports */}
-      <section id="reports" className="club-card scroll-mt-28 overflow-hidden">
+      <section id="reports" className="club-card scroll-mt-40 overflow-hidden">
         <div className="club-rule px-5 py-4">
           <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Player reports</h2>
           <p className="mt-1 text-xs text-[#93A1B3]">Restrict stops hosting/joining/registering/chatting. Deletion wipes the account completely.</p>
@@ -282,7 +265,7 @@ export default async function AdminPage({
       </section>
 
       {/* Credits held for review — admin-only release/reject */}
-      <section id="credit-review" className="club-card scroll-mt-28 overflow-hidden">
+      <section id="credit-review" className="club-card scroll-mt-40 overflow-hidden">
         <div className="club-rule px-5 py-4">
           <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Credits in review</h2>
           <p className="mt-1 text-xs text-[#93A1B3]">
@@ -330,7 +313,7 @@ export default async function AdminPage({
       </section>
 
       {/* User management */}
-      <section id="users" className="club-card scroll-mt-28 overflow-hidden">
+      <section id="users" className="club-card scroll-mt-40 overflow-hidden">
         <div className="club-rule px-5 py-4">
           <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Users</h2>
           <p className="mt-1 text-xs text-[#93A1B3]">Latest 100 accounts. Restricting blocks hosting, joining, tournament registration and chat.</p>
@@ -365,7 +348,7 @@ export default async function AdminPage({
       </section>
 
       {/* Vendor top-ups */}
-      <section id="topups" className="club-card scroll-mt-28 p-5">
+      <section id="topups" className="club-card scroll-mt-40 p-5">
         <div className="club-rule mb-4 pb-3">
           <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Vendor top-ups</h2>
           <p className="mt-1 text-xs text-[#93A1B3]">
@@ -395,7 +378,7 @@ export default async function AdminPage({
       </section>
 
       {/* Homepage advertisement slot */}
-      <section id="advertisement" className="club-card scroll-mt-28 p-5">
+      <section id="advertisement" className="club-card scroll-mt-40 p-5">
         <div className="club-rule mb-4 pb-3">
           <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Homepage advertisement</h2>
           <p className="mt-1 text-xs text-[#93A1B3]">Paid slot shown above the slideshow. Leave inactive to show the house placeholder.</p>
@@ -435,7 +418,7 @@ export default async function AdminPage({
       </section>
 
       {/* Game room settlement */}
-      <section id="matches" className="club-card scroll-mt-28 overflow-hidden">
+      <section id="matches" className="club-card scroll-mt-40 overflow-hidden">
         <div className="club-rule px-5 py-4">
           <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Finished matches</h2>
           <p className="mt-1 text-xs text-[#93A1B3]">
@@ -480,7 +463,7 @@ export default async function AdminPage({
       </section>
 
       {/* Tournament settlement */}
-      <section id="tournaments-settlement" className="club-card scroll-mt-28 overflow-hidden">
+      <section id="tournaments-settlement" className="club-card scroll-mt-40 overflow-hidden">
         <div className="club-rule px-5 py-4">
           <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Tournaments</h2>
         </div>
@@ -523,7 +506,7 @@ export default async function AdminPage({
       </section>
 
       {/* Payout queue */}
-      <section id="payouts" className="club-card scroll-mt-28 overflow-hidden">
+      <section id="payouts" className="club-card scroll-mt-40 overflow-hidden">
         <div className="club-rule px-5 py-4">
           <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Payout queue</h2>
         </div>
@@ -557,7 +540,7 @@ export default async function AdminPage({
       </section>
 
       {openRooms.length > 0 && (
-        <section id="lobbies" className="club-card scroll-mt-28 p-5">
+        <section id="lobbies" className="club-card scroll-mt-40 p-5">
           <h2 className="mb-3 font-display text-[22px] leading-none text-[#F5F7FA]">
             Live lobbies ({openRooms.length})
           </h2>
@@ -572,7 +555,7 @@ export default async function AdminPage({
       )}
 
       {/* Homepage promo slides */}
-      <section id="slides" className="club-card scroll-mt-28 p-5">
+      <section id="slides" className="club-card scroll-mt-40 p-5">
         <div className="club-rule mb-4 pb-3">
           <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Homepage slides</h2>
           <p className="mt-1 text-xs text-[#93A1B3]">
@@ -583,7 +566,7 @@ export default async function AdminPage({
       </section>
 
       {/* Leaderboard inspection + audited adjustments */}
-      <section id="rankings" className="club-card scroll-mt-28 overflow-hidden">
+      <section id="rankings" className="club-card scroll-mt-40 overflow-hidden">
         <div className="club-rule px-5 py-4">
           <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Global rankings (live)</h2>
           <p className="mt-1 text-xs text-[#93A1B3]">
@@ -645,10 +628,9 @@ export default async function AdminPage({
         </div>
       </section>
 
-      <div id="quiz-bank" className="scroll-mt-28">
+      <div id="quiz-bank" className="scroll-mt-40">
         <QuizBankManager />
       </div>
-        </div>
       </div>
     </div>
   );

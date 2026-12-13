@@ -18,7 +18,7 @@ export function SettingsPanel({
   const groups = Object.keys(SETTING_GROUPS) as SettingGroup[];
 
   return (
-    <section id="site-settings" className="club-card scroll-mt-28 p-5" aria-labelledby="site-settings-heading">
+    <section id="site-settings" className="club-card scroll-mt-40 p-5" aria-labelledby="site-settings-heading">
       <div className="club-rule mb-4 pb-3">
         <h2 id="site-settings-heading" className="font-display text-[22px] leading-none text-[#F5F7FA]">
           Site settings

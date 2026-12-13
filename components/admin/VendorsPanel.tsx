@@ -80,7 +80,7 @@ export function VendorsPanel({
   deleteAction: VendorAction;
 }) {
   return (
-    <section id="vendors" className="club-card scroll-mt-28 p-5" aria-labelledby="vendors-heading">
+    <section id="vendors" className="club-card scroll-mt-40 p-5" aria-labelledby="vendors-heading">
       <div className="club-rule mb-4 pb-3">
         <h2 id="vendors-heading" className="font-display text-[22px] leading-none text-[#F5F7FA]">Credit vendors</h2>
         <p className="mt-1 text-xs text-[#93A1B3]">
