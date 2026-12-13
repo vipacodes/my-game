@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { all, get } from "@/lib/db";
 import { currentUser } from "@/lib/session";
-import { adminFinalize, adminSettle, adminMarkPaid, adminSettleRoomAction, adminAdjustPointsAction, adminVendorCreditAction, adminApproveTournamentAction, adminRejectTournamentAction, adminRestrictUserAction, adminDismissReportAction, adminDeleteUserAction, adminSaveAdAction, adminCreditReviewAction } from "../actions";
+import { isPlatformOwner } from "@/lib/owner";
+import { adminFinalize, adminSettle, adminMarkPaid, adminSettleRoomAction, adminAdjustPointsAction, adminVendorCreditAction, adminApproveTournamentAction, adminRejectTournamentAction, adminRestrictUserAction, adminDismissReportAction, adminDeleteUserAction, adminSaveAdAction, adminCreditReviewAction, adminSaveSettingsAction, adminSaveVendorAction, adminDeleteVendorAction } from "../actions";
 import { CREDIT_REVIEW_REASON_LABELS } from "@/lib/creditReview";
 import { listOpenRooms, roomPlayers } from "@/lib/gameRuntime";
 import { getGlobalLeaderboard } from "@/lib/leaderboard";
@@ -10,6 +12,10 @@ import { GameIcon } from "@/components/GameIcon";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { QuizBankManager } from "@/components/admin/QuizBankManager";
 import { SlidesManager } from "@/components/admin/SlidesManager";
+import { SettingsPanel } from "@/components/admin/SettingsPanel";
+import { VendorsPanel } from "@/components/admin/VendorsPanel";
+import { getSettings } from "@/lib/settings";
+import { getVendors } from "@/lib/vendors";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +25,14 @@ export default async function AdminPage({
   searchParams: Promise<{ [k: string]: string | string[] | undefined }>;
 }) {
   const user = await currentUser();
-  if (!user || Number(user.is_admin) !== 1) redirect("/?error=admin+only");
+  if (!user) redirect("/login?error=Sign+in+as+the+platform+owner");
+  if (!isPlatformOwner(user)) {
+    const host = (await headers()).get("host")?.toLowerCase() ?? "";
+    const adminHost = (process.env.NEXT_PUBLIC_ADMIN_HOST || "nuzek-platform-admin.vercel.app").toLowerCase();
+    const playerUrl = process.env.NEXT_PUBLIC_PLAYER_URL || "https://nuzek-games.vercel.app";
+    if (host === adminHost || host.startsWith("nuzek-platform-admin.")) redirect(`${playerUrl}/?error=admin+only`);
+    redirect("/?error=admin+only");
+  }
   const sp = await searchParams;
   const error = sp.error ? String(sp.error) : null;
   const saved = sp.saved ? String(sp.saved) : null;
@@ -64,6 +77,8 @@ export default async function AdminPage({
      FROM users u ORDER BY u.id DESC LIMIT 100`
   ).catch(() => [])) as any[];
   const platformAd = (await get<any>("SELECT * FROM platform_ads ORDER BY id ASC LIMIT 1").catch(() => null)) as any;
+  const settings = await getSettings();
+  const vendors = await getVendors();
 
   const heldCredits = (await all(
     `SELECT cr.*, u.username, u.display_name FROM credit_reviews cr JOIN users u ON u.id=cr.user_id
@@ -100,9 +115,12 @@ export default async function AdminPage({
 
       {saved && (
         <div role="status" className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
-          Saved{saved === "adjustment" ? " — ranking adjustment recorded with audit trail." : "."}
+          Saved{saved === "adjustment" ? " — ranking adjustment recorded with audit trail." : saved === "settings" ? " — site settings updated." : saved === "vendor" ? " — vendor directory updated." : saved === "credits" ? " — credits sent to the player." : saved === "ad" ? " — advertisement updated." : "."}
         </div>
       )}
+
+      <SettingsPanel settings={settings} action={adminSaveSettingsAction} />
+      <VendorsPanel vendors={vendors} saveAction={adminSaveVendorAction} deleteAction={adminDeleteVendorAction} />
 
       {/* Tournament verification queue */}
       <section className="club-card overflow-hidden">

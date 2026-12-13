@@ -1,13 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 
 /**
- * Anonymous visitors only get the landing page. Every account route is gated
- * here, before rendering, so they are redirected instantly instead of seeing a
- * client-side hop. The session cookie is fully verified in `lib/session.ts` on
- * every page; this check only decides whether rendering can start at all.
+ * Two jobs:
  *
- * Keep in sync with the page-level `currentUser()` guards.
+ * 1. Host routing. The same codebase is deployed twice: the player site and a
+ *    separate admin project. On the admin host only /admin (and the sign-in
+ *    pages needed to reach it) render — everything else bounces to /admin.
+ *    On the player host, /admin bounces to the admin project.
+ *
+ * 2. Anonymous gate. Signed-out visitors only get the landing page; every
+ *    account route redirects to /login before rendering. The session cookie
+ *    is fully verified in `lib/session.ts` on every page (signature + owner
+ *    check for admin); this only decides whether rendering can start.
+ *
+ * Keep PROTECTED in sync with the page-level `currentUser()` guards.
  */
+const ADMIN_HOST = (process.env.NEXT_PUBLIC_ADMIN_HOST || "nuzek-platform-admin.vercel.app").toLowerCase();
+const ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_URL || `https://${ADMIN_HOST}/admin`;
+
 const PROTECTED = [
   "/games",
   "/practice",
@@ -23,6 +33,7 @@ const PROTECTED = [
   "/search",
   "/players",
   "/levels",
+  "/join",
 ] as const;
 
 const MESSAGES: Record<string, string> = {
@@ -39,10 +50,40 @@ const MESSAGES: Record<string, string> = {
   "/players": "Sign in to view player profiles",
   "/create": "Sign in to create a tournament",
   "/admin": "Sign in as the platform owner",
+  "/join": "Sign in to join a match",
+  "/levels": "Sign in to continue",
 };
+
+function isAdminHost(host: string): boolean {
+  return host === ADMIN_HOST || host.startsWith("nuzek-platform-admin.");
+}
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  const host = (req.headers.get("host") ?? "").toLowerCase().split(":")[0];
+
+  if (isAdminHost(host)) {
+    if (
+      pathname === "/admin" ||
+      pathname.startsWith("/admin/") ||
+      pathname === "/login" ||
+      pathname === "/forgot-password"
+    ) {
+      return NextResponse.next();
+    }
+    const url = req.nextUrl.clone();
+    url.pathname = "/admin";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+
+  // Player host: the control panel lives on its own project/domain.
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    const target = new URL(ADMIN_URL);
+    target.search = req.nextUrl.search;
+    return NextResponse.redirect(target);
+  }
+
   const match = PROTECTED.find((p) => pathname === p || pathname.startsWith(`${p}/`));
   if (!match) return NextResponse.next();
   if (req.cookies.get("sid")?.value) return NextResponse.next();

@@ -65,7 +65,7 @@ let readyPromise: Promise<void> | null = null;
  * block with two cheap catalog reads instead of ~30 round-trips (which could
  * exceed the function timeout on the first request after a deploy).
  */
-const SCHEMA_VERSION = 20261210140000;
+const SCHEMA_VERSION = 20261213120000;
 
 /** True when this instance read a current marker row — seeding can be skipped. */
 let schemaCurrent = false;
@@ -462,6 +462,33 @@ async function initBackend() {
   `);
   await pool.query("CREATE INDEX IF NOT EXISTS ranking_adjustments_user_idx ON public.ranking_adjustments(user_id, game, created_at)");
 
+  // Owner-editable copy, numbers and switches (admin control panel).
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS public.site_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL DEFAULT '',
+      updated_by BIGINT REFERENCES public.users(id) ON DELETE SET NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+  `);
+  // Verified credit vendors, one live row per country.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS public.vendors (
+      id TEXT PRIMARY KEY,
+      country TEXT NOT NULL UNIQUE,
+      country_code TEXT NOT NULL,
+      currency TEXT NOT NULL DEFAULT '',
+      name TEXT NOT NULL,
+      whatsapp TEXT NOT NULL,
+      verified INTEGER NOT NULL DEFAULT 1,
+      status TEXT NOT NULL DEFAULT 'online',
+      image TEXT NOT NULL DEFAULT '',
+      hours TEXT NOT NULL DEFAULT '',
+      payments TEXT NOT NULL DEFAULT '',
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+  `);
+
   // Seed the carousel once (real game spotlights) when the table is empty.
   const slideCount = await pool.query("SELECT COUNT(*)::int AS c FROM public.homepage_slides");
   if (Number(slideCount.rows[0]?.c ?? 0) === 0) {
@@ -479,6 +506,34 @@ async function initBackend() {
         s
       );
     }
+  }
+
+  // Seed the one real, verified vendor once. The marker keeps an intentional
+  // deletion (all regions offline) from being undone on the next boot.
+  const vendorSeed = await pool.query(
+    "SELECT 1 FROM public.site_settings WHERE key='seed.vendors' LIMIT 1"
+  );
+  if (vendorSeed.rowCount === 0) {
+    await pool.query(
+      `INSERT INTO public.vendors
+         (id, country, country_code, currency, name, whatsapp, verified, status, image, hours, payments)
+       VALUES ($1,$2,$3,$4,$5,$6,1,'online',$7,$8,$9)
+       ON CONFLICT (country) DO NOTHING`,
+      [
+        "ng-james",
+        "Nigeria",
+        "NG",
+        "NGN",
+        "James",
+        "2349110378197",
+        "/vendors/nigeria.svg",
+        "Every day, 8:00–23:00 WAT",
+        "Bank transfer,USSD",
+      ]
+    );
+    await pool.query(
+      "INSERT INTO public.site_settings (key, value) VALUES ('seed.vendors','1') ON CONFLICT (key) DO NOTHING"
+    );
   }
 
   // The version marker is written in ensureReady() AFTER seeding, so a

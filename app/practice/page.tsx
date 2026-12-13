@@ -4,6 +4,7 @@ import { PracticeButton } from "@/components/games/PracticeButton";
 import { DifficultyPicker } from "@/components/DifficultyPicker";
 import { createPracticeAction } from "../actions";
 import { redirect } from "next/navigation";
+import { getSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,8 @@ const TILE_FRAME: Record<string, { ring: string; scale: string }> = {
 export default async function PracticePage() {
   const user = await currentUser();
   if (!user) redirect("/login?error=Sign+in+to+practice");
+  const settings = await getSettings();
+  if (settings["practice.enabled"] === "0") redirect("/games?error=" + encodeURIComponent("Practice is currently unavailable."));
   // Catalogue placeholders have no bot to practise against.
   const playable = GAME_LIST.filter((g) => !g.unavailable);
   return (

@@ -11,6 +11,7 @@ import { SubmitButton } from "@/components/SubmitOverlay";
 import { createRoomAction, createPracticeAction } from "../actions";
 import { PracticeButton } from "@/components/games/PracticeButton";
 import { GameModeLauncher } from "@/components/games/ModeModal";
+import { entryPresets, getSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,10 @@ export default async function GamesPage({
 }) {
   const user = await currentUser();
   if (!user) redirect("/login?error=Sign+in+to+play");
+  const settings = await getSettings();
+  const minEntry = Math.max(1, Number(settings["economy.min_entry"] ?? 10) || 10);
+  const maxEntry = Math.max(minEntry, Number(settings["economy.max_entry"] ?? 500) || 500);
+  const presets = entryPresets(settings);
   const sp = await searchParams;
   const error = sp.error ? String(sp.error) : null;
   // Catalogue placeholders (name + cover only) can't be hosted or joined.
@@ -62,7 +67,7 @@ export default async function GamesPage({
   try {
     openRooms = (await listOpenRooms({ state: "lobby" }))
       // Free rooms are retired: every advertised match has credits at stake.
-      .filter((room) => Number(room.entry_fee ?? 0) > 0)
+      .filter((room) => Number(room.entry_fee ?? 0) >= minEntry)
       .filter((room) => !GAME_LIST.find((g) => g.slug === String(room.game))?.unavailable);
   } catch (error) {
     liveDataUnavailable = true;
@@ -290,11 +295,11 @@ export default async function GamesPage({
               <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Choose entry amount (credits per player)</span>
               <select name="entry_fee" required defaultValue="" className={FIELD}>
                 <option value="" disabled>Choose an amount…</option>
-                {[10, 25, 50, 100, 250, 500].map((amount) => (
+                {presets.map((amount) => (
                   <option key={amount} value={amount}>{amount} credits</option>
                 ))}
               </select>
-              <span className="mt-1 block text-xs text-[#93A1B3]">Every room is paid: 10 credits minimum per player. The winner takes the pot.</span>
+              <span className="mt-1 block text-xs text-[#93A1B3]">Every room is paid: {minEntry} credits minimum per player (max {maxEntry}). The winner takes the pot.</span>
             </label>
 
               {hostGame.slug === "chess" && (

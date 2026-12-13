@@ -4,7 +4,7 @@ import { get } from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { CountryFlag } from "@/components/CountryFlag";
 import { CopyUsername } from "@/components/CopyUsername";
-import { depositAvailability, VENDOR_REGIONS, whatsappHref } from "@/lib/vendors";
+import { depositAvailability, getVendors, VENDOR_REGIONS, whatsappHref } from "@/lib/vendors";
 
 export const dynamic = "force-dynamic";
 
@@ -40,8 +40,22 @@ export default async function DepositPage() {
   const balance = Number(wallet?.entry_credits ?? 0);
   const username = String(user.username ?? "player");
   const country = String(fresh?.country ?? "").trim();
-  const availability = depositAvailability(country);
+  const vendors = await getVendors();
+  const availability = depositAvailability(country, vendors);
   const vendor = availability.vendor;
+  const liveCountries = vendors.filter((v) => v.status === "online").map((v) => v.country);
+  const vendorByCountry = new Map(vendors.map((v) => [v.country, v]));
+  const regionRows = [
+    ...VENDOR_REGIONS.map((region) => ({
+      country: region.country,
+      countryCode: region.countryCode,
+      currency: region.currency,
+      image: vendorByCountry.get(region.country)?.image || region.image,
+    })),
+    ...vendors
+      .filter((v) => !VENDOR_REGIONS.some((r) => r.country === v.country))
+      .map((v) => ({ country: v.country, countryCode: v.countryCode, currency: v.currency, image: v.image })),
+  ];
 
   const regionState = (name: string) => {
     if (vendor && vendor.country === name) return "live" as const;
@@ -219,8 +233,8 @@ export default async function DepositPage() {
                 </h3>
                 <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#93A1B3]">
                   {availability.state === "no_country"
-                    ? "Add your country to your profile and we will point you at the verified vendor for your region. Verified vendors are live in Nigeria today."
-                    : `Verified vendors are live in Nigeria only so far. We are onboarding vendors in the regions below — ${availability.viewerCountry} is not covered yet.`}
+                    ? "Add your country to your profile and we will point you at the verified vendor for your region." + (liveCountries.length ? ` Verified vendors are live in ${liveCountries.join(", ")} today.` : " No vendor is online right now.")
+                    : `Verified vendors are live in ${liveCountries.length ? liveCountries.join(", ") : "no regions"} so far. We are onboarding vendors in the regions below — ${availability.viewerCountry} is not covered yet.`}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Link href="/profile" className="club-ghost min-h-10 text-xs">
@@ -228,7 +242,7 @@ export default async function DepositPage() {
                   </Link>
                   {availability.state === "other_region" && vendor && (
                     <span className="inline-flex min-h-10 items-center gap-2 rounded-[6px] border border-white/10 bg-white/[0.04] px-3 text-xs font-bold text-[#F5F7FA]/60">
-                      <VerifiedMark className="h-4 w-4" /> Live now: Nigeria — {vendor.name}
+                      <VerifiedMark className="h-4 w-4" /> Live now: {vendor.country} — {vendor.name}
                     </span>
                   )}
                 </div>
@@ -247,13 +261,13 @@ export default async function DepositPage() {
           <span className="text-xs font-semibold text-[#93A1B3]">Only verified vendors are shown as live</span>
         </div>
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-          {VENDOR_REGIONS.map((region) => {
+          {regionRows.map((region) => {
             const state = regionState(region.country);
             return (
               <li key={region.country} className="club-card overflow-hidden">
-                <div className="relative h-20 w-full">
+                <div className="relative h-20 w-full bg-[#18212C]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={region.image} alt="" className={`h-full w-full object-cover ${state === "soon" ? "opacity-55 grayscale-[0.35]" : ""}`} />
+                  {region.image && <img src={region.image} alt="" className={`h-full w-full object-cover ${state === "soon" ? "opacity-55 grayscale-[0.35]" : ""}`} />}
                   <span className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#0B0F14] to-transparent" aria-hidden />
                 </div>
                 <div className="p-3">

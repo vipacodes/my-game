@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { get, all } from "@/lib/db";
 import { currentUser } from "@/lib/session";
+import { isPlatformOwner } from "@/lib/owner";
 import { registerAction } from "@/app/actions";
 import { StatusBadge } from "@/components/ui";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
@@ -26,7 +27,7 @@ export default async function TournamentPage({
   if (!t) notFound();
 
   const user = await currentUser();
-  const isAdminViewer = !!user && Number(user.is_admin) === 1;
+  const isAdminViewer = isPlatformOwner(user);
   const isHostViewer = !!user && Number(user.id) === Number(t.host_id);
   // Unverified player-hosted events are private until the owner approves them.
   if ((t.state === "pending_approval" || t.state === "rejected") && !isAdminViewer && !isHostViewer) notFound();

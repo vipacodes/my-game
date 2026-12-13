@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/session";
+import { isPlatformOwner } from "@/lib/owner";
 import {
   createSlide,
   deleteSlide,
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 async function requireAdmin() {
   const user = await currentUser();
-  if (!user || Number(user.is_admin) !== 1) return null;
+  if (!isPlatformOwner(user)) return null;
   return user;
 }
 

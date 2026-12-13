@@ -14,6 +14,7 @@ import { DashboardGameCard } from "@/components/dashboard/DashboardGameCard";
 import { BannerCarousel, type Slide } from "@/components/BannerCarousel";
 import { Movement, Podium } from "@/components/leaderboard/LeaderboardBoard";
 import { createPracticeAction } from "./actions";
+import { getSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,7 @@ export default async function Home({
   const params = await searchParams;
   const openGameSlug = typeof params.play === "string" ? params.play : "";
   const user = await currentUser();
+  const settings = await getSettings();
 
   const finishedRooms = Number((await get<any>("SELECT COUNT(*) c FROM game_rooms WHERE state='finished' AND is_practice=0"))?.c ?? 0);
   const toursHeld = Number(
@@ -209,7 +211,7 @@ export default async function Home({
       countdownLabel: s.endsAt ? "Ends in" : undefined,
     })),
     ...tourSlides,
-    ...(dbSlides.some((s) => s.ctaHref === "/practice") ? [] : [practicePromo]),
+    ...(dbSlides.some((s) => s.ctaHref === "/practice") || settings["practice.enabled"] === "0" ? [] : [practicePromo]),
   ];
 
   const heroBanner = (
@@ -352,7 +354,7 @@ export default async function Home({
             <div className="min-w-0">
               <p className="club-kicker club-kicker--light">The circuit</p>
               <h1 className="mt-2 truncate font-display text-[32px] leading-[0.98] text-[#f7f4e9] sm:text-[42px]">
-                {user ? `Good to see you, ${displayName}` : "The next move is yours."}
+                {user ? `Good to see you, ${displayName}` : settings["landing.guest_title"]}
               </h1>
             </div>
           </div>
@@ -366,20 +368,19 @@ export default async function Home({
         {!user && (
           <section aria-labelledby="join-heading" className="nz-card overflow-hidden">
             <div className="border-b border-white/10 px-4 py-4 sm:px-6">
-              <p className="club-kicker club-kicker--light">How NUZEK works</p>
+              <p className="club-kicker club-kicker--light">{settings["landing.how_kicker"]}</p>
               <h2 id="join-heading" className="mt-2 font-display text-[28px] font-extrabold italic uppercase leading-none text-[#F5F7FA] sm:text-[32px]">
-                Join a match in three steps
+                {settings["landing.how_title"]}
               </h2>
               <p className="mt-1.5 text-sm text-[#F5F7FA]/60">
-                Accounts are free. Credits are what you play for — buy them from your country&apos;s verified vendor,
-                then win your rivals&apos; credits.
+                {settings["landing.how_sub"]}
               </p>
             </div>
             <ol className="grid gap-4 p-4 sm:grid-cols-3 sm:p-6">
               {[
-                ["Create your account", "Pick a unique username and password. Your username is how vendors and rivals find you."],
-                ["Add credits", "Chat with the verified vendor for your country on WhatsApp, send your username, and your credits arrive in your wallet."],
-                ["Join and win", "Enter a paid room or tournament, beat your rivals, and the pot lands in your wallet."],
+                [settings["landing.step1_title"], settings["landing.step1_body"]],
+                [settings["landing.step2_title"], settings["landing.step2_body"]],
+                [settings["landing.step3_title"], settings["landing.step3_body"]],
               ].map(([title, body], i) => (
                 <li key={title} className="flex gap-3">
                   <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#2EC5FF] font-data text-sm font-black text-[#04222e]" aria-hidden>
@@ -529,8 +530,8 @@ export default async function Home({
           <div className="nz-panel p-4 sm:p-5">
             <div className="border-b border-white/15 pb-3">
               <p className="club-kicker club-kicker--light">Quick match</p>
-              <h2 className="mt-2 font-display text-[28px] font-extrabold italic uppercase leading-none text-[#F5F7FA] sm:text-[32px]">Host a match</h2>
-              <p className="mt-1.5 text-xs text-[#f7f4e9]/55">Host a room in the game you pick — rivals join from the challenge board.</p>
+              <h2 className="mt-2 font-display text-[28px] font-extrabold italic uppercase leading-none text-[#F5F7FA] sm:text-[32px]">{settings["landing.host_heading"]}</h2>
+              <p className="mt-1.5 text-xs text-[#f7f4e9]/55">{settings["landing.host_blurb"]}</p>
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
               {GAME_LIST.filter((g) => !g.unavailable).map((g) => (

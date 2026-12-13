@@ -2,11 +2,15 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { all, get, run, hashPassword, verifyPassword } from "@/lib/db";
 import { currentUser, setSession, clearSession } from "@/lib/session";
 import * as engine from "@/lib/engine";
 import { isAvatarKey, avatarPrice, parseOwnedAvatars } from "@/lib/avatars";
 import { normalizeCountry } from "@/lib/countries";
+import { isPlatformOwner } from "@/lib/owner";
+import { entryPresets, getSettings, SETTINGS, saveSettings } from "@/lib/settings";
+import { deleteVendor, saveVendor, validateVendorInput } from "@/lib/vendors";
 
 /** Next's redirect() throws - never let a catch block swallow it. */
 function isRedirect(e: any): boolean {
@@ -100,8 +104,8 @@ export async function createTournamentAction(formData: FormData) {
   // Verification gate: player-hosted tournaments stay invisible
   // ('pending_approval') until the platform owner approves them in admin.
   // The owner's own events open for registration immediately.
-  const isPlatformOwner = Number(user.is_admin) === 1;
-  const tournamentState = isPlatformOwner ? "registration_open" : "pending_approval";
+  const isPlatformOwnerUser = isPlatformOwner(user);
+  const tournamentState = isPlatformOwnerUser ? "registration_open" : "pending_approval";
   let tid: number;
   try {
     tid = await engine.createTournament({
@@ -128,7 +132,7 @@ export async function createTournamentAction(formData: FormData) {
     redirect(`/create?error=${encodeURIComponent(e.message || "Could not create tournament")}`);
     return;
   }
-  if (!isPlatformOwner) {
+  if (!isPlatformOwnerUser) {
     await engine.notify(Number(user.id), "tournament_pending", "Your tournament was submitted and is awaiting platform verification before it opens for registration.");
     const admins = (await all("SELECT id FROM users WHERE is_admin=1")) as any[];
     for (const a of admins) {
@@ -211,9 +215,15 @@ export async function createRoomAction(formData: FormData) {
   const game = String(formData.get("game") || "");
   const rawEntryFee = String(formData.get("entry_fee") ?? "").trim();
   const entryFeeValue = Number(rawEntryFee);
-  // Every hosted room is paid: free rooms are retired, so 10 is the floor.
-  if (rawEntryFee === "" || !Number.isInteger(entryFeeValue) || entryFeeValue < 10 || entryFeeValue > 500) {
-    redirect(`/games?host=${encodeURIComponent(game)}&error=${encodeURIComponent("Choose an entry amount from 10 to 500 credits.")}`);
+  // Entry limits and offered amounts are owner-configurable in the admin
+  // control panel. Every hosted room is paid, so the configured minimum is
+  // the floor and only offered amounts can be hosted.
+  const settings = await getSettings();
+  const minEntry = Math.max(1, Number(settings["economy.min_entry"] ?? 10) || 10);
+  const maxEntry = Math.max(minEntry, Number(settings["economy.max_entry"] ?? 500) || 500);
+  const presets = entryPresets(settings);
+  if (rawEntryFee === "" || !Number.isInteger(entryFeeValue) || entryFeeValue < minEntry || entryFeeValue > maxEntry || !presets.includes(entryFeeValue)) {
+    redirect(`/games?host=${encodeURIComponent(game)}&error=${encodeURIComponent(`Choose an entry amount: ${presets.join(", ")} credits.`)}`);
   }
   const entryFee = entryFeeValue;
   if (String(formData.get("confirm_entry") ?? "") !== "yes") {
@@ -285,6 +295,8 @@ export async function createRoomAction(formData: FormData) {
 export async function createPracticeAction(formData: FormData) {
   const user = await currentUser();
   if (!user) redirect("/login?error=Sign+in+to+practice");
+  const settings = await getSettings();
+  if (settings["practice.enabled"] === "0") redirect("/games?error=" + encodeURIComponent("Practice is currently unavailable."));
   const game = String(formData.get("game") || "");
   // Explicit form choice wins; otherwise fall back to the player's remembered bot level.
   const formDiff = formData.get("difficulty");
@@ -333,8 +345,7 @@ export async function createPracticeAction(formData: FormData) {
 }
 
 export async function adminSettleRoomAction(formData: FormData) {
-  const user = await currentUser();
-  if (!user || Number(user.is_admin) !== 1) redirect("/?error=admin+only");
+  await requireAdmin();
   const roomId = Number(formData.get("room_id"));
   try {
     const runtime = await import("@/lib/gameRuntime");
@@ -421,9 +432,18 @@ export async function adminVendorCreditAction(formData: FormData) {
   redirect("/admin?saved=credits");
 }
 
+async function adminOnlyRedirect(): Promise<string> {
+  const host = (await headers()).get("host")?.toLowerCase() ?? "";
+  const adminHost = (process.env.NEXT_PUBLIC_ADMIN_HOST || "nuzek-platform-admin.vercel.app").toLowerCase();
+  const playerUrl = process.env.NEXT_PUBLIC_PLAYER_URL || "https://nuzek-games.vercel.app";
+  if (host === adminHost || host.startsWith("nuzek-platform-admin.")) return `${playerUrl}/?error=admin+only`;
+  return "/?error=admin+only";
+}
+
 async function requireAdmin() {
+  // Control-panel access is owner-only, not merely "some admin account".
   const user = await currentUser();
-  if (!user || Number(user.is_admin) !== 1) redirect("/?error=admin+only");
+  if (!isPlatformOwner(user)) redirect(await adminOnlyRedirect());
   return user;
 }
 
@@ -897,4 +917,72 @@ export async function adminSaveAdAction(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/");
   redirect("/admin?saved=ad");
+}
+
+/** Admin control panel: save owner-editable site copy, numbers and switches. */
+export async function adminSaveSettingsAction(formData: FormData) {
+  const admin = await requireAdmin();
+  const input: Record<string, string> = {};
+  for (const def of SETTINGS) {
+    input[def.key] =
+      def.type === "boolean"
+        ? formData.get(def.key)
+          ? "1"
+          : "0"
+        : String(formData.get(def.key) ?? "");
+  }
+  try {
+    const result = await saveSettings(input, Number(admin.id));
+    if (!result.ok) throw new Error(result.error || "Could not save site settings.");
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/admin?error=${encodeURIComponent(e?.message || "Could not save site settings.")}`);
+    return;
+  }
+  revalidatePath("/admin");
+  revalidatePath("/");
+  revalidatePath("/games");
+  revalidatePath("/practice");
+  revalidatePath("/wallet/deposit");
+  redirect("/admin?saved=settings");
+}
+
+/** Admin control panel: create or update the verified vendor for a country. */
+export async function adminSaveVendorAction(formData: FormData) {
+  await requireAdmin();
+  const raw: Record<string, any> = {};
+  for (const [key, value] of formData.entries()) raw[key] = value;
+  const validated = validateVendorInput(raw);
+  if (!validated.ok) {
+    redirect(`/admin?error=${encodeURIComponent(validated.error)}`);
+    return;
+  }
+  try {
+    await saveVendor(validated.data);
+    const previous = normalizeCountry(String(formData.get("previous_country") ?? ""));
+    if (previous && previous !== validated.data.country) await deleteVendor(previous);
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/admin?error=${encodeURIComponent(e?.message || "Could not save vendor.")}`);
+    return;
+  }
+  revalidatePath("/admin");
+  revalidatePath("/wallet/deposit");
+  redirect("/admin?saved=vendor");
+}
+
+/** Admin control panel: remove a vendor; their region returns to coming soon. */
+export async function adminDeleteVendorAction(formData: FormData) {
+  await requireAdmin();
+  const country = String(formData.get("country") ?? "");
+  try {
+    await deleteVendor(country);
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/admin?error=${encodeURIComponent(e?.message || "Could not remove vendor.")}`);
+    return;
+  }
+  revalidatePath("/admin");
+  revalidatePath("/wallet/deposit");
+  redirect("/admin?saved=vendor");
 }

@@ -20,6 +20,8 @@ import { LoadingSplash } from "@/components/LoadingSplash";
 import { PresenceBeacon } from "@/components/PresenceBeacon";
 import { ClickFeedback } from "@/components/ClickFeedback";
 import { avatarKeyForUser } from "@/lib/avatars";
+import { getSettings } from "@/lib/settings";
+import { isPlatformOwner } from "@/lib/owner";
 
 export const metadata: Metadata = {
   title: "NUZEK GAMES — Play. Compete. Win.",
@@ -29,6 +31,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
+  const settings = await getSettings();
   let entryCredits: number | null = null;
   let level: number | null = null;
   let unread = 0;
@@ -51,6 +54,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <LoadingSplash />
         <PresenceBeacon signedIn={!!user} />
         <ClickFeedback />
+        {settings["announcement.enabled"] === "1" && settings["announcement.text"] && (
+          <div className="border-b border-white/10 bg-[#2EC5FF] text-[#04222e]">
+            <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-center text-xs font-bold sm:px-6">
+              <span>{settings["announcement.text"]}</span>
+              {settings["announcement.href"] && (
+                <a href={settings["announcement.href"]} className="font-black underline decoration-2 underline-offset-2 hover:opacity-80">
+                  View →
+                </a>
+              )}
+            </div>
+          </div>
+        )}
         <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0B0F14]/95 backdrop-blur-md">
           <div className="h-[3px] bg-[#2EC5FF]" />
           <div className="mx-auto flex h-[64px] max-w-[1440px] items-center gap-3 px-4 sm:gap-6 sm:px-6">
@@ -101,7 +116,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               guest={!!user && String(user.username ?? "").startsWith("guest_")}
               username={String(user?.username ?? "")}
               avatarKey={avatarKeyForUser(user?.avatar_key, user?.id)}
-              isAdmin={!!user && Number(user.is_admin) === 1}
+              isAdmin={isPlatformOwner(user)}
               entryCredits={entryCredits}
               level={level}
               unread={unread}
@@ -114,7 +129,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <footer className="border-t border-white/10 bg-[#0b0e0c] text-[#f7f4e9]/60">
           <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs sm:px-6">
             <span className="font-display text-base text-[#2EC5FF]">NUZEK</span>
-            <span>Head-to-head gaming, tournaments and rankings. Play for credits, win prizes.</span>
+            <span>{settings["brand.footer_tagline"]}</span>
           </div>
         </footer>
 

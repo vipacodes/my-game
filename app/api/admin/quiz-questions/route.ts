@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { all, get, run } from "@/lib/db";
 import { currentUser } from "@/lib/session";
+import { isPlatformOwner } from "@/lib/owner";
 import { normalizeAnswer } from "@/lib/games/quiz";
 
 export const dynamic = "force-dynamic";
@@ -71,7 +72,7 @@ function validateQuestionInput(raw: any): { ok: true; data: ValidatedQuestion } 
 
 async function requireAdmin() {
   const user = await currentUser();
-  if (!user || Number(user.is_admin) !== 1) return null;
+  if (!isPlatformOwner(user)) return null;
   return user;
 }
 

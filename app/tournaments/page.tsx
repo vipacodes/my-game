@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { all } from "@/lib/db";
 import { currentUser } from "@/lib/session";
+import { isPlatformOwner } from "@/lib/owner";
 import { btn, StatusBadge } from "@/components/ui";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function TournamentsPage() {
   const user = await currentUser();
   const uid = user ? Number(user.id) : -1;
-  const isAdmin = !!user && Number(user.is_admin) === 1;
+  const isAdmin = isPlatformOwner(user);
   // Public list: never show unverified player-hosted events. Hosts (and
   // admins) still see their own pending events, badged for review.
   const rows = (await all(
