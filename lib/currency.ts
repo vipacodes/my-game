@@ -1,7 +1,7 @@
 /**
- * Indicative credit values for display only. NUZEK credits are virtual with
- * no cash value — this converts the balance into the player's chosen
- * currency at a fixed reference rate so the number feels concrete.
+ * Indicative credit values for display only. Converts a balance into the
+ * player's chosen currency at a fixed reference rate so the number feels
+ * concrete when they top up with a vendor.
  * 1 credit ≈ $0.01 (USD base); others are fixed crosses from USD.
  */
 export interface CurrencyOption {

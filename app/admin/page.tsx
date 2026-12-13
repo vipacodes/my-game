@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { all, get } from "@/lib/db";
 import { currentUser } from "@/lib/session";
-import { adminFinalize, adminSettle, adminMarkPaid, adminSettleRoomAction, adminAdjustPointsAction, adminApproveTournamentAction, adminRejectTournamentAction, adminRestrictUserAction, adminDismissReportAction, adminDeleteUserAction, adminSaveAdAction, adminCreditReviewAction } from "../actions";
+import { adminFinalize, adminSettle, adminMarkPaid, adminSettleRoomAction, adminAdjustPointsAction, adminVendorCreditAction, adminApproveTournamentAction, adminRejectTournamentAction, adminRestrictUserAction, adminDismissReportAction, adminDeleteUserAction, adminSaveAdAction, adminCreditReviewAction } from "../actions";
 import { CREDIT_REVIEW_REASON_LABELS } from "@/lib/creditReview";
 import { listOpenRooms, roomPlayers } from "@/lib/gameRuntime";
 import { getGlobalLeaderboard } from "@/lib/leaderboard";
@@ -265,6 +265,36 @@ export default async function AdminPage({
             </li>
           ))}
         </ul>
+      </section>
+
+      {/* Vendor top-ups */}
+      <section className="club-card p-5">
+        <div className="club-rule mb-4 pb-3">
+          <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Vendor top-ups</h2>
+          <p className="mt-1 text-xs text-[#93A1B3]">
+            Credit a player after a verified vendor purchase clears. The amount lands in their entry credits and shows
+            as a Top-up row in their wallet history.
+          </p>
+        </div>
+        <form action={adminVendorCreditAction} className="grid gap-3 sm:grid-cols-[1fr_150px_1fr_auto]">
+          <label className="block">
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Player username</span>
+            <input required name="username" className="club-field" placeholder="exact username" autoComplete="off" autoCapitalize="off" maxLength={20} />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Credits</span>
+            <input required name="amount" type="number" min={1} max={1_000_000} step={1} className="club-field" placeholder="1000" />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Vendor / reference</span>
+            <input name="note" className="club-field" placeholder="e.g. James · WhatsApp ref" maxLength={140} />
+          </label>
+          <div className="flex items-end">
+            <button type="submit" className="club-matchpoint min-h-11 w-full px-4 text-sm sm:w-auto">
+              Send credits
+            </button>
+          </div>
+        </form>
       </section>
 
       {/* Homepage advertisement slot */}

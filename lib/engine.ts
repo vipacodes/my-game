@@ -361,7 +361,7 @@ export async function settleTournament(tid: number) {
     if (settled) continue;
     const heldAmount = Number(held.amount);
     await ledgerTx(uid, "pending_credits", "prize_matured", heldAmount, "debit", `settle-${tid}-${a.place}`, "Confirmation window closed - pending matured");
-    await ledgerTx(uid, "prize_coins", "prize_matured", heldAmount, "credit", `settle-${tid}-${a.place}`, "Prize Coins credited (withdrawal per rules - proposed 1,000 PC = N1,000, unconfirmed)");
+    await ledgerTx(uid, "prize_coins", "prize_matured", heldAmount, "credit", `settle-${tid}-${a.place}`, "Prize Coins credited from a settled tournament");
     const existingPayout = await get<any>("SELECT id FROM payouts WHERE user_id=$1 AND tournament_id=$2 LIMIT 1", [uid, tid]);
     if (!existingPayout) await run("INSERT INTO payouts (user_id, tournament_id, amount_credits) VALUES ($1,$2,$3)", [uid, tid, heldAmount]);
     await notify(uid, "prize_settled", `Prize settled: ${heldAmount} Prize Coins credited for ${t.title}. Added to the payout queue.`);

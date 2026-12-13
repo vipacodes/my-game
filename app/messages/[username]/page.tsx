@@ -5,6 +5,7 @@ import { currentUser } from "@/lib/session";
 import { avatarKeyForUser } from "@/lib/avatars";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { MessagesLive } from "@/components/MessagesLive";
+import { CopyUsername } from "@/components/CopyUsername";
 import { sendMessageAction } from "@/app/actions";
 
 export const dynamic = "force-dynamic";
@@ -56,7 +57,11 @@ export default async function ThreadPage({
         <PlayerAvatar avatarKey={avatarKeyForUser(target.avatar_key, targetId)} userId={targetId} label={`${targetName} avatar`} size={44} className="shrink-0 border border-white/15" />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-display text-[20px] font-bold italic uppercase leading-none text-[#F5F7FA]">{targetName}</span>
-          <span className="mt-0.5 block text-xs text-[#93A1B3]">@{target.username} · text only · auto-deletes in 3 days</span>
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#93A1B3]">
+            <CopyUsername username={String(target.username)} textClassName="text-[11px]" iconSize={11} label="player username" />
+            <span aria-hidden>·</span>
+            <span>text only · auto-deletes in 3 days</span>
+          </span>
         </span>
         <Link href={`/players/${encodeURIComponent(String(target.username))}`} className="nz-ghost min-h-9 shrink-0 px-3 text-xs">Profile</Link>
       </header>

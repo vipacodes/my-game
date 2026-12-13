@@ -26,7 +26,14 @@ export function WalletSendPanel({
 
   return (
     <div className="mt-5">
-      <div className="grid gap-2.5 sm:grid-cols-2">
+      <div className="grid gap-2.5 sm:grid-cols-3">
+        <Link
+          href="/wallet/deposit"
+          className="press inline-flex min-h-12 items-center justify-center gap-2 rounded-[10px] bg-[#D7FF3F] px-5 text-[15px] font-black text-[#04222e] transition-all hover:brightness-105 active:scale-[0.98]"
+        >
+          <span aria-hidden className="grid h-6 w-6 place-items-center rounded-full bg-[#04222e] text-base font-black leading-none text-[#D7FF3F]">+</span>
+          Add credits
+        </Link>
         <Link
           href="/games"
           className="press inline-flex min-h-12 items-center justify-center gap-2 rounded-[10px] bg-[#2EC5FF] px-5 text-[15px] font-black text-[#04222e] transition-all hover:bg-[#1FB6F2] active:scale-[0.98]"

@@ -114,7 +114,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <footer className="border-t border-white/10 bg-[#0b0e0c] text-[#f7f4e9]/60">
           <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs sm:px-6">
             <span className="font-display text-base text-[#2EC5FF]">NUZEK</span>
-            <span>Head-to-head gaming, tournaments and rankings. Virtual credits only — no cash prizes.</span>
+            <span>Head-to-head gaming, tournaments and rankings. Play for credits, win prizes.</span>
           </div>
         </footer>
 

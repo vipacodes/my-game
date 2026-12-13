@@ -303,7 +303,7 @@ export default async function WalletPage({
       </section>
 
       <p className="text-[11px] leading-relaxed text-[#93A1B3]">
-        Credits are virtual and have no cash value. Style Points are cosmetic only — spend them on avatar drops from your profile; they can&apos;t be sent or converted.
+        Style Points are cosmetic only — spend them on avatar drops from your profile. They are separate from the credits you use to enter matches.
       </p>
     </div>
   );

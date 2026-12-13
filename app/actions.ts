@@ -46,13 +46,10 @@ export async function registerUser(formData: FormData) {
     if (e?.code === "23505") redirect("/login?error=Username+already+taken");
     throw e;
   }
-  await run("INSERT INTO wallets (user_id, entry_credits) VALUES ($1, 500)", [id]);
-  await run(
-    `INSERT INTO ledger_entries (user_id, account, type, amount, direction, reference, note, balance_before, balance_after)
-     VALUES ($1,'entry_credits','purchase',500,'credit','signup','Welcome - 500 virtual credits',0,500)`,
-    [id]
-  );
-  await engine.notify(id, "welcome", "Welcome! You received 500 virtual credits. Good luck out there.");
+  // New accounts start empty. Credits only ever arrive when a verified vendor
+  // sends them to this username after a purchase.
+  await run("INSERT INTO wallets (user_id, entry_credits) VALUES ($1, 0)", [id]);
+  await engine.notify(id, "welcome", "Welcome to NUZEK — your account is ready. See you in the arena.");
   await setSession(id);
   redirect("/");
 }
@@ -384,6 +381,43 @@ export async function adminAdjustPointsAction(formData: FormData) {
   revalidatePath("/leaderboard");
   revalidatePath("/");
   redirect("/admin?saved=adjustment");
+}
+
+/**
+ * Vendor top-up: credit a player's username after a verified vendor purchase.
+ * This is the only way purchased credits enter a wallet — every entry is an
+ * auditable 'purchase' row that the player sees in their wallet history.
+ */
+export async function adminVendorCreditAction(formData: FormData) {
+  await requireAdmin();
+  const username = String(formData.get("username") || "").trim().toLowerCase();
+  const amount = Math.round(Number(formData.get("amount")));
+  const note = String(formData.get("note") || "").trim().slice(0, 140);
+  try {
+    if (!username) throw new Error("Player username is required.");
+    if (!Number.isInteger(amount) || amount <= 0 || amount > 1_000_000)
+      throw new Error("Enter a credit amount between 1 and 1,000,000.");
+    const target = await get<any>("SELECT id, username FROM users WHERE username=$1", [username]);
+    if (!target) throw new Error(`No player named @${username}.`);
+    await run("INSERT INTO wallets (user_id, entry_credits) VALUES ($1,0) ON CONFLICT (user_id) DO NOTHING", [Number(target.id)]);
+    await engine.ledgerTx(
+      Number(target.id),
+      "entry_credits",
+      "purchase",
+      amount,
+      "credit",
+      `vendor-${Date.now()}-${Number(target.id)}`,
+      note ? `Vendor top-up · ${note}` : "Vendor top-up"
+    );
+    await engine.notify(Number(target.id), "credits", `${amount.toLocaleString()} credits added to your wallet.`);
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/admin?error=${encodeURIComponent(e?.message || "Top-up failed")}`);
+    return;
+  }
+  revalidatePath("/admin");
+  revalidatePath("/wallet");
+  redirect("/admin?saved=credits");
 }
 
 async function requireAdmin() {

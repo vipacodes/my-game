@@ -92,6 +92,13 @@ const HOST = Number(users[0].id); // admin_kola
 const P1 = Number(users[1].id); // tunde_pro
 const P2 = Number(users[2].id); // chi_golden
 await run("UPDATE users SET avatar_key=$1 WHERE id=$2", ["dragon", P1]);
+// Accounts start empty in production; the suite needs spendable credits.
+for (const uid of [HOST, P1, P2]) {
+  await run(
+    "INSERT INTO wallets (user_id, entry_credits) VALUES ($1, 100000) ON CONFLICT (user_id) DO UPDATE SET entry_credits = 100000",
+    [uid]
+  );
+}
 // Simulate open tabs heartbeating for the whole suite (host-presence guard).
 await run("UPDATE users SET last_seen_at = now() + interval '3 hours'");
 console.log(`Users: host=${HOST} p1=${P1} p2=${P2}\n`);

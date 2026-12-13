@@ -682,21 +682,12 @@ async function seedDemoUsers() {
 
   const adminId = await seedUser("admin_kola", "admin@demo.local", pw, "Platform Admin", 1);
   const playerNames = ["tunde_pro", "chi_golden", "emeka_squad", "zainab_fx", "musa_ace", "bisi_sniper"];
-  const pids: number[] = [];
-  for (const name of [ "admin_kola", ...playerNames]) {
+  for (const name of ["admin_kola", ...playerNames]) {
     // eslint-disable-next-line no-await-in-loop
     const id = name === "admin_kola" ? adminId : await seedUser(name, `${name}@demo.local`, pw, name, 0);
     // eslint-disable-next-line no-await-in-loop
-    await rawRun("INSERT INTO wallets (user_id, entry_credits) VALUES ($1, 500) ON CONFLICT (user_id) DO NOTHING", [id]);
-    // eslint-disable-next-line no-await-in-loop
-    await rawRun(
-      `INSERT INTO ledger_entries (user_id, account, type, amount, direction, reference, note, balance_before, balance_after)
-       VALUES ($1,'entry_credits','purchase',500,'credit',$2,'Starter balance - 500 credits',0,500)`,
-      [id, name === "admin_kola" ? "seed-admin" : `seed-${name}`]
-    );
-    if (name !== "admin_kola") pids.push(id);
+    await rawRun("INSERT INTO wallets (user_id, entry_credits) VALUES ($1, 0) ON CONFLICT (user_id) DO NOTHING", [id]);
   }
-
 }
 
 /** Seed the curated 4-option trivia & emoji bank for Quiz Duel (281 questions). */

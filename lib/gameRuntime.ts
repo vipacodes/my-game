@@ -517,7 +517,7 @@ export async function settleRoomPrize(roomId: number): Promise<{ status: "alread
   const { pool } = await roomFinancials(roomId);
   if (pool <= 0) throw new Error("Nothing to settle.");
   await ledgerTx(winnerId, "pending_credits", "prize_matured", heldAmount, "debit", `room-settle-${roomId}`, "Confirmation window closed - pending matured");
-  await ledgerTx(winnerId, "prize_coins", "prize_matured", heldAmount, "credit", `room-settle-${roomId}`, "Prize Coins credited (withdrawal per rules)");
+  await ledgerTx(winnerId, "prize_coins", "prize_matured", heldAmount, "credit", `room-settle-${roomId}`, "Prize Coins credited from a settled match");
   await run("INSERT INTO payouts (user_id, tournament_id, amount_credits) VALUES ($1,NULL,$2)", [winnerId, heldAmount]);
   await notify(winnerId, "prize_settled", `Prize settled: ${heldAmount} Prize Coins credited for "${room.title}".`);
   return { status: "settled" };

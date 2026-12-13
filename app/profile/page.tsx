@@ -13,6 +13,7 @@ import { EditProfileButton } from "@/components/EditProfileModal";
 import { AvatarPickerButton } from "@/components/AvatarPickerModal";
 import { CountryFlag } from "@/components/CountryFlag";
 import { AlertBar } from "@/components/AlertBar";
+import { CopyUsername } from "@/components/CopyUsername";
 import { bioStyleClass } from "@/lib/bioStyles";
 import { deleteAccountAction } from "@/app/actions";
 
@@ -183,8 +184,10 @@ export default async function ProfilePage({
                 </span>
               )}
             </div>
-            <p className="mt-1.5 text-sm text-[#F5F7FA]/70">
-              @{username} · <span className={bioStyleClass(fresh?.bio_style)}>{bio}</span>
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#F5F7FA]/70">
+              <CopyUsername username={username} textClassName="text-[#F5F7FA]/85" />
+              <span aria-hidden>·</span>
+              <span className={bioStyleClass(fresh?.bio_style)}>{bio}</span>
             </p>
             <p className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs font-semibold text-[#F5F7FA]/55 sm:justify-start">
               <span>{onlineNow ? <span className="text-[#3DDC84]">● Online now</span> : "Offline"}</span>

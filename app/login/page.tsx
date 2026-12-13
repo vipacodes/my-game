@@ -52,7 +52,7 @@ export default async function LoginPage({
             <input name="email" type="email" placeholder="Email (for password recovery)" required className={FIELD} />
             <input name="password" type="password" placeholder="Password (min 6 chars)" required className={FIELD} />
             <button className="club-matchpoint w-full py-2.5 text-sm">
-              Register — get 500 virtual credits
+              Register
             </button>
           </form>
         </section>

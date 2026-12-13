@@ -12,6 +12,7 @@ import { CountryFlag } from "@/components/CountryFlag";
 import { levelProgress, pointsForLevel } from "@/lib/achievements";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { GameIcon } from "@/components/GameIcon";
+import { CopyUsername } from "@/components/CopyUsername";
 
 export const dynamic = "force-dynamic";
 
@@ -77,9 +78,10 @@ export default async function PublicPlayerPage({
                 </svg>
               )}
             </div>
-            <p className="mt-1.5 text-sm text-[#f7f4e9]/60">
-              @{user.username} · {avatarName}
-              {user.trust_badge ? ` · ${user.trust_badge}` : ""}
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#f7f4e9]/60">
+              <CopyUsername username={String(user.username)} textClassName="text-[#f7f4e9]/80" />
+              <span aria-hidden>·</span>
+              <span>{avatarName}{user.trust_badge ? ` · ${user.trust_badge}` : ""}</span>
             </p>
             {bioText && (
               <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-[#f7f4e9]/75">

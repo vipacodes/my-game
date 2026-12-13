@@ -73,7 +73,7 @@ async function ensureGuest(gid: string): Promise<any | null> {
     u = await get(`SELECT ${cols} FROM users WHERE username=$1`, [username]);
     if (u) {
       await run(
-        "INSERT INTO wallets (user_id, entry_credits) VALUES ($1, 500) ON CONFLICT (user_id) DO NOTHING",
+        "INSERT INTO wallets (user_id, entry_credits) VALUES ($1, 0) ON CONFLICT (user_id) DO NOTHING",
         [u.id]
       );
     }

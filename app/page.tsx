@@ -177,7 +177,7 @@ export default async function Home({
     key: `tournament-${t.id}`,
     eyebrow: `Tournament spotlight · ${fmtDateTime(t.starts_at)}`,
     title: t.title,
-    sub: `${t.game_name} · ${t.regs} of ${t.capacity} places filled · ${t.entry_fee === 0 ? "free entry" : `${t.entry_fee} virtual credits to enter`}`,
+    sub: `${t.game_name} · ${t.regs} of ${t.capacity} places filled · ${t.entry_fee === 0 ? "free entry" : `${t.entry_fee} credits to enter`}`,
     ctaHref: `/tournaments/${t.id}`,
     ctaLabel: "View tournament",
     img: t.art,
