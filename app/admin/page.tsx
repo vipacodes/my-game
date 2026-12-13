@@ -14,6 +14,7 @@ import { QuizBankManager } from "@/components/admin/QuizBankManager";
 import { SlidesManager } from "@/components/admin/SlidesManager";
 import { SettingsPanel } from "@/components/admin/SettingsPanel";
 import { VendorsPanel } from "@/components/admin/VendorsPanel";
+import { AutoDismiss } from "@/components/admin/AutoDismiss";
 import { getSettings } from "@/lib/settings";
 import { getVendors } from "@/lib/vendors";
 
@@ -166,9 +167,11 @@ export default async function AdminPage({
       )}
 
       {saved && (
+        <AutoDismiss ms={3000} clearKeys={["saved"]}>
         <div role="status" className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
           Saved{saved === "adjustment" ? " — ranking adjustment recorded with audit trail." : saved === "settings" ? " — site settings updated." : saved === "vendor" ? " — vendor directory updated." : saved === "credits" ? " — credits sent to the player." : saved === "ad" ? " — advertisement updated." : "."}
         </div>
+        </AutoDismiss>
       )}
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[232px_minmax(0,1fr)]">
