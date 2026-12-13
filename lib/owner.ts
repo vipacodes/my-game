@@ -7,7 +7,7 @@
  *
  * Set `PLATFORM_OWNER_USER_ID` in production for the strongest binding
  * (numeric users.id). If it is unset, `PLATFORM_OWNER_USERNAME` is used
- * (defaults to the original owner account, @admin_kola).
+ * (defaults to the owner account, @vipa).
  */
 export function isPlatformOwner(user: any | null | undefined): boolean {
   if (!user) return false;
@@ -17,6 +17,6 @@ export function isPlatformOwner(user: any | null | undefined): boolean {
     return Number(user.id) === ownerId;
   }
 
-  const ownerUsername = (process.env.PLATFORM_OWNER_USERNAME || "admin_kola").trim().toLowerCase();
+  const ownerUsername = (process.env.PLATFORM_OWNER_USERNAME || "vipa").trim().toLowerCase();
   return String(user.username ?? "").toLowerCase() === ownerUsername;
 }
