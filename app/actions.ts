@@ -211,8 +211,9 @@ export async function createRoomAction(formData: FormData) {
   const game = String(formData.get("game") || "");
   const rawEntryFee = String(formData.get("entry_fee") ?? "").trim();
   const entryFeeValue = Number(rawEntryFee);
-  if (rawEntryFee === "" || !Number.isInteger(entryFeeValue) || entryFeeValue < 0 || entryFeeValue > 500) {
-    redirect(`/games?host=${encodeURIComponent(game)}&error=${encodeURIComponent("Choose an entry amount from 0 to 500 credits.")}`);
+  // Every hosted room is paid: free rooms are retired, so 10 is the floor.
+  if (rawEntryFee === "" || !Number.isInteger(entryFeeValue) || entryFeeValue < 10 || entryFeeValue > 500) {
+    redirect(`/games?host=${encodeURIComponent(game)}&error=${encodeURIComponent("Choose an entry amount from 10 to 500 credits.")}`);
   }
   const entryFee = entryFeeValue;
   if (String(formData.get("confirm_entry") ?? "") !== "yes") {

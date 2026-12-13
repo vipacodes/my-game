@@ -138,7 +138,7 @@ export default async function Home({
       })
       .find((t) => t.regs < t.capacity) ?? null;
 
-  const openRooms = await listOpenRooms({ state: "lobby" });
+  const openRooms = (await listOpenRooms({ state: "lobby" })).filter((r) => Number(r.entry_fee ?? 0) > 0);
   const openRoomCountByGame = new Map<string, number>();
   const entryRangeByGame = new Map<string, string>();
   for (const room of openRooms) {
@@ -187,11 +187,11 @@ export default async function Home({
   }));
   const practicePromo: Slide = {
     key: "free-practice-promo",
-    eyebrow: "NUZEK highlight · always free",
+    eyebrow: "Members highlight · no entry fee",
     title: "Warm up before you put credits in play",
-    sub: "Practice every open game without choosing or spending an entry amount.",
+    sub: "Signed-in players practise every open game against the house bot — no credits at stake.",
     ctaHref: "/practice",
-    ctaLabel: "Start free practice",
+    ctaLabel: "Start practice",
     img: GAME_ART.match3,
     tone: "emerald",
   };
@@ -298,7 +298,7 @@ export default async function Home({
         <div>
           <p className="club-kicker club-kicker--light">Games</p>
           <h2 id="games-heading" className="mt-2 font-display text-[34px] font-extrabold italic uppercase leading-none text-[#F5F7FA] sm:text-[42px]">Play now</h2>
-          <p className="mt-2 text-sm text-[#F5F7FA]/60">Host a room, join a lobby, or warm up free.</p>
+          <p className="mt-2 text-sm text-[#F5F7FA]/60">Host a paid room, join a lobby, or warm up against the house bot.</p>
         </div>
         <Link href="/games" className="nz-ghost">
           All game rooms
@@ -322,7 +322,8 @@ export default async function Home({
               tagline={GAME_TAGLINE[g.slug]}
               entryRange={entryRangeByGame.get(g.slug) ?? null}
               practiceAction={createPracticeAction}
-              initialOpen={selected}
+              initialOpen={selected && !!user}
+              signedIn={!!user}
               unavailable={g.unavailable ?? null}
             />
           );
@@ -331,7 +332,7 @@ export default async function Home({
     </section>
   );
 
-  const displayName = user ? playerName : "Guest player";
+  const displayName = playerName;
   const topGlobal = globalTop.slice(0, 5);
 
   return (
@@ -356,11 +357,51 @@ export default async function Home({
             </div>
           </div>
           {!user && (
-            <Link href="/login" className="nz-ghost self-start sm:self-auto">
-              Save your player profile
+            <Link href="/login" className="club-matchpoint self-start px-4 py-2.5 text-sm sm:self-auto">
+              Create free account
             </Link>
           )}
         </section>
+
+        {!user && (
+          <section aria-labelledby="join-heading" className="nz-card overflow-hidden">
+            <div className="border-b border-white/10 px-4 py-4 sm:px-6">
+              <p className="club-kicker club-kicker--light">How NUZEK works</p>
+              <h2 id="join-heading" className="mt-2 font-display text-[28px] font-extrabold italic uppercase leading-none text-[#F5F7FA] sm:text-[32px]">
+                Join a match in three steps
+              </h2>
+              <p className="mt-1.5 text-sm text-[#F5F7FA]/60">
+                Accounts are free. Credits are what you play for — buy them from your country&apos;s verified vendor,
+                then win your rivals&apos; credits.
+              </p>
+            </div>
+            <ol className="grid gap-4 p-4 sm:grid-cols-3 sm:p-6">
+              {[
+                ["Create your account", "Pick a unique username and password. Your username is how vendors and rivals find you."],
+                ["Add credits", "Chat with the verified vendor for your country on WhatsApp, send your username, and your credits arrive in your wallet."],
+                ["Join and win", "Enter a paid room or tournament, beat your rivals, and the pot lands in your wallet."],
+              ].map(([title, body], i) => (
+                <li key={title} className="flex gap-3">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#2EC5FF] font-data text-sm font-black text-[#04222e]" aria-hidden>
+                    {i + 1}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold text-[#F5F7FA]">{title}</span>
+                    <span className="mt-1 block text-xs leading-relaxed text-[#F5F7FA]/60">{body}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <div className="flex flex-wrap gap-2 border-t border-white/10 px-4 py-4 sm:px-6">
+              <Link href="/login" className="club-matchpoint min-h-11 px-5 text-sm">
+                Create free account
+              </Link>
+              <Link href="/login" className="nz-ghost min-h-11 px-4 text-sm">
+                I already have an account
+              </Link>
+            </div>
+          </section>
+        )}
 
         {params.deleted && (
           <div role="status" className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
@@ -483,6 +524,7 @@ export default async function Home({
           )}
         </section>
 
+        {user && (
         <section>
           <div className="nz-panel p-4 sm:p-5">
             <div className="border-b border-white/15 pb-3">
@@ -506,6 +548,7 @@ export default async function Home({
             </div>
           </div>
         </section>
+        )}
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { all, get } from "@/lib/db";
+import { redirect } from "next/navigation";
+import { all } from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { GAME_LIST } from "@/lib/games";
 import { listOpenRooms, roomPlayers } from "@/lib/gameRuntime";
@@ -48,6 +49,7 @@ export default async function GamesPage({
   searchParams: Promise<{ [k: string]: string | string[] | undefined }>;
 }) {
   const user = await currentUser();
+  if (!user) redirect("/login?error=Sign+in+to+play");
   const sp = await searchParams;
   const error = sp.error ? String(sp.error) : null;
   // Catalogue placeholders (name + cover only) can't be hosted or joined.
@@ -55,21 +57,13 @@ export default async function GamesPage({
   const joinGame = sp.join ? GAME_LIST.find((g) => g.slug === String(sp.join) && !g.unavailable) : undefined;
 
   let liveDataUnavailable = false;
-  let wallet: any = null;
-  if (user) {
-    try {
-      wallet = await get("SELECT * FROM wallets WHERE user_id=$1", [user.id]);
-    } catch (error) {
-      liveDataUnavailable = true;
-      console.error("Games page failed to load the viewer wallet", error);
-    }
-  }
 
   let openRooms: Awaited<ReturnType<typeof listOpenRooms>> = [];
   try {
-    openRooms = (await listOpenRooms({ state: "lobby" })).filter(
-      (room) => !GAME_LIST.find((g) => g.slug === String(room.game))?.unavailable
-    );
+    openRooms = (await listOpenRooms({ state: "lobby" }))
+      // Free rooms are retired: every advertised match has credits at stake.
+      .filter((room) => Number(room.entry_fee ?? 0) > 0)
+      .filter((room) => !GAME_LIST.find((g) => g.slug === String(room.game))?.unavailable);
   } catch (error) {
     liveDataUnavailable = true;
     console.error("Games page failed to load open rooms", error);
@@ -107,7 +101,7 @@ export default async function GamesPage({
         <div>
           <p className="club-kicker">Games</p>
           <h1 className="mt-2 font-display text-[40px] font-extrabold italic uppercase leading-none text-[#F5F7FA] sm:text-[52px]">Play now</h1>
-          <p className="mt-2 text-sm text-[#93A1B3]">Host a room, join a lobby, or warm up free.</p>
+          <p className="mt-2 text-sm text-[#93A1B3]">Host a paid room, join a lobby, or warm up against the house bot.</p>
         </div>
       </div>
 
@@ -122,7 +116,7 @@ export default async function GamesPage({
             <p className="club-kicker">Play</p>
             <h2 className="mt-2 font-display text-[32px] font-extrabold italic uppercase leading-none text-[#F5F7FA]">Pick your game</h2>
           </div>
-          <p className="text-xs text-[#93A1B3]">Join a room, host a rival, or practice for free.</p>
+          <p className="text-xs text-[#93A1B3]">Join a room, host a rival, or practice against the house bot.</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {GAME_LIST.map((g) => {
@@ -289,28 +283,19 @@ export default async function GamesPage({
             </Link>
           </div>
 
-          {!user ? (
-            <div className="rounded-[8px] border border-white/10 bg-[#0B0F14] px-5 py-6 text-center">
-              <p className="text-sm text-[#93A1B3]">Sign in to host a match.</p>
-              <Link href="/login" className={`mt-4 ${btn.primary}`}>
-                Sign in
-              </Link>
-            </div>
-          ) : (
-            <form action={createRoomAction} className="grid gap-4 sm:grid-cols-3">
-              <input type="hidden" name="game" value={hostGame.slug} />
+          <form action={createRoomAction} className="grid gap-4 sm:grid-cols-3">
+            <input type="hidden" name="game" value={hostGame.slug} />
 
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Choose entry amount (credits per player)</span>
-                <select name="entry_fee" required defaultValue="" className={FIELD}>
-                  <option value="" disabled>Choose an amount…</option>
-                  <option value="0">0 credits — free room</option>
-                  {[10, 25, 50, 100, 250, 500].map((amount) => (
-                    <option key={amount} value={amount}>{amount} credits</option>
-                  ))}
-                </select>
-                <span className="mt-1 block text-xs text-[#93A1B3]">Choose the amount each player spends to join. This selection is required; free play is 0.</span>
-              </label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Choose entry amount (credits per player)</span>
+              <select name="entry_fee" required defaultValue="" className={FIELD}>
+                <option value="" disabled>Choose an amount…</option>
+                {[10, 25, 50, 100, 250, 500].map((amount) => (
+                  <option key={amount} value={amount}>{amount} credits</option>
+                ))}
+              </select>
+              <span className="mt-1 block text-xs text-[#93A1B3]">Every room is paid: 10 credits minimum per player. The winner takes the pot.</span>
+            </label>
 
               {hostGame.slug === "chess" && (
                 <label className="block">
@@ -407,13 +392,12 @@ export default async function GamesPage({
                 <span>I confirm that the selected entry amount is what I pay to host my own room and that every joining player pays the same fixed amount.</span>
               </label>
 
-              <div className="sm:col-span-3">
-                <SubmitButton className={`${btn.primary} press`} label="Creating your match…">
-                  Create match &amp; get invite link
-                </SubmitButton>
-              </div>
-            </form>
-          )}
+            <div className="sm:col-span-3">
+              <SubmitButton className={`${btn.primary} press`} label="Creating your match…">
+                Create match &amp; get invite link
+              </SubmitButton>
+            </div>
+          </form>
         </section>
       )}
     </div>

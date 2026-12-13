@@ -171,7 +171,7 @@ export function DashboardSections({
                 {cats[cat].length === 0
                   ? cat === "completed"
                     ? "No completed tournaments yet."
-                    : "No tournaments here right now. Host the first event or warm up free."
+                    : "No tournaments here right now. Check back soon."
                   : "No tournaments match those filters."}
               </p>
               <Link href="/tournaments" className="text-sm font-bold text-[#2EC5FF] underline decoration-[#2EC5FF]/50 underline-offset-4 hover:text-white">

@@ -471,7 +471,7 @@ async function initBackend() {
       ["Trivia · 1v1", "Quiz Duel", "Twenty questions each. Answer fast or steal after 8s.", "/games/quiz.jpg", "Play Quiz Duel", "/?play=quiz#game-card-quiz", "sky", 30],
       ["Billiards · 1v1", "8 Ball Pool", "Standard 8-ball with deterministic physics.", "/games/pool.jpg", "Play 8 Ball Pool", "/?play=pool#game-card-pool", "emerald", 40],
       ["Sports · 1v1", "Penalty Shootout", "Pick your corner. Beat the keeper — or be the keeper.", "/games/penalty.jpg", "Play Penalty Shootout", "/?play=penalty#game-card-penalty", "emerald", 50],
-      ["Free practice", "Warm up free", "Every game against the house bot. No entry fee.", "/games/match3.jpg", "Practice free", "/practice", "emerald", 60],
+      ["Members highlight", "Warm up before you play", "Signed-in players practise every open game against the house bot — no credits at stake.", "/games/match3.jpg", "Start practice", "/practice", "emerald", 60],
     ];
     for (const s of seedSlides) {
       await pool.query(

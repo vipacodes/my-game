@@ -1,7 +1,9 @@
 import { GAME_LIST } from "@/lib/games";
+import { currentUser } from "@/lib/session";
 import { PracticeButton } from "@/components/games/PracticeButton";
 import { DifficultyPicker } from "@/components/DifficultyPicker";
 import { createPracticeAction } from "../actions";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -21,13 +23,15 @@ const TILE_FRAME: Record<string, { ring: string; scale: string }> = {
   penalty: { ring: "ring-[#c2944a]/70", scale: "scale-[1.18]" },
 };
 
-export default function PracticePage() {
+export default async function PracticePage() {
+  const user = await currentUser();
+  if (!user) redirect("/login?error=Sign+in+to+practice");
   // Catalogue placeholders have no bot to practise against.
   const playable = GAME_LIST.filter((g) => !g.unavailable);
   return (
     <div className="w-full space-y-6">
       <div className="club-enter club-rule pb-4 pt-5">
-        <p className="club-kicker">Free play · zero stakes</p>
+        <p className="club-kicker">House bot · zero stakes</p>
         <h1 className="mt-2 font-display text-[40px] leading-none text-[#F5F7FA] sm:text-[50px]">
           Practice against the house bot
         </h1>

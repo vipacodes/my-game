@@ -154,9 +154,6 @@ export default async function WalletPage({
             </span>
             Entry Credits
           </p>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-400/50 bg-emerald-400/10 px-3 py-1 text-xs font-black text-emerald-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" aria-hidden /> Active
-          </span>
         </div>
 
         <div className="mt-2 flex items-start justify-between gap-4">

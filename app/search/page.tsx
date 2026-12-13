@@ -37,6 +37,7 @@ export default async function SearchPage({
 
   const rooms = q
     ? (await listOpenRooms({ state: "lobby" })).filter((r: any) => {
+        if (Number(r.entry_fee ?? 0) <= 0) return false;
         const gameName = GAME_LIST.find((g) => g.slug === String(r.game))?.name ?? String(r.game);
         return String(r.title).toLowerCase().includes(needle) || gameName.toLowerCase().includes(needle);
       })

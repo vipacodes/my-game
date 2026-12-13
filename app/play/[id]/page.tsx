@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { roomView } from "@/lib/gameRuntime";
 import { currentUser } from "@/lib/session";
 import { GameClient } from "@/components/GameClient";
@@ -11,7 +11,8 @@ export default async function PlayPage({ params }: { params: Promise<{ id: strin
   if (!Number.isInteger(roomId) || roomId <= 0) notFound();
 
   const user = await currentUser();
-  const view = await roomView(roomId, user ? Number(user.id) : null);
+  if (!user) redirect("/login?error=Sign+in+to+join+a+match");
+  const view = await roomView(roomId, Number(user.id));
   if (!view) notFound();
 
   // Word Frenzy plays edge-to-edge on phones (the arena fills the width).

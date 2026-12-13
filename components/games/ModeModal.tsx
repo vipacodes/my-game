@@ -112,7 +112,7 @@ export function GameModeModal({
             <button type="button" onClick={() => setPracticeOpen(true)} aria-expanded={practiceOpen} className={rowCls}>
               <span className="min-w-0">
                 <span className="block text-[15px] font-bold text-[#F5F7FA]">Free practice</span>
-                <span className="mt-0.5 block text-xs text-[#93A1B3]">Against the house bot · 0 credits</span>
+                <span className="mt-0.5 block text-xs text-[#93A1B3]">Against the house bot · no entry fee</span>
               </span>
               <span aria-hidden className="shrink-0 text-lg text-[#F5F7FA]/40 transition-transform group-hover:translate-x-0.5">
                 ›

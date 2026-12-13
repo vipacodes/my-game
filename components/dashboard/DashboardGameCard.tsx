@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { GameModeModal } from "@/components/games/ModeModal";
 
 type PracticeAction = (formData: FormData) => void | Promise<void>;
@@ -26,6 +27,7 @@ export function DashboardGameCard({
   entryRange,
   practiceAction,
   initialOpen = false,
+  signedIn = true,
   unavailable = null,
 }: {
   game: string;
@@ -39,11 +41,18 @@ export function DashboardGameCard({
   entryRange?: string | null;
   practiceAction: PracticeAction;
   initialOpen?: boolean;
+  /** Anonymous visitors can browse the card but must sign up before playing. */
+  signedIn?: boolean;
   /** Catalogue placeholder: show name + cover only, no way to play. */
   unavailable?: string | null;
 }) {
   const [modalOpen, setModalOpen] = useState(initialOpen);
+  const router = useRouter();
   const short = SHORT[game] ?? name;
+  const start = () => {
+    if (signedIn) setModalOpen(true);
+    else router.push("/login?error=Sign+in+to+play");
+  };
 
   if (unavailable) {
     return (
@@ -72,9 +81,9 @@ export function DashboardGameCard({
     <article id={`game-card-${game}`} className="nz-card group flex flex-col overflow-hidden transition-colors hover:border-[#2EC5FF]/50">
       <button
         type="button"
-        onClick={() => setModalOpen(true)}
-        aria-haspopup="dialog"
-        aria-label={`Choose how to play ${name}`}
+        onClick={start}
+        aria-haspopup={signedIn ? "dialog" : undefined}
+        aria-label={signedIn ? `Choose how to play ${name}` : `Sign in to play ${name}`}
         className="relative block aspect-[4/5] w-full overflow-hidden bg-[#18212C] text-left transition-transform duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2EC5FF] sm:aspect-[3/4]"
       >
         <img
@@ -108,23 +117,25 @@ export function DashboardGameCard({
         </div>
         <button
           type="button"
-          onClick={() => setModalOpen(true)}
-          aria-haspopup="dialog"
+          onClick={start}
+          aria-haspopup={signedIn ? "dialog" : undefined}
           className="club-matchpoint mt-2.5 min-h-11 w-full px-4 text-sm uppercase"
         >
-          Play {short} <span aria-hidden>→</span>
+          {signedIn ? `Play ${short}` : "Sign in to play"} <span aria-hidden>→</span>
         </button>
       </div>
 
-      <GameModeModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        game={game}
-        name={name}
-        image={image}
-        openRooms={openRooms}
-        practiceAction={practiceAction}
-      />
+      {signedIn && (
+        <GameModeModal
+          open={modalOpen}
+          onClose={() => setModalOpen(false)}
+          game={game}
+          name={name}
+          image={image}
+          openRooms={openRooms}
+          practiceAction={practiceAction}
+        />
+      )}
     </article>
   );
 }
