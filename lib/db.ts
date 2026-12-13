@@ -735,7 +735,7 @@ async function seedIfEmpty() {
 async function seedDemoUsers() {
   const pw = hashPassword("demo1234");
 
-  const adminId = await seedUser("admin_kola", "admin@demo.local", pw, "Platform Admin", 1);
+  const adminId = await seedUser("admin_kola", "admin@demo.local", pw, "NUZEK Platform Admin", 1);
   const playerNames = ["tunde_pro", "chi_golden", "emeka_squad", "zainab_fx", "musa_ace", "bisi_sniper"];
   for (const name of ["admin_kola", ...playerNames]) {
     // eslint-disable-next-line no-await-in-loop
