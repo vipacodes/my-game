@@ -23,6 +23,12 @@ export async function login(formData: FormData) {
   const u = await get<any>("SELECT * FROM users WHERE username=$1", [username]);
   if (!u || !verifyPassword(password, u.password_hash)) redirect("/login?error=Invalid+credentials");
   await setSession(Number(u.id));
+  const host = (await headers()).get("host")?.toLowerCase().split(":")[0] ?? "";
+  const adminHost = (process.env.NEXT_PUBLIC_ADMIN_HOST || "nuzek-platform-admin.vercel.app").toLowerCase();
+  if (host === adminHost || host.startsWith("nuzek-platform-admin.")) {
+    if (isPlatformOwner(u)) redirect("/admin");
+    redirect(`${process.env.NEXT_PUBLIC_PLAYER_URL || "https://nuzek-games.vercel.app"}/?error=admin+only`);
+  }
   redirect("/");
 }
 
