@@ -1,11 +1,12 @@
 import crypto from "crypto";
+import nodemailer from "nodemailer";
 
 /**
  * Email OTP password recovery.
  * Codes are 6 digits, hashed at rest, single-use, expire quickly and are
- * attempt-limited. Sending needs a Resend API key + a verified sender
- * (set RESEND_API_KEY and NUZEK_FROM_EMAIL in the hosting env) — no NUZEK
- * mailbox password or WhatsApp number is ever needed in this codebase.
+ * attempt-limited. Sending uses Gmail SMTP when GMAIL_USER +
+ * GMAIL_APP_PASSWORD are set (the Gmail account's generated App Password, not
+ * its normal password), otherwise Resend when RESEND_API_KEY is set.
  */
 
 export const RESET_CODE_TTL_MS = 10 * 60 * 1000;
@@ -27,8 +28,14 @@ export function resetCodeIsUsable(row: any, now = new Date()): boolean {
   return !Number.isNaN(exp) && exp > now.getTime();
 }
 
+function gmailCredentials(): { user: string; pass: string } | null {
+  const user = process.env.GMAIL_USER?.trim();
+  const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "") ?? "";
+  return user && pass ? { user, pass } : null;
+}
+
 export function passwordResetMailConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY?.trim());
+  return Boolean(gmailCredentials() || process.env.RESEND_API_KEY?.trim());
 }
 
 function resetAppUrl(): string {
@@ -145,11 +152,47 @@ export async function sendPasswordResetEmail(
   email: string,
   code: string
 ): Promise<{ sent: boolean; error?: string }> {
+  const message = buildPasswordResetEmail({ email, code });
+  const replyTo = process.env.NUZEK_REPLY_TO?.trim();
+  const gmail = gmailCredentials();
+
+  if (gmail) {
+    const from = process.env.NUZEK_FROM_EMAIL?.trim() || `NUZEK GAMES <${gmail.user}>`;
+    try {
+      const transporter = nodemailer.createTransport({
+        host: "smtp.gmail.com",
+        port: 465,
+        secure: true,
+        auth: { user: gmail.user, pass: gmail.pass },
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 15_000,
+      });
+      await transporter.sendMail({
+        from,
+        to: email,
+        replyTo: replyTo || undefined,
+        subject: message.subject,
+        html: message.html,
+        text: message.text,
+      });
+      return { sent: true };
+    } catch (err: any) {
+      const codeName = String(err?.code ?? "");
+      console.error(`Gmail password reset email failed (${codeName || "unknown"}): ${String(err?.message ?? "").slice(0, 300)}`);
+      if (codeName === "EAUTH") {
+        return {
+          sent: false,
+          error: "Email sign-in failed. Check GMAIL_USER and the Gmail App Password in the hosting env.",
+        };
+      }
+      return { sent: false, error: "Could not send the email. Try again shortly." };
+    }
+  }
+
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) return { sent: false, error: "Email delivery is not switched on yet." };
   const from = process.env.NUZEK_FROM_EMAIL?.trim() || "NUZEK GAMES <onboarding@resend.dev>";
-  const replyTo = process.env.NUZEK_REPLY_TO?.trim();
-  const message = buildPasswordResetEmail({ email, code });
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
