@@ -5,6 +5,13 @@ import { newSeed, Seat } from "./games/types";
 import { ledgerTx, notify, getWallet, awardPrizeCredit } from "./engine";
 import { avatarKeyForUser } from "./avatars";
 import { assertNotRestricted } from "./accounts";
+import {
+  GAMES_PAUSED_MESSAGE,
+  comingSoonMessage,
+  gameComingSoon,
+  gamesPaused,
+  getSettings,
+} from "./settings";
 
 /**
  * Room runtime: owns the lifecycle of a first-party match.
@@ -48,6 +55,18 @@ export interface RoomPlayer {
   avatar_key: string | null;
 }
 
+/**
+ * Owner-controlled availability gate, enforced on every server entry point
+ * that can create, join, start or rematch a room. Matches already in progress
+ * are left alone so a pause never strands players mid-game.
+ */
+async function assertGameAvailable(game: string, mod = getGame(game)): Promise<void> {
+  const settings = await getSettings();
+  if (gamesPaused(settings)) throw new Error(GAMES_PAUSED_MESSAGE);
+  if (gameComingSoon(settings, game)) throw new Error(comingSoonMessage(mod.name));
+  if (mod.unavailable) throw new Error(mod.unavailable);
+}
+
 /** Private financials - server-side only, NEVER included in a room view (spec 8.4). */
 async function roomFinancials(roomId: number) {
   const row = await get<any>(
@@ -73,7 +92,7 @@ export async function createRoom(input: {
   await assertNotRestricted(input.hostId);
   if (!hasGame(input.game)) throw new Error(`Unknown game: ${input.game}`);
   const mod = getGame(input.game);
-  if (mod.unavailable) throw new Error(mod.unavailable);
+  await assertGameAvailable(input.game, mod);
   const fee = Math.max(0, Math.floor(input.entryFee ?? 0));
   const structure = input.prizeStructure ?? [{ place: 1, pct: 100 }];
 
@@ -141,6 +160,7 @@ export async function joinRoom(roomId: number, userId: number): Promise<{ seat: 
   const room = await getRoom(roomId);
   if (!room) throw new Error("Match not found.");
   if (room.state !== "lobby") throw new Error("This match has already started.");
+  await assertGameAvailable(room.game);
   const players = await roomPlayers(roomId);
   const existing = players.find((p) => Number(p.user_id) === Number(userId));
   if (existing) return { seat: existing.seat };
@@ -235,6 +255,7 @@ export async function startRoom(roomId: number, userId: number): Promise<void> {
   if (Number(room.host_id) !== Number(userId)) throw new Error("Only the host can start this match.");
   if (room.state === "playing") return; // auto-started when the room filled — Start is a no-op
   if (room.state !== "lobby") throw new Error("This match has already started.");
+  await assertGameAvailable(room.game);
   const players = await roomPlayers(roomId);
   const minNeeded = Number(room.entry_fee) > 0 ? 2 : Math.min(2, room.max_players);
   if (players.length < minNeeded) {
@@ -676,12 +697,22 @@ export async function roomView(roomId: number, userId: number | null, knownRoom?
       }
     : gameState;
 
+  // Existing lobbies for a paused / coming-soon game render the unavailable
+  // notice. Matches already in progress can finish so a pause never strands
+  // players mid-game.
+  let unavailable = mod.unavailable ?? null;
+  if (room.state === "lobby") {
+    const settings = await getSettings();
+    if (gamesPaused(settings)) unavailable = GAMES_PAUSED_MESSAGE;
+    else if (gameComingSoon(settings, room.game)) unavailable = comingSoonMessage(mod.name);
+  }
+
   return {
     id: room.id,
     game: room.game,
     gameName: mod.name,
     gameTagline: mod.tagline,
-    unavailable: mod.unavailable ?? null,
+    unavailable,
     title: room.title,
     state: room.state,
     isPractice: Number(room.is_practice) === 1,
@@ -763,7 +794,7 @@ export async function rematchRoom(roomId: number, userId: number): Promise<void>
     if (!room) throw new Error("Match not found.");
     if (room.state !== "finished") throw new Error("Only finished matches can be rematched.");
     const mod = getGame(room.game);
-    if (mod.unavailable) throw new Error(mod.unavailable);
+    await assertGameAvailable(room.game, mod);
     const players = await r.all<RoomPlayer>(
       `SELECT p.user_id, p.seat, p.paid_credits, u.username, u.display_name, u.avatar_key
        FROM game_room_players p JOIN users u ON u.id = p.user_id

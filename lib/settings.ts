@@ -1,4 +1,5 @@
 import { all, run } from "./db";
+import { GAME_LIST } from "./games";
 
 /**
  * Owner-editable site settings (text, numbers, image URLs, switches).
@@ -11,7 +12,20 @@ import { all, run } from "./db";
 
 export type SettingType = "text" | "textarea" | "number" | "url" | "boolean";
 
-export type SettingGroup = "landing" | "brand" | "economy" | "practice" | "announcement";
+export type SettingGroup = "games" | "landing" | "brand" | "economy" | "practice" | "announcement";
+
+/** Platform-wide game pause switch and its server-enforced message. */
+export const GAMES_PAUSED_KEY = "games.paused";
+export const GAMES_PAUSED_MESSAGE = "Games are paused by the platform admin right now. Please check back soon.";
+
+/** Per-game "coming soon" switch key (stored in site_settings, one row per game). */
+export function gameSoonKey(slug: string): string {
+  return `game.${slug}.coming_soon`;
+}
+
+export function comingSoonMessage(name: string): string {
+  return `${name} is coming soon — check back shortly.`;
+}
 
 export interface SettingDef {
   key: string;
@@ -26,6 +40,7 @@ export interface SettingDef {
 }
 
 export const SETTING_GROUPS: Record<SettingGroup, { title: string; blurb: string }> = {
+  games: { title: "Game availability", blurb: "Pause all play instantly or mark individual games as coming soon. Changes apply immediately after saving." },
   landing: { title: "Landing page", blurb: "The hero and the three-step explainer anonymous visitors see." },
   brand: { title: "Brand & footer", blurb: "Footer line and small brand copy." },
   economy: { title: "Game economics", blurb: "Entry-fee limits and the amounts hosts can pick." },
@@ -34,6 +49,22 @@ export const SETTING_GROUPS: Record<SettingGroup, { title: string; blurb: string
 };
 
 export const SETTINGS: SettingDef[] = [
+  {
+    key: GAMES_PAUSED_KEY,
+    label: "Pause all games",
+    type: "boolean",
+    group: "games",
+    default: "0",
+    help: "When on, the server blocks new rooms, practice, joins, starts, rematches and tournament creation. Matches already in progress can finish.",
+  },
+  ...GAME_LIST.map((game) => ({
+    key: gameSoonKey(game.slug),
+    label: `${game.name} — coming soon`,
+    type: "boolean" as const,
+    group: "games" as const,
+    default: game.slug === "penalty" ? "1" : "0",
+    help: "Shows Coming soon, hides play controls and blocks rooms, practice and tournaments for this game.",
+  })),
   {
     key: "landing.guest_title",
     label: "Hero headline (signed out)",
@@ -189,6 +220,43 @@ const BY_KEY = new Map(SETTINGS.map((s) => [s.key, s]));
 
 export function settingDef(key: string): SettingDef | undefined {
   return BY_KEY.get(key);
+}
+
+export function gamesPaused(settings: Record<string, string>): boolean {
+  return settings[GAMES_PAUSED_KEY] === "1";
+}
+
+export function gameComingSoon(settings: Record<string, string>, slug: string): boolean {
+  return settings[gameSoonKey(slug)] === "1";
+}
+
+export interface GameAvailability {
+  playable: boolean;
+  paused: boolean;
+  comingSoon: boolean;
+  /** Player-facing reason when not playable; null when the game is open. */
+  message: string | null;
+}
+
+/**
+ * Resolve one game's availability from the saved owner switches. The global
+ * pause wins over an individual coming-soon flag; a static catalogue
+ * placeholder is the final fallback.
+ */
+export function gameAvailability(
+  settings: Record<string, string>,
+  game: { slug: string; name: string; unavailable?: string | null }
+): GameAvailability {
+  if (gamesPaused(settings)) {
+    return { playable: false, paused: true, comingSoon: false, message: GAMES_PAUSED_MESSAGE };
+  }
+  if (gameComingSoon(settings, game.slug)) {
+    return { playable: false, paused: false, comingSoon: true, message: comingSoonMessage(game.name) };
+  }
+  if (game.unavailable) {
+    return { playable: false, paused: false, comingSoon: true, message: game.unavailable };
+  }
+  return { playable: true, paused: false, comingSoon: false, message: null };
 }
 
 export function defaults(): Record<string, string> {

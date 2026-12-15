@@ -11,7 +11,7 @@ import { SubmitButton } from "@/components/SubmitOverlay";
 import { createRoomAction, createPracticeAction } from "../actions";
 import { PracticeButton } from "@/components/games/PracticeButton";
 import { GameModeLauncher } from "@/components/games/ModeModal";
-import { entryPresets, getSettings } from "@/lib/settings";
+import { GAMES_PAUSED_MESSAGE, entryPresets, gameAvailability, getSettings, gamesPaused } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -52,14 +52,15 @@ export default async function GamesPage({
   const user = await currentUser();
   if (!user) redirect("/login?error=Sign+in+to+play");
   const settings = await getSettings();
+  const paused = gamesPaused(settings);
   const minEntry = Math.max(1, Number(settings["economy.min_entry"] ?? 10) || 10);
   const maxEntry = Math.max(minEntry, Number(settings["economy.max_entry"] ?? 500) || 500);
   const presets = entryPresets(settings);
   const sp = await searchParams;
   const error = sp.error ? String(sp.error) : null;
-  // Catalogue placeholders (name + cover only) can't be hosted or joined.
-  const hostGame = sp.host ? GAME_LIST.find((g) => g.slug === String(sp.host) && !g.unavailable) : undefined;
-  const joinGame = sp.join ? GAME_LIST.find((g) => g.slug === String(sp.join) && !g.unavailable) : undefined;
+  // Coming-soon or globally paused games can't be hosted or joined.
+  const hostGame = sp.host ? GAME_LIST.find((g) => g.slug === String(sp.host) && gameAvailability(settings, g).playable) : undefined;
+  const joinGame = sp.join ? GAME_LIST.find((g) => g.slug === String(sp.join) && gameAvailability(settings, g).playable) : undefined;
 
   let liveDataUnavailable = false;
 
@@ -68,7 +69,10 @@ export default async function GamesPage({
     openRooms = (await listOpenRooms({ state: "lobby" }))
       // Free rooms are retired: every advertised match has credits at stake.
       .filter((room) => Number(room.entry_fee ?? 0) >= minEntry)
-      .filter((room) => !GAME_LIST.find((g) => g.slug === String(room.game))?.unavailable);
+      .filter((room) => {
+        const mod = GAME_LIST.find((g) => g.slug === String(room.game));
+        return mod ? gameAvailability(settings, mod).playable : true;
+      });
   } catch (error) {
     liveDataUnavailable = true;
     console.error("Games page failed to load open rooms", error);
@@ -113,6 +117,11 @@ export default async function GamesPage({
       {error && (
         <div className="rounded-[8px] border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>
       )}
+      {paused && (
+        <div role="status" className="rounded-[8px] border border-amber-300/35 bg-amber-300/10 px-4 py-3 text-sm font-semibold text-amber-100">
+          {GAMES_PAUSED_MESSAGE}
+        </div>
+      )}
 
       {/* Game catalogue */}
       <section>
@@ -127,6 +136,7 @@ export default async function GamesPage({
           {GAME_LIST.map((g) => {
             const blurb = GAME_BLURB[g.slug] ?? "";
             const tile = TILE_FRAME[g.slug] ?? { accent: "bg-[#18212C]", scale: "scale-105", tag: "Head-to-head" };
+            const availability = gameAvailability(settings, g);
             const gameRooms = openRooms.filter((r) => String(r.game) === g.slug);
             const fees = gameRooms.map((r) => Number(r.entry_fee ?? 0));
             const entryRange =
@@ -150,10 +160,13 @@ export default async function GamesPage({
                 </div>
                 <div className="flex flex-1 flex-col p-4">
                   <p className="min-h-10 text-xs leading-relaxed text-[#93A1B3]">{blurb}</p>
-                  {g.unavailable ? (
+                  {!availability.playable ? (
                     <div className="mt-auto pt-4">
-                      <span className="block w-full cursor-not-allowed rounded-lg border border-dashed border-white/20 bg-[#0B0F14] px-3 py-2 text-center text-xs font-bold text-[#93A1B3]">
-                        Coming soon
+                      <span
+                        title={availability.message ?? undefined}
+                        className="block w-full cursor-not-allowed rounded-lg border border-dashed border-white/20 bg-[#0B0F14] px-3 py-2 text-center text-xs font-bold text-[#93A1B3]"
+                      >
+                        {availability.paused ? "Paused" : "Coming soon"}
                       </span>
                     </div>
                   ) : (
@@ -200,16 +213,22 @@ export default async function GamesPage({
             <p className="club-kicker">Live lobbies</p>
             <h2 className="mt-2 font-display text-[30px] font-extrabold italic uppercase leading-none text-[#F5F7FA]">{joinGame ? `${joinGame.name} lobbies` : "Open matches"}</h2>
           </div>
-          <span className="font-data text-xs font-semibold tabular-nums text-[#93A1B3]">{visibleRooms.length} waiting</span>
+          <span className="font-data text-xs font-semibold tabular-nums text-[#93A1B3]">{paused ? "Paused" : `${visibleRooms.length} waiting`}</span>
         </div>
 
-        {liveDataUnavailable && (
+        {liveDataUnavailable && !paused && (
           <p role="status" className="mb-4 rounded-[8px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             Live match details are temporarily unavailable. You can still browse games and practice while we reconnect.
           </p>
         )}
 
-        {visibleRooms.length === 0 ? (
+        {paused ? (
+          <div role="status" className="rounded-[8px] border border-dashed border-white/20 bg-[#121821]/60 px-6 py-10 text-center">
+            <p className="text-sm text-[#93A1B3]">
+              Open matches are hidden while games are paused. They will return when the platform admin resumes play.
+            </p>
+          </div>
+        ) : visibleRooms.length === 0 ? (
           <div className="rounded-[8px] border border-dashed border-white/20 bg-[#121821]/60 px-6 py-10 text-center">
             <p className="text-sm text-[#93A1B3]">{joinGame ? `No open ${joinGame.name} rooms right now. You can host one instead.` : "No open matches right now. Host one from any game card above."}</p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">

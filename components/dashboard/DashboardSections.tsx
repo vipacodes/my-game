@@ -119,7 +119,7 @@ export function DashboardSections({
           <div>
             <p className="club-kicker club-kicker--light">Tournaments</p>
             <h2 id="events-heading" className="mt-2 font-display text-[34px] font-extrabold italic uppercase leading-none text-[#F5F7FA] sm:text-[42px]">
-              Brackets
+              Tournaments
             </h2>
             <p className="mt-2 text-sm text-[#F5F7FA]/60">Live, upcoming, open and completed — real seats, real entry fees.</p>
           </div>
@@ -212,7 +212,7 @@ export function DashboardSections({
                       )}
                       <div className="mt-auto flex justify-end pt-3">
                         <Link href={`/tournaments/${t.id}`} className="club-matchpoint min-h-10 px-4 text-xs">
-                          View bracket
+                          View event
                         </Link>
                       </div>
                     </div>
@@ -231,7 +231,7 @@ export function DashboardSections({
             <h2 id="challenge-heading" className="mt-2 font-display text-[34px] font-extrabold italic uppercase leading-none text-[#F5F7FA] sm:text-[42px]">
               Open matches
             </h2>
-            <p className="mt-2 text-sm text-[#F5F7FA]/60">Grab a waiting seat — or check the bracket schedule.</p>
+            <p className="mt-2 text-sm text-[#F5F7FA]/60">Grab a waiting seat — or check the tournament schedule.</p>
           </div>
           <div className="inline-flex rounded-[8px] border border-white/15 bg-white/[0.04] p-1" role="group" aria-label="Challenge board view">
             <button type="button" aria-pressed={tab === "lobbies"} onClick={() => setTab("lobbies")} className={tabCls(tab === "lobbies")}>
@@ -300,7 +300,7 @@ export function DashboardSections({
                 </span>
                 <EntryLabel fee={t.entry_fee} />
                 <Link href={`/tournaments/${t.id}`} className="club-matchpoint min-h-10 px-4 text-xs">
-                  View bracket
+                  View event
                 </Link>
               </li>
             ))}

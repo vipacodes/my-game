@@ -30,7 +30,7 @@ export default async function TournamentsPage() {
         <div>
           <p className="club-kicker">The schedule</p>
           <h1 className="mt-2 font-display text-[40px] leading-none text-[#F5F7FA] sm:text-[52px]">Tournaments</h1>
-          <p className="mt-2 text-sm text-[#93A1B3]">Brackets, leagues and one-night cups across every discipline.</p>
+          <p className="mt-2 text-sm text-[#93A1B3]">Tournaments, leagues and one-night cups across every discipline.</p>
         </div>
         <Link href="/create" className={btn.primary}>
           + Host an event
@@ -40,13 +40,13 @@ export default async function TournamentsPage() {
       {rows.length === 0 && (
         <div className="nz-card px-5 py-8">
           <h2 className="font-display text-[26px] font-extrabold italic uppercase leading-none text-[#F5F7FA]">
-            No brackets yet
+            No tournaments yet
           </h2>
           <p className="mt-2 max-w-md text-sm text-[#93A1B3]">
             Player-hosted events are verified by the NUZEK team before they open. Host the first one:
           </p>
           <ol className="mt-4 grid gap-2 text-sm text-[#F5F7FA]/80 sm:grid-cols-3">
-            {["1 · Pick a game", "2 · Set entry fee & capacity", "3 · Get verified, then share the bracket"].map((s) => (
+            {["1 · Pick a game", "2 · Set entry fee & capacity", "3 · Get verified, then share the event"].map((s) => (
               <li key={s} className="rounded-[8px] border border-white/10 bg-white/[0.04] px-3.5 py-3 font-semibold">
                 {s}
               </li>

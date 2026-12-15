@@ -1307,11 +1307,13 @@ function StatusPill({ state }: { state: string }) {
   );
 }
 
-/** Catalogue placeholder reached through an old room link: nothing to play yet. */
+/** Unavailable game reached through an old room link: nothing to play right now. */
 function GameUnavailable({ name, reason }: { name: string; reason: string }) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-[8px] border border-zinc-800 bg-[#0D1017] px-6 py-12 text-center text-[#f7f4e9] shadow-xl">
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-400">Coming soon</p>
+      <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-400">
+        {/paused/i.test(reason) ? "Paused" : "Coming soon"}
+      </p>
       <h1 className="font-data text-3xl font-extrabold tracking-tight">{name}</h1>
       <p className="text-sm leading-relaxed text-zinc-400">{reason}</p>
       <Link

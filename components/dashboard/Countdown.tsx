@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-/** Compact live/status clock for tournament brackets. */
+/** Compact live/status clock for tournament events. */
 export function Countdown({ target }: { target: string | null }) {
   const [left, setLeft] = useState<number | null>(null);
 

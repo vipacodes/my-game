@@ -233,7 +233,7 @@ export function QuizBankManager() {
     try {
       parsed = JSON.parse(bulkText);
     } catch {
-      setNotice({ tone: "err", text: "Invalid JSON syntax — check brackets, commas, and quotes." });
+      setNotice({ tone: "err", text: "Invalid JSON syntax — check punctuation, commas, and quotes." });
       return;
     }
     if (!Array.isArray(parsed)) {

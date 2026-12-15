@@ -4,7 +4,7 @@ import { PracticeButton } from "@/components/games/PracticeButton";
 import { DifficultyPicker } from "@/components/DifficultyPicker";
 import { createPracticeAction } from "../actions";
 import { redirect } from "next/navigation";
-import { getSettings } from "@/lib/settings";
+import { GAMES_PAUSED_MESSAGE, gameAvailability, getSettings, gamesPaused } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -29,8 +29,9 @@ export default async function PracticePage() {
   if (!user) redirect("/login?error=Sign+in+to+practice");
   const settings = await getSettings();
   if (settings["practice.enabled"] === "0") redirect("/games?error=" + encodeURIComponent("Practice is currently unavailable."));
-  // Catalogue placeholders have no bot to practise against.
-  const playable = GAME_LIST.filter((g) => !g.unavailable);
+  if (gamesPaused(settings)) redirect("/games?error=" + encodeURIComponent(GAMES_PAUSED_MESSAGE));
+  // Coming-soon games (and catalogue placeholders) have no practice session open.
+  const playable = GAME_LIST.filter((g) => gameAvailability(settings, g).playable);
   return (
     <div className="w-full space-y-6">
       <div className="club-enter club-rule pb-4 pt-5">

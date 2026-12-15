@@ -5,6 +5,7 @@ import { listOpenRooms } from "@/lib/gameRuntime";
 import { avatarKeyForUser } from "@/lib/avatars";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { GameIcon } from "@/components/GameIcon";
+import { gameAvailability, getSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,7 @@ export default async function SearchPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const params = await searchParams;
+  const settings = await getSettings();
   const q = (typeof params.q === "string" ? params.q : "").trim();
   const needle = q.toLowerCase();
 
@@ -30,7 +32,7 @@ export default async function SearchPage({
   const games = q
     ? GAME_LIST.filter(
         (g) =>
-          !g.unavailable &&
+          gameAvailability(settings, g).playable &&
           (g.name.toLowerCase().includes(needle) || g.slug.toLowerCase().includes(needle) || g.tagline.toLowerCase().includes(needle))
       )
     : [];

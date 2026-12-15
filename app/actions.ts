@@ -9,7 +9,17 @@ import * as engine from "@/lib/engine";
 import { isAvatarKey, avatarPrice, parseOwnedAvatars } from "@/lib/avatars";
 import { normalizeCountry } from "@/lib/countries";
 import { isPlatformOwner } from "@/lib/owner";
-import { entryPresets, getSettings, SETTINGS, saveSettings } from "@/lib/settings";
+import { GAME_LIST } from "@/lib/games";
+import {
+  GAMES_PAUSED_MESSAGE,
+  comingSoonMessage,
+  entryPresets,
+  gameComingSoon,
+  gamesPaused,
+  getSettings,
+  SETTINGS,
+  saveSettings,
+} from "@/lib/settings";
 import { deleteVendor, saveVendor, validateVendorInput } from "@/lib/vendors";
 import { depositToVault, releaseFromVault } from "@/lib/vault";
 
@@ -115,10 +125,18 @@ export async function createTournamentAction(formData: FormData) {
   const tournamentState = isPlatformOwnerUser ? "registration_open" : "pending_approval";
   let tid: number;
   try {
+    const gameId = Number(formData.get("game_id"));
+    const gameRow = await get<any>("SELECT slug FROM games WHERE id=$1", [gameId]);
+    const gameMod = gameRow ? GAME_LIST.find((g) => g.slug === String(gameRow.slug)) : undefined;
+    if (!gameMod) throw new Error("Choose a valid game.");
+    const settings = await getSettings();
+    if (gamesPaused(settings)) throw new Error(GAMES_PAUSED_MESSAGE);
+    if (gameComingSoon(settings, gameMod.slug)) throw new Error(comingSoonMessage(gameMod.name));
+    if (gameMod.unavailable) throw new Error(gameMod.unavailable);
     tid = await engine.createTournament({
       state: tournamentState,
       host_id: Number(user.id),
-      game_id: Number(formData.get("game_id")),
+      game_id: gameId,
       title: String(formData.get("title") || "").trim() || "Untitled Tournament",
       mode: String(formData.get("mode") || ""),
       format: String(formData.get("format") || "squad"),
@@ -199,6 +217,17 @@ export async function registerAction(formData: FormData) {
   if (!uid) redirect("/login?error=Sign+in+to+enter");
   const tid = Number(formData.get("tournament_id"));
   try {
+    const settings = await getSettings();
+    if (gamesPaused(settings)) throw new Error(GAMES_PAUSED_MESSAGE);
+    const gameRow = await get<any>(
+      "SELECT g.slug FROM tournaments t JOIN games g ON g.id=t.game_id WHERE t.id=$1",
+      [tid]
+    );
+    if (gameRow && gameComingSoon(settings, String(gameRow.slug))) {
+      const slug = String(gameRow.slug);
+      const name = GAME_LIST.find((g) => g.slug === slug)?.name ?? slug;
+      throw new Error(comingSoonMessage(name));
+    }
     await engine.registerTournament(uid, tid);
   } catch (e: any) {
     if (isRedirect(e)) throw e;
@@ -304,6 +333,7 @@ export async function createPracticeAction(formData: FormData) {
   if (!user) redirect("/login?error=Sign+in+to+practice");
   const settings = await getSettings();
   if (settings["practice.enabled"] === "0") redirect("/games?error=" + encodeURIComponent("Practice is currently unavailable."));
+  if (gamesPaused(settings)) redirect("/games?error=" + encodeURIComponent(GAMES_PAUSED_MESSAGE));
   const game = String(formData.get("game") || "");
   // Explicit form choice wins; otherwise fall back to the player's remembered bot level.
   const formDiff = formData.get("difficulty");

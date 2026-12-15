@@ -20,6 +20,7 @@ import { AdminNav } from "@/components/admin/AdminNav";
 import { getSettings } from "@/lib/settings";
 import { getVendors } from "@/lib/vendors";
 import { getVaultSummary, listVaultTransactions } from "@/lib/vault";
+import { getSiteStats } from "@/lib/siteStats";
 
 export const dynamic = "force-dynamic";
 
@@ -96,9 +97,7 @@ export default async function AdminPage({
             (SELECT COUNT(*) FROM game_room_players p JOIN game_rooms rm ON rm.id=p.room_id WHERE p.user_id=u.id AND rm.state='finished' AND rm.is_practice=0) AS matches
      FROM users u WHERE u.username <> 'practice_bot' ORDER BY u.id DESC LIMIT 100`
   ).catch(() => [])) as any[];
-  const totalUsers =
-    (await get<{ n: number }>("SELECT COUNT(*)::int AS n FROM users WHERE username <> 'practice_bot'").catch(() => null))?.n ??
-    managedUsers.length;
+  const siteStats = view === "overview" ? await getSiteStats() : null;
   const platformAd = (await get<any>("SELECT * FROM platform_ads ORDER BY id ASC LIMIT 1").catch(() => null)) as any;
   const settings = await getSettings();
   const vendors = await getVendors();
@@ -139,9 +138,9 @@ export default async function AdminPage({
       slug: "site",
       href: "/admin/site",
       label: "Site & content",
-      blurb: "Text, numbers, ads and slides",
+      blurb: "Game pause, coming soon, text and slides",
       children: [
-        { href: "/admin/site#site-settings", label: "Site settings" },
+        { href: "/admin/site#site-settings", label: "Game availability & site settings" },
         { href: "/admin/site#advertisement", label: "Advertisement" },
         { href: "/admin/site#slides", label: "Homepage slides" },
       ],
@@ -263,17 +262,21 @@ export default async function AdminPage({
           <section className="club-card p-5" aria-labelledby="overview-snapshot">
             <div className="club-rule mb-4 pb-3">
               <h2 id="overview-snapshot" className="font-display text-[22px] leading-none text-[#F5F7FA]">Platform at a glance</h2>
-              <p className="mt-1 text-xs text-[#93A1B3]">Live totals from the player website.</p>
+              <p className="mt-1 text-xs text-[#93A1B3]">
+                Live totals from the player website. Online counts signed-in players active in the last 90 seconds; visits count real player-site page loads.
+              </p>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {[
-                { href: "/admin/moderation#users", label: "Players", value: totalUsers },
+                { href: "/admin/moderation#users", label: "Players registered", value: siteStats?.registeredPlayers ?? 0 },
+                { href: "/admin/moderation#users", label: "Players online", value: siteStats?.onlinePlayers ?? 0 },
+                { href: "/admin/moderation#users", label: "Total web visits", value: siteStats?.totalVisits ?? 0 },
                 { href: "/admin/matches#lobbies", label: "Live rooms", value: openRooms.length },
                 { href: "/admin/matches#tournaments-settlement", label: "Tournaments running", value: tournaments.length },
                 { href: "/admin/money#vendors", label: "Vendor countries", value: vendors.length },
               ].map((s) => (
                 <a key={s.label} href={s.href} className="group rounded-[10px] border border-white/10 bg-white/[0.03] px-4 py-3 transition-colors hover:border-[#2EC5FF]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]">
-                  <span className="block font-display text-[26px] font-extrabold leading-none tabular-nums text-[#F5F7FA] group-hover:text-[#7FE3FF]">{s.value}</span>
+                  <span className="block font-display text-[26px] font-extrabold leading-none tabular-nums text-[#F5F7FA] group-hover:text-[#7FE3FF]">{Number(s.value).toLocaleString()}</span>
                   <span className="mt-1.5 block text-[11px] font-bold text-[#93A1B3]">{s.label}</span>
                 </a>
               ))}

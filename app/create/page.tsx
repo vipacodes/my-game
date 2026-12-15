@@ -4,6 +4,7 @@ import { all } from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { createTournamentAction } from "../actions";
 import { GAME_LIST } from "@/lib/games";
+import { GAMES_PAUSED_MESSAGE, gameAvailability, getSettings, gamesPaused } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -18,9 +19,13 @@ export default async function CreatePage({
   if (!user) redirect("/login?error=Sign+in+to+host");
   const sp = await searchParams;
   const error = sp.error ? String(sp.error) : null;
+  const settings = await getSettings();
+  const paused = gamesPaused(settings);
 
-  // Only games that are playable in code can host a bracket (catalogue placeholders can't).
-  const playable = new Set(GAME_LIST.filter((g) => !g.unavailable).map((g) => g.slug));
+  // Only games open on the player site (not coming soon, not globally paused) can host an event.
+  const playable = new Set(
+    GAME_LIST.filter((g) => gameAvailability(settings, g).playable).map((g) => g.slug)
+  );
   const games = ((await all("SELECT * FROM games ORDER BY status='active' DESC, id ASC")) as any[]).filter((g) =>
     playable.has(String(g.slug))
   );
@@ -33,7 +38,7 @@ export default async function CreatePage({
           Host a tournament
         </h1>
         <p className="mt-2 text-sm text-[#93A1B3]">
-          Schedule a bracket event for players to enter. For instant 1v1 matches, use{" "}
+          Schedule a tournament event for players to enter. For instant 1v1 matches, use{" "}
           <Link href="/games" className="font-bold text-[#2EC5FF] underline decoration-white/25 underline-offset-4 hover:text-[#2EC5FF]">
             Games
           </Link>{" "}
@@ -48,6 +53,11 @@ export default async function CreatePage({
         <div className="rounded-[8px] border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>
       )}
 
+      {paused ? (
+        <div role="status" className="rounded-[8px] border border-amber-300/35 bg-amber-300/10 px-4 py-3 text-sm font-semibold text-amber-100">
+          {GAMES_PAUSED_MESSAGE}
+        </div>
+      ) : (
       <form action={createTournamentAction} className="club-card space-y-5 p-6">
         <label className="block">
           <span className="mb-1.5 block text-xs font-semibold text-[#93A1B3]">Title</span>
@@ -146,6 +156,7 @@ export default async function CreatePage({
           Publish tournament
         </button>
       </form>
+      )}
     </div>
   );
 }

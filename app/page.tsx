@@ -14,7 +14,7 @@ import { DashboardGameCard } from "@/components/dashboard/DashboardGameCard";
 import { BannerCarousel, type Slide } from "@/components/BannerCarousel";
 import { Movement, Podium } from "@/components/leaderboard/LeaderboardBoard";
 import { createPracticeAction } from "./actions";
-import { getSettings } from "@/lib/settings";
+import { GAMES_PAUSED_MESSAGE, gameAvailability, getSettings, gamesPaused } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -63,12 +63,12 @@ export default async function Home({
   const openGameSlug = typeof params.play === "string" ? params.play : "";
   const user = await currentUser();
   const settings = await getSettings();
+  const paused = gamesPaused(settings);
 
   const finishedRooms = Number((await get<any>("SELECT COUNT(*) c FROM game_rooms WHERE state='finished' AND is_practice=0"))?.c ?? 0);
   const toursHeld = Number(
     (await get<any>("SELECT COUNT(*) c FROM tournaments WHERE state IN ('finished','completed')"))?.c ?? 0
   );
-  const players = Number((await get<any>("SELECT COUNT(*) c FROM users"))?.c ?? 0);
 
   // Tournament discovery categories (real rows only).
   const tourSelect = `SELECT t.id, t.title, t.state, t.entry_fee, t.capacity, t.min_players, t.starts_at, t.reg_deadline,
@@ -211,27 +211,30 @@ export default async function Home({
       countdownLabel: s.endsAt ? "Ends in" : undefined,
     })),
     ...tourSlides,
-    ...(dbSlides.some((s) => s.ctaHref === "/practice") || settings["practice.enabled"] === "0" ? [] : [practicePromo]),
+    ...(dbSlides.some((s) => s.ctaHref === "/practice") || settings["practice.enabled"] === "0" || paused ? [] : [practicePromo]),
   ];
 
   const heroBanner = (
-    <section className="nz-panel relative isolate overflow-hidden">
-      <BannerCarousel slides={carouselSlides} />
-      <div className="grid grid-cols-3 gap-2 border-t border-white/15 px-4 py-4 sm:gap-6 sm:px-6">
-        <div>
-          <span className="block font-data text-[30px] font-bold leading-none tabular-nums text-[#f7f4e9] sm:text-[38px]">{finishedRooms.toLocaleString()}</span>
-          <span className="mt-1.5 block text-[10px] text-[#f7f4e9]/55 sm:text-xs">Matches played</span>
+    <>
+      <section className="nz-panel relative isolate overflow-hidden">
+        <BannerCarousel slides={carouselSlides} />
+        <div className="grid grid-cols-2 gap-2 border-t border-white/15 px-4 py-4 sm:gap-6 sm:px-6">
+          <div>
+            <span className="block font-data text-[30px] font-bold leading-none tabular-nums text-[#f7f4e9] sm:text-[38px]">{finishedRooms.toLocaleString()}</span>
+            <span className="mt-1.5 block text-[10px] text-[#f7f4e9]/55 sm:text-xs">Matches played</span>
+          </div>
+          <div>
+            <span className="block font-data text-[30px] font-bold leading-none tabular-nums text-[#f7f4e9] sm:text-[38px]">{toursHeld.toLocaleString()}</span>
+            <span className="mt-1.5 block text-[10px] text-[#f7f4e9]/55 sm:text-xs">Events completed</span>
+          </div>
         </div>
-        <div>
-          <span className="block font-data text-[30px] font-bold leading-none tabular-nums text-[#f7f4e9] sm:text-[38px]">{toursHeld.toLocaleString()}</span>
-          <span className="mt-1.5 block text-[10px] text-[#f7f4e9]/55 sm:text-xs">Events completed</span>
+      </section>
+      {paused && (
+        <div role="status" className="rounded-[8px] border border-amber-300/35 bg-amber-300/10 px-4 py-3 text-sm font-semibold text-amber-100">
+          {GAMES_PAUSED_MESSAGE}
         </div>
-        <div>
-          <span className="block font-data text-[30px] font-bold leading-none tabular-nums text-[#f7f4e9] sm:text-[38px]">{players.toLocaleString()}</span>
-          <span className="mt-1.5 block text-[10px] text-[#f7f4e9]/55 sm:text-xs">Players registered</span>
-        </div>
-      </div>
-    </section>
+      )}
+    </>
   );
 
   const featuredBanner = featured ? (
@@ -310,7 +313,8 @@ export default async function Home({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {GAME_LIST.map((g) => {
           const tile = GAME_META[g.slug] ?? { accent: "bg-[#18212C]", scale: "scale-105", tag: "Head-to-head" };
-          const selected = openGameSlug === g.slug;
+          const availability = gameAvailability(settings, g);
+          const selected = openGameSlug === g.slug && availability.playable;
           return (
             <DashboardGameCard
               key={`${g.slug}-${selected ? "selected" : "idle"}`}
@@ -326,7 +330,8 @@ export default async function Home({
               practiceAction={createPracticeAction}
               initialOpen={selected && !!user}
               signedIn={!!user}
-              unavailable={g.unavailable ?? null}
+              unavailable={availability.message}
+              unavailableLabel={availability.paused ? "Paused" : "Coming soon"}
             />
           );
         })}
@@ -534,7 +539,7 @@ export default async function Home({
               <p className="mt-1.5 text-xs text-[#f7f4e9]/55">{settings["landing.host_blurb"]}</p>
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-              {GAME_LIST.filter((g) => !g.unavailable).map((g) => (
+              {GAME_LIST.filter((g) => gameAvailability(settings, g).playable).map((g) => (
                 <Link key={g.slug} href={`/games?host=${encodeURIComponent(g.slug)}#host`} className="group flex items-center gap-3 rounded-lg border border-white/12 bg-white/5 p-3 transition-colors hover:border-[#2EC5FF]/60 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]">
                   <span className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-[#0B0F14]">
                     <img src={GAME_ART[g.slug]} alt="" className={`h-full w-full object-cover ${GAME_META[g.slug]?.scale ?? ""}`} />

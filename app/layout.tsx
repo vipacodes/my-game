@@ -23,6 +23,7 @@ import { ClickFeedback } from "@/components/ClickFeedback";
 import { avatarKeyForUser } from "@/lib/avatars";
 import { getSettings } from "@/lib/settings";
 import { isPlatformOwner } from "@/lib/owner";
+import { recordSiteVisit } from "@/lib/siteStats";
 import { logout } from "./actions";
 
 export const metadata: Metadata = {
@@ -34,10 +35,21 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
   const settings = await getSettings();
-  const host = (await headers()).get("host")?.toLowerCase().split(":")[0] ?? "";
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("host")?.toLowerCase().split(":")[0] ?? "";
   const adminHost = (process.env.NEXT_PUBLIC_ADMIN_HOST || "nuzek-platform-admin.vercel.app").toLowerCase();
   const isAdminHost = host === adminHost || host.startsWith("nuzek-platform-admin.");
   const playerUrl = process.env.NEXT_PUBLIC_PLAYER_URL || "https://nuzek-games.vercel.app";
+  // Real visit counter: player-site page loads only. Admin host, build-time
+  // rendering and Next.js prefetch/data prefetches are never counted.
+  const isPrefetch =
+    requestHeaders.get("next-router-prefetch") === "1" ||
+    requestHeaders.get("x-middleware-prefetch") === "1" ||
+    /prefetch/i.test(requestHeaders.get("purpose") ?? "") ||
+    /prefetch/i.test(requestHeaders.get("sec-purpose") ?? "");
+  if (!isAdminHost && !isPrefetch && process.env.NEXT_PHASE !== "phase-production-build") {
+    await recordSiteVisit().catch(() => {});
+  }
   let entryCredits: number | null = null;
   let level: number | null = null;
   let unread = 0;

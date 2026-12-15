@@ -3,10 +3,11 @@ import { SETTINGS, SETTING_GROUPS, type SettingGroup } from "@/lib/settings";
 type SettingsAction = (formData: FormData) => void | Promise<void>;
 
 /**
- * Owner control panel: editable landing copy, footer text, announcement bar,
- * practice switch and game-economy numbers. Every field maps to a validated
- * `site_settings` key; blank means "use the built-in default" for text fields
- * with defaults in lib/settings.ts.
+ * Owner control panel: game pause + per-game coming-soon switches, editable
+ * landing copy, footer text, announcement bar, practice switch and
+ * game-economy numbers. Every field maps to a validated `site_settings` key;
+ * blank means "use the built-in default" for text fields with defaults in
+ * lib/settings.ts.
  */
 export function SettingsPanel({
   settings,
@@ -21,16 +22,16 @@ export function SettingsPanel({
     <section id="site-settings" className="club-card scroll-mt-40 p-5" aria-labelledby="site-settings-heading">
       <div className="club-rule mb-4 pb-3">
         <h2 id="site-settings-heading" className="font-display text-[22px] leading-none text-[#F5F7FA]">
-          Site settings
+          Site &amp; game settings
         </h2>
         <p className="mt-1 text-xs text-[#93A1B3]">
-          Everyday text, numbers and switches for the player website. Changes apply immediately after saving.
+          Pause games, set individual games to coming soon, and edit everyday text, numbers and switches for the player website. Changes apply immediately after saving.
         </p>
       </div>
 
       <form action={action} className="space-y-6">
         {groups.map((group) => (
-          <fieldset key={group}>
+          <fieldset key={group} id={`settings-group-${group}`}>
             <legend className="font-display text-[16px] font-extrabold text-[#F5F7FA]">{SETTING_GROUPS[group].title}</legend>
             <p className="mt-0.5 text-xs text-[#93A1B3]">{SETTING_GROUPS[group].blurb}</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -80,7 +81,7 @@ export function SettingsPanel({
         ))}
 
         <button type="submit" className="club-matchpoint min-h-11 px-5 text-sm">
-          Save site settings
+          Save site &amp; game settings
         </button>
       </form>
     </section>

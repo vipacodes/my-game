@@ -14,6 +14,8 @@ import { getGame } from "../lib/games";
 import { QUIZ_FEEDBACK_MS } from "../lib/games/quiz";
 import { findValidSwaps } from "../lib/games/match3";
 import { botStep, ensurePracticeBot } from "../lib/practiceBot";
+import { GAMES_PAUSED_KEY, gameSoonKey, getSettings, saveSettings } from "../lib/settings";
+import { getSiteStats, recordSiteVisit } from "../lib/siteStats";
 
 const req = createRequire(import.meta.url);
 const { Pool } = req("pg");
@@ -120,6 +122,12 @@ console.log("=== Free matches: all live games run end to end ===");
     penaltyBlocked = /coming soon/i.test(String(e?.message ?? ""));
   }
   check("penalty rooms are refused while Coming Soon", penaltyBlocked);
+  const opened = await saveSettings({ [gameSoonKey("penalty")]: "0" }, HOST);
+  const settingsNow = await getSettings();
+  check(
+    "owner can turn off the Penalty coming-soon switch",
+    opened.ok && settingsNow[gameSoonKey("penalty")] === "0"
+  );
 }
 for (const slug of ["chess", "match3", "quiz", "pool"]) {
   const mod = getGame(slug);
@@ -254,10 +262,6 @@ console.log("\n=== Gem Rush: overtime, draw refund, resignation & 12×8 bot ==="
 // ---------------------------------------------------------- PENALTY PRACTICE
 console.log("\n=== Penalty practice bot ===");
 {
-  const penaltyMod: any = getGame("penalty");
-  if (penaltyMod.unavailable) {
-    check("penalty practice refused while Coming Soon", /coming soon/i.test(String(penaltyMod.unavailable)));
-  } else {
   const botId = await ensurePracticeBot();
   const roomId = await rt.createRoom({
     game: "penalty",
@@ -269,6 +273,11 @@ console.log("\n=== Penalty practice bot ===");
   });
   await rt.joinRoom(roomId, botId);
   await rt.startRoom(roomId, HOST);
+  // Skip the pre-kick keeper guard countdown so this probe starts in "aim".
+  const rawStart = JSON.parse((await rt.getRoom(roomId))!.game_state_json!);
+  rawStart.deadlineAt = Date.now() - 1;
+  await run("UPDATE game_rooms SET game_state_json=$1 WHERE id=$2", [JSON.stringify(rawStart), roomId]);
+  await rt.roomView(roomId, HOST);
   const before = JSON.parse((await rt.getRoom(roomId))!.game_state_json!);
   let botActed = false;
   if (before.firstShooter === 1) {
@@ -287,7 +296,6 @@ console.log("\n=== Penalty practice bot ===");
   const view = await rt.roomView(roomId, HOST);
   check("practice bot level is exposed to the human player", view?.practiceDifficulty === "hard");
   check("practice room view never exposes the bot's pending dive intent", !JSON.stringify(view).includes('"effort"'));
-  }
 }
 
 // ------------------------------------------------------------- POOL PRACTICE
@@ -899,6 +907,70 @@ console.log("\n=== platform vault ===");
       txs[1].balance_after === 1000,
     JSON.stringify(txs)
   );
+}
+
+// ------------------------------------------------- OWNER AVAILABILITY & STATS
+console.log("\n=== Owner-controlled game availability & site stats ===");
+{
+  const lobbyId = await rt.createRoom({ game: "chess", hostId: HOST, title: "Pause lobby probe", entryFee: 0 });
+  let paused = await saveSettings({ [GAMES_PAUSED_KEY]: "1" }, HOST);
+  check("owner can pause all games", paused.ok && (await getSettings())[GAMES_PAUSED_KEY] === "1");
+
+  let blocked = false;
+  try {
+    await rt.createRoom({ game: "chess", hostId: HOST, title: "Paused create probe", entryFee: 0 });
+  } catch (e: any) {
+    blocked = /paused by the platform admin/i.test(String(e?.message ?? ""));
+  }
+  check("paused platform blocks new room creation", blocked);
+
+  blocked = false;
+  try {
+    await rt.joinRoom(lobbyId, P1);
+  } catch (e: any) {
+    blocked = /paused by the platform admin/i.test(String(e?.message ?? ""));
+  }
+  check("paused platform blocks joining an existing lobby", blocked);
+
+  let lobbyView = await rt.roomView(lobbyId, HOST);
+  check("lobby view explains the platform pause", /paused by the platform admin/i.test(String(lobbyView?.unavailable ?? "")));
+
+  blocked = false;
+  try {
+    await rt.createRoom({ game: "chess", hostId: HOST, title: "Paused practice probe", entryFee: 0, practice: true });
+  } catch (e: any) {
+    blocked = /paused by the platform admin/i.test(String(e?.message ?? ""));
+  }
+  check("paused platform blocks practice rooms", blocked);
+
+  paused = await saveSettings({ [GAMES_PAUSED_KEY]: "0" }, HOST);
+  check("owner can resume games", paused.ok && (await getSettings())[GAMES_PAUSED_KEY] === "0");
+
+  await saveSettings({ [gameSoonKey("chess")]: "1" }, HOST);
+  blocked = false;
+  try {
+    await rt.createRoom({ game: "chess", hostId: HOST, title: "Chess coming soon probe", entryFee: 0 });
+  } catch (e: any) {
+    blocked = /coming soon/i.test(String(e?.message ?? ""));
+  }
+  check("per-game coming soon blocks room creation", blocked);
+  lobbyView = await rt.roomView(lobbyId, HOST);
+  check("lobby view explains the per-game coming soon", /chess is coming soon/i.test(String(lobbyView?.unavailable ?? "")));
+  await rt.leaveRoom(lobbyId, HOST);
+  await saveSettings({ [gameSoonKey("chess")]: "0" }, HOST);
+
+  const botId = await ensurePracticeBot();
+  check("house practice bot exists for stats exclusion", Number(botId) > 0);
+  await run("UPDATE users SET last_seen_at=now() WHERE username <> 'practice_bot'");
+  const realUsers =
+    Number((await get<any>("SELECT COUNT(*)::int AS n FROM users WHERE username <> 'practice_bot'"))?.n ?? 0);
+  const before = await getSiteStats();
+  await recordSiteVisit();
+  await recordSiteVisit();
+  const after = await getSiteStats();
+  check("visit counter increments by real page views", after.totalVisits === before.totalVisits + 2, `${before.totalVisits} -> ${after.totalVisits}`);
+  check("registered players exclude the house practice bot", after.registeredPlayers === realUsers && after.registeredPlayers >= 3, JSON.stringify(after));
+  check("online players count recent real accounts only", after.onlinePlayers === realUsers, JSON.stringify(after));
 }
 
 console.log(`\n================ ${pass} passed, ${fail} failed ================\n`);

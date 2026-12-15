@@ -29,6 +29,7 @@ export function DashboardGameCard({
   initialOpen = false,
   signedIn = true,
   unavailable = null,
+  unavailableLabel = "Coming soon",
 }: {
   game: string;
   name: string;
@@ -43,8 +44,10 @@ export function DashboardGameCard({
   initialOpen?: boolean;
   /** Anonymous visitors can browse the card but must sign up before playing. */
   signedIn?: boolean;
-  /** Catalogue placeholder: show name + cover only, no way to play. */
+  /** Owner switch/catalogue placeholder: show name + cover only, no way to play. */
   unavailable?: string | null;
+  /** Badge text used when unavailable (e.g. "Coming soon" or "Paused"). */
+  unavailableLabel?: string;
 }) {
   const [modalOpen, setModalOpen] = useState(initialOpen);
   const router = useRouter();
@@ -56,7 +59,7 @@ export function DashboardGameCard({
 
   if (unavailable) {
     return (
-      <article id={`game-card-${game}`} aria-label={`${name} — coming soon`} className="nz-card overflow-hidden opacity-90">
+      <article id={`game-card-${game}`} aria-label={`${name} — ${unavailableLabel.toLowerCase()}`} className="nz-card overflow-hidden opacity-90">
         <div className="relative block aspect-[4/5] w-full overflow-hidden bg-[#18212C] sm:aspect-[3/4]">
           <img src={image} alt="" draggable={false} className={`absolute inset-0 h-full w-full object-cover opacity-80 ${scale}`} />
           <span className="absolute inset-0 bg-gradient-to-t from-[#0B0F14]/95 via-[#0B0F14]/15 to-transparent" />
@@ -70,7 +73,7 @@ export function DashboardGameCard({
         <div className="flex items-center justify-between gap-2 px-3 py-2.5">
           <span className="min-w-0 truncate text-[11px] font-semibold text-[#F5F7FA]/60">1v1</span>
           <span className="min-w-[78px] rounded-[8px] border border-dashed border-white/25 px-3 py-1.5 text-center text-[11px] font-bold text-[#F5F7FA]/50">
-            Coming soon
+            {unavailableLabel}
           </span>
         </div>
       </article>
