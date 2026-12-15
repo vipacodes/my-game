@@ -355,7 +355,15 @@ export async function adminSettleRoomAction(formData: FormData) {
   const roomId = Number(formData.get("room_id"));
   try {
     const runtime = await import("@/lib/gameRuntime");
-    await runtime.settleRoomPrize(roomId);
+    const result = await runtime.settleRoomPrize(roomId);
+    if (result.status === "in_review") {
+      redirect(`/admin/matches?error=${encodeURIComponent("Prize is held in Credits in review — release or reject it there.")}`);
+      return;
+    }
+    if (result.status === "nothing") {
+      redirect(`/admin/matches?error=${encodeURIComponent("This match has no prize left to settle.")}`);
+      return;
+    }
   } catch (e: any) {
     if (isRedirect(e)) throw e;
     redirect(`/admin/matches?error=${encodeURIComponent(e?.message || "Settle failed")}`);
@@ -947,6 +955,7 @@ export async function adminSaveSettingsAction(formData: FormData) {
   }
   revalidatePath("/admin");
   revalidatePath("/");
+  revalidatePath("/", "layout");
   revalidatePath("/games");
   revalidatePath("/practice");
   revalidatePath("/wallet/deposit");

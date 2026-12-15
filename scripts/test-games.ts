@@ -1354,6 +1354,15 @@ console.log("\n=== FUZZ (robustness under random play) ===");
         }
         if (!placed) continue;
       }
+      // Random play must follow the real rule: call a pocket before shooting at
+      // the black once the shooter's group is cleared.
+      const grp = s.groups[seat];
+      const cleared =
+        !!grp &&
+        s.balls.filter((b) => !b.potted && (grp === "solid" ? b.id >= 1 && b.id <= 7 : b.id >= 9 && b.id <= 15)).length === 0;
+      if (cleared && s.calledPocket?.seat !== seat) {
+        pool.action(s, seat, actor(seat), { type: "call-pocket", pocket: Math.floor(Math.random() * 6) }, Date.now());
+      }
       try {
         pool.action(
           s, seat, actor(seat),

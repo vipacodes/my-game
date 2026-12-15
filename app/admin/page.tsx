@@ -50,7 +50,21 @@ export default async function AdminPage({
     `SELECT r.*, u.username AS host, w.username AS winner, w.avatar_key AS winner_avatar_key, w.display_name AS winner_display_name
        FROM game_rooms r JOIN users u ON u.id=r.host_id
        LEFT JOIN users w ON w.id=r.winner_user_id
-       WHERE r.state='finished' ORDER BY r.id DESC LIMIT 30`
+       WHERE r.state='finished' AND r.winner_user_id IS NOT NULL
+         AND EXISTS (
+           SELECT 1 FROM ledger_entries l
+           WHERE l.user_id=r.winner_user_id AND l.type='prize_pending' AND l.direction='credit'
+             AND l.reference = CONCAT('room-prize-', r.id)
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM ledger_entries s
+           WHERE s.type='prize_matured' AND s.reference = CONCAT('room-settle-', r.id)
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM credit_reviews cr
+           WHERE cr.source_type='room' AND cr.source_id=r.id AND cr.status='in_review'
+         )
+       ORDER BY r.id DESC LIMIT 30`
   )) as any[];
 
   const payouts = (await all(
@@ -76,10 +90,12 @@ export default async function AdminPage({
      WHERE r.status='open' ORDER BY r.id ASC LIMIT 50`
   ).catch(() => [])) as any[];
   const managedUsers = (await all(
-    `SELECT u.id, u.username, u.display_name, u.is_admin, u.is_restricted, u.created_at,
+    `SELECT u.id, u.username, u.display_name, u.avatar_key, u.is_admin, u.is_restricted, u.created_at,
             (SELECT COUNT(*) FROM game_room_players p JOIN game_rooms rm ON rm.id=p.room_id WHERE p.user_id=u.id AND rm.state='finished' AND rm.is_practice=0) AS matches
      FROM users u ORDER BY u.id DESC LIMIT 100`
   ).catch(() => [])) as any[];
+  const totalUsers =
+    (await get<{ n: number }>("SELECT COUNT(*)::int AS n FROM users").catch(() => null))?.n ?? managedUsers.length;
   const platformAd = (await get<any>("SELECT * FROM platform_ads ORDER BY id ASC LIMIT 1").catch(() => null)) as any;
   const settings = await getSettings();
   const vendors = await getVendors();
@@ -104,7 +120,7 @@ export default async function AdminPage({
   }
 
   const unpaidPayouts = payouts.filter((p) => p.status !== "paid").length;
-  const attentionTotal = pendingTournaments.length + openReports.length + heldCredits.length + unpaidPayouts;
+  const attentionTotal = pendingTournaments.length + openReports.length + heldCredits.length + unpaidPayouts + finishedRooms.length;
   const categories = [
     {
       slug: "overview",
@@ -228,84 +244,64 @@ export default async function AdminPage({
       {saved && (
         <AutoDismiss ms={3000} clearKeys={["saved"]}>
         <div role="status" className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
-          Saved{saved === "adjustment" ? " — ranking adjustment recorded with audit trail." : saved === "settings" ? " — site settings updated." : saved === "vendor" ? " — vendor directory updated." : saved === "credits" ? " — credits sent to the player." : saved === "ad" ? " — advertisement updated." : saved === "review" ? " — credit review updated." : saved === "approved" || saved === "rejected" ? " — tournament updated." : saved === "moderation" ? " — moderation action saved." : "."}
+          Saved{saved === "adjustment" ? " — ranking adjustment recorded with audit trail." : saved === "settings" ? " — site settings updated." : saved === "vendor" ? " — vendor directory updated." : saved === "credits" ? " — credits sent to the player." : saved === "ad" ? " — advertisement updated." : saved === "review" ? " — credit review updated." : saved === "approved" || saved === "rejected" ? " — tournament updated." : saved === "settle" ? " — match settled and payout queued." : saved === "results" ? " — tournament results recorded." : saved === "payout" ? " — payout marked paid." : saved === "moderation" ? " — moderation action saved." : "."}
         </div>
         </AutoDismiss>
       )}
 
-      <AdminNav categories={categories} currentLabel={currentCategory.label} attention={attentionTotal} />
+      <AdminNav categories={categories} currentLabel={currentCategory.label} currentHref={currentCategory.href} attention={attentionTotal} />
 
       <div className="min-w-0 space-y-6">
       {view === "overview" && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <section className="club-card p-5" aria-labelledby="overview-attention">
+          <section className="club-card p-5" aria-labelledby="overview-snapshot">
             <div className="club-rule mb-4 pb-3">
-              <h2 id="overview-attention" className="font-display text-[22px] leading-none text-[#F5F7FA]">Needs attention</h2>
-              <p className="mt-1 text-xs text-[#93A1B3]">Queues waiting for your decision, across every page.</p>
+              <h2 id="overview-snapshot" className="font-display text-[22px] leading-none text-[#F5F7FA]">Platform at a glance</h2>
+              <p className="mt-1 text-xs text-[#93A1B3]">Live totals from the player website.</p>
             </div>
-            <ul className="divide-y divide-white/[0.06]">
+            <div className="grid grid-cols-2 gap-2">
               {[
-                { href: "/admin/moderation#approvals", label: "Tournament approvals", value: pendingTournaments.length },
-                { href: "/admin/moderation#reports", label: "Player reports", value: openReports.length },
-                { href: "/admin/money#credit-review", label: "Credits in review", value: heldCredits.length },
-                { href: "/admin/money#payouts", label: "Payouts waiting", value: unpaidPayouts },
-                { href: "/admin/matches#matches", label: "Finished matches to settle", value: finishedRooms.length },
-              ].map((row) => (
-                <li key={row.href}>
-                  <a href={row.href} className="flex items-center justify-between gap-3 px-1 py-3 text-sm font-bold text-[#F5F7FA]/85 transition-colors hover:text-[#7FE3FF]">
-                    <span>{row.label}</span>
-                    <span className={`min-w-8 rounded-full px-2 py-0.5 text-center font-data text-xs font-black tabular-nums ${row.value > 0 ? "bg-[#2EC5FF] text-[#04222e]" : "bg-white/[0.07] text-[#93A1B3]"}`}>
-                      {row.value}
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="club-card p-5" aria-labelledby="overview-topup">
-            <div className="club-rule mb-4 pb-3">
-              <h2 id="overview-topup" className="font-display text-[22px] leading-none text-[#F5F7FA]">Quick vendor top-up</h2>
-              <p className="mt-1 text-xs text-[#93A1B3]">Credit a player after a verified vendor purchase clears.</p>
-            </div>
-            <form action={adminVendorCreditAction} className="grid gap-3">
-              <label className="block">
-                <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Player username</span>
-                <input required name="username" className="club-field" placeholder="exact username" autoComplete="off" autoCapitalize="off" maxLength={20} />
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block">
-                  <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Credits</span>
-                  <input required name="amount" type="number" min={1} max={1_000_000} step={1} className="club-field" placeholder="1000" />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Vendor / reference</span>
-                  <input name="note" className="club-field" placeholder="e.g. James · WhatsApp ref" maxLength={140} />
-                </label>
-              </div>
-              <button type="submit" className="club-matchpoint min-h-11 w-fit px-5 text-sm">Send credits</button>
-            </form>
-          </section>
-
-          <section className="club-card p-5 lg:col-span-2" aria-labelledby="overview-pages">
-            <div className="club-rule mb-4 pb-3">
-              <h2 id="overview-pages" className="font-display text-[22px] leading-none text-[#F5F7FA]">Control pages</h2>
-              <p className="mt-1 text-xs text-[#93A1B3]">Open a page from the hamburger menu at the top.</p>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {categories.filter((c) => c.slug !== "overview").map((c) => (
-                <a key={c.href} href={c.href} className="rounded-[10px] border border-white/10 bg-white/[0.03] px-4 py-3.5 transition-colors hover:border-[#2EC5FF]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]">
-                  <span className="flex items-center justify-between gap-2 text-sm font-extrabold text-[#F5F7FA]">
-                    <span>{c.label}</span>
-                    {c.count !== undefined && c.count > 0 && (
-                      <span className="min-w-6 rounded-full bg-[#2EC5FF] px-1.5 py-0.5 text-center font-data text-[11px] font-black tabular-nums text-[#04222e]">{c.count}</span>
-                    )}
-                  </span>
-                  <span className="mt-1 block text-xs text-[#93A1B3]">{c.blurb}</span>
+                { href: "/admin/moderation#users", label: "Players", value: totalUsers },
+                { href: "/admin/matches#lobbies", label: "Live rooms", value: openRooms.length },
+                { href: "/admin/matches#tournaments-settlement", label: "Tournaments running", value: tournaments.length },
+                { href: "/admin/money#vendors", label: "Vendor countries", value: vendors.length },
+              ].map((s) => (
+                <a key={s.label} href={s.href} className="group rounded-[10px] border border-white/10 bg-white/[0.03] px-4 py-3 transition-colors hover:border-[#2EC5FF]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]">
+                  <span className="block font-display text-[26px] font-extrabold leading-none tabular-nums text-[#F5F7FA] group-hover:text-[#7FE3FF]">{s.value}</span>
+                  <span className="mt-1.5 block text-[11px] font-bold text-[#93A1B3]">{s.label}</span>
                 </a>
               ))}
             </div>
           </section>
+
+          <section className="club-card p-5" aria-labelledby="overview-new">
+            <div className="club-rule mb-4 pb-3">
+              <h2 id="overview-new" className="font-display text-[22px] leading-none text-[#F5F7FA]">Newest accounts</h2>
+              <p className="mt-1 text-xs text-[#93A1B3]">The last five sign-ups on the player site.</p>
+            </div>
+            {managedUsers.length === 0 ? (
+              <p className="py-6 text-center text-sm text-[#93A1B3]">No accounts yet.</p>
+            ) : (
+              <ul className="divide-y divide-white/[0.06]">
+                {managedUsers.slice(0, 5).map((u) => (
+                  <li key={u.id} className="flex items-center gap-2.5 py-2.5">
+                    <PlayerAvatar avatarKey={u.avatar_key} userId={Number(u.id)} label={`${u.display_name || u.username} avatar`} size={30} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold text-[#F5F7FA]">{u.display_name || `@${u.username}`}</span>
+                      <span className="block truncate text-xs text-[#93A1B3]">@{u.username}</span>
+                    </span>
+                    <span className="shrink-0 text-xs tabular-nums text-[#93A1B3]">
+                      {new Date(u.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <a href="/admin/moderation#users" className="mt-3 inline-flex text-xs font-bold text-[#7FE3FF] underline decoration-2 underline-offset-2 hover:opacity-80">
+              Manage all users
+            </a>
+          </section>
+
         </div>
       )}
 
