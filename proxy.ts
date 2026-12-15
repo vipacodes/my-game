@@ -63,12 +63,19 @@ export function proxy(req: NextRequest) {
   const host = (req.headers.get("host") ?? "").toLowerCase().split(":")[0];
 
   if (isAdminHost(host)) {
-    if (
-      pathname === "/admin" ||
-      pathname.startsWith("/admin/") ||
-      pathname === "/login" ||
-      pathname === "/forgot-password"
-    ) {
+    // Sign-in pages are public; the control panel itself still requires a
+    // session before rendering so signed-out visitors get a clean 307 instead
+    // of a streamed shell that has to redirect in the browser.
+    if (pathname === "/login" || pathname === "/forgot-password") {
+      return NextResponse.next();
+    }
+    if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+      if (!req.cookies.get("sid")?.value) {
+        const url = req.nextUrl.clone();
+        url.pathname = "/login";
+        url.search = `?error=${encodeURIComponent(MESSAGES["/admin"])}`;
+        return NextResponse.redirect(url);
+      }
       return NextResponse.next();
     }
     const url = req.nextUrl.clone();
