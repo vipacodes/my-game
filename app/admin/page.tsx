@@ -38,6 +38,8 @@ export default async function AdminPage({
   const sp = await searchParams;
   const error = sp.error ? String(sp.error) : null;
   const saved = sp.saved ? String(sp.saved) : null;
+  const rawView = typeof sp.view === "string" ? sp.view : "overview";
+  const view = ["overview", "site", "money", "moderation", "matches", "rankings"].includes(rawView) ? rawView : "overview";
 
   const tournaments = (await all(
     `SELECT t.*, u.id AS host_id, u.avatar_key AS host_avatar_key, u.username AS host FROM tournaments t JOIN users u ON u.id=t.host_id
@@ -102,28 +104,81 @@ export default async function AdminPage({
   }
 
   const unpaidPayouts = payouts.filter((p) => p.status !== "paid").length;
-  const navLinks: { href: string; label: string; count?: number }[] = [
-    { href: "#site-settings", label: "Site settings" },
-    { href: "#vendors", label: "Credit vendors" },
-    { href: "#approvals", label: "Tournament approvals", count: pendingTournaments.length },
-    { href: "#reports", label: "Player reports", count: openReports.length },
-    { href: "#credit-review", label: "Credits in review", count: heldCredits.length },
-    { href: "#users", label: "Users" },
-    { href: "#topups", label: "Vendor top-ups" },
-    { href: "#advertisement", label: "Advertisement" },
-    { href: "#matches", label: "Finished matches", count: finishedRooms.length },
-    { href: "#tournaments-settlement", label: "Tournaments", count: tournaments.length },
-    { href: "#payouts", label: "Payout queue", count: unpaidPayouts },
-    ...(openRooms.length > 0 ? [{ href: "#lobbies", label: "Live lobbies", count: openRooms.length }] : []),
-    { href: "#slides", label: "Homepage slides" },
-    { href: "#rankings", label: "Rankings" },
-    { href: "#quiz-bank", label: "Quiz bank" },
+  const attentionTotal = pendingTournaments.length + openReports.length + heldCredits.length + unpaidPayouts;
+  const categories = [
+    {
+      slug: "overview",
+      href: "/admin",
+      label: "Overview",
+      blurb: "Status, queues and quick top-up",
+      count: attentionTotal,
+      children: [],
+    },
+    {
+      slug: "site",
+      href: "/admin/site",
+      label: "Site & content",
+      blurb: "Text, numbers, ads and slides",
+      children: [
+        { href: "/admin/site#site-settings", label: "Site settings" },
+        { href: "/admin/site#advertisement", label: "Advertisement" },
+        { href: "/admin/site#slides", label: "Homepage slides" },
+      ],
+    },
+    {
+      slug: "money",
+      href: "/admin/money",
+      label: "Money & vendors",
+      blurb: "Vendors, top-ups, held credits and payouts",
+      count: heldCredits.length + unpaidPayouts,
+      children: [
+        { href: "/admin/money#vendors", label: "Credit vendors" },
+        { href: "/admin/money#credit-review", label: "Credits in review", count: heldCredits.length },
+        { href: "/admin/money#topups", label: "Vendor top-ups" },
+        { href: "/admin/money#payouts", label: "Payout queue", count: unpaidPayouts },
+      ],
+    },
+    {
+      slug: "moderation",
+      href: "/admin/moderation",
+      label: "Moderation",
+      blurb: "Approvals, reports and users",
+      count: pendingTournaments.length + openReports.length,
+      children: [
+        { href: "/admin/moderation#approvals", label: "Tournament approvals", count: pendingTournaments.length },
+        { href: "/admin/moderation#reports", label: "Player reports", count: openReports.length },
+        { href: "/admin/moderation#users", label: "Users" },
+      ],
+    },
+    {
+      slug: "matches",
+      href: "/admin/matches",
+      label: "Matches",
+      blurb: "Settlement and live lobbies",
+      count: finishedRooms.length + tournaments.length + openRooms.length,
+      children: [
+        { href: "/admin/matches#matches", label: "Finished matches", count: finishedRooms.length },
+        { href: "/admin/matches#tournaments-settlement", label: "Tournaments", count: tournaments.length },
+        ...(openRooms.length > 0 ? [{ href: "/admin/matches#lobbies", label: "Live lobbies", count: openRooms.length }] : []),
+      ],
+    },
+    {
+      slug: "rankings",
+      href: "/admin/rankings",
+      label: "Rankings & quiz",
+      blurb: "Global rankings and question bank",
+      children: [
+        { href: "/admin/rankings#rankings", label: "Global rankings" },
+        { href: "/admin/rankings#quiz-bank", label: "Quiz bank" },
+      ],
+    },
   ];
+  const currentCategory = categories.find((c) => c.slug === view) ?? categories[0];
   const statCards = [
-    { href: "#approvals", label: "Awaiting approval", value: pendingTournaments.length },
-    { href: "#reports", label: "Open reports", value: openReports.length },
-    { href: "#credit-review", label: "Credits in review", value: heldCredits.length },
-    { href: "#payouts", label: "Payouts waiting", value: unpaidPayouts },
+    { href: "/admin/moderation#approvals", label: "Awaiting approval", value: pendingTournaments.length },
+    { href: "/admin/moderation#reports", label: "Open reports", value: openReports.length },
+    { href: "/admin/money#credit-review", label: "Credits in review", value: heldCredits.length },
+    { href: "/admin/money#payouts", label: "Payouts waiting", value: unpaidPayouts },
   ];
 
   return (
@@ -134,11 +189,12 @@ export default async function AdminPage({
           <div className="min-w-0">
             <p className="text-[11px] font-black uppercase tracking-[0.22em] text-[#7FE3FF]">Operations · Owner only</p>
             <h1 className="mt-2 font-display text-[42px] font-extrabold italic leading-none text-[#F5F7FA] sm:text-[54px]">
-              Platform control
+              {view === "overview" ? "Platform control" : currentCategory.label}
             </h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#F5F7FA]/65">
-              Run the player website from here: site text and numbers, vendors, credits, tournaments and moderation.
-              Commission figures stay private and never appear on public pages.
+              {view === "overview"
+                ? "Run the player website from here: site text and numbers, vendors, credits, tournaments and moderation. Commission figures stay private and never appear on public pages."
+                : `${currentCategory.blurb}. Commission figures stay private and never appear on public pages.`}
             </p>
           </div>
           <div className="flex items-center gap-3 rounded-[10px] border border-white/10 bg-white/[0.04] px-3.5 py-2.5">
@@ -149,6 +205,7 @@ export default async function AdminPage({
             </span>
           </div>
         </div>
+        {view === "overview" && (
         <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {statCards.map((s) => (
             <a
@@ -161,6 +218,7 @@ export default async function AdminPage({
             </a>
           ))}
         </div>
+        )}
       </div>
 
       {error && (
@@ -170,20 +228,92 @@ export default async function AdminPage({
       {saved && (
         <AutoDismiss ms={3000} clearKeys={["saved"]}>
         <div role="status" className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
-          Saved{saved === "adjustment" ? " — ranking adjustment recorded with audit trail." : saved === "settings" ? " — site settings updated." : saved === "vendor" ? " — vendor directory updated." : saved === "credits" ? " — credits sent to the player." : saved === "ad" ? " — advertisement updated." : "."}
+          Saved{saved === "adjustment" ? " — ranking adjustment recorded with audit trail." : saved === "settings" ? " — site settings updated." : saved === "vendor" ? " — vendor directory updated." : saved === "credits" ? " — credits sent to the player." : saved === "ad" ? " — advertisement updated." : saved === "review" ? " — credit review updated." : saved === "approved" || saved === "rejected" ? " — tournament updated." : saved === "moderation" ? " — moderation action saved." : "."}
         </div>
         </AutoDismiss>
       )}
 
-      <AdminNav
-        links={navLinks}
-        attention={pendingTournaments.length + openReports.length + heldCredits.length + unpaidPayouts}
-      />
+      <AdminNav categories={categories} currentLabel={currentCategory.label} attention={attentionTotal} />
 
       <div className="min-w-0 space-y-6">
-      <SettingsPanel settings={settings} action={adminSaveSettingsAction} />
-      <VendorsPanel vendors={vendors} saveAction={adminSaveVendorAction} deleteAction={adminDeleteVendorAction} />
+      {view === "overview" && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <section className="club-card p-5" aria-labelledby="overview-attention">
+            <div className="club-rule mb-4 pb-3">
+              <h2 id="overview-attention" className="font-display text-[22px] leading-none text-[#F5F7FA]">Needs attention</h2>
+              <p className="mt-1 text-xs text-[#93A1B3]">Queues waiting for your decision, across every page.</p>
+            </div>
+            <ul className="divide-y divide-white/[0.06]">
+              {[
+                { href: "/admin/moderation#approvals", label: "Tournament approvals", value: pendingTournaments.length },
+                { href: "/admin/moderation#reports", label: "Player reports", value: openReports.length },
+                { href: "/admin/money#credit-review", label: "Credits in review", value: heldCredits.length },
+                { href: "/admin/money#payouts", label: "Payouts waiting", value: unpaidPayouts },
+                { href: "/admin/matches#matches", label: "Finished matches to settle", value: finishedRooms.length },
+              ].map((row) => (
+                <li key={row.href}>
+                  <a href={row.href} className="flex items-center justify-between gap-3 px-1 py-3 text-sm font-bold text-[#F5F7FA]/85 transition-colors hover:text-[#7FE3FF]">
+                    <span>{row.label}</span>
+                    <span className={`min-w-8 rounded-full px-2 py-0.5 text-center font-data text-xs font-black tabular-nums ${row.value > 0 ? "bg-[#2EC5FF] text-[#04222e]" : "bg-white/[0.07] text-[#93A1B3]"}`}>
+                      {row.value}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
 
+          <section className="club-card p-5" aria-labelledby="overview-topup">
+            <div className="club-rule mb-4 pb-3">
+              <h2 id="overview-topup" className="font-display text-[22px] leading-none text-[#F5F7FA]">Quick vendor top-up</h2>
+              <p className="mt-1 text-xs text-[#93A1B3]">Credit a player after a verified vendor purchase clears.</p>
+            </div>
+            <form action={adminVendorCreditAction} className="grid gap-3">
+              <label className="block">
+                <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Player username</span>
+                <input required name="username" className="club-field" placeholder="exact username" autoComplete="off" autoCapitalize="off" maxLength={20} />
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Credits</span>
+                  <input required name="amount" type="number" min={1} max={1_000_000} step={1} className="club-field" placeholder="1000" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-bold text-[#93A1B3]">Vendor / reference</span>
+                  <input name="note" className="club-field" placeholder="e.g. James · WhatsApp ref" maxLength={140} />
+                </label>
+              </div>
+              <button type="submit" className="club-matchpoint min-h-11 w-fit px-5 text-sm">Send credits</button>
+            </form>
+          </section>
+
+          <section className="club-card p-5 lg:col-span-2" aria-labelledby="overview-pages">
+            <div className="club-rule mb-4 pb-3">
+              <h2 id="overview-pages" className="font-display text-[22px] leading-none text-[#F5F7FA]">Control pages</h2>
+              <p className="mt-1 text-xs text-[#93A1B3]">Open a page from the hamburger menu at the top.</p>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {categories.filter((c) => c.slug !== "overview").map((c) => (
+                <a key={c.href} href={c.href} className="rounded-[10px] border border-white/10 bg-white/[0.03] px-4 py-3.5 transition-colors hover:border-[#2EC5FF]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]">
+                  <span className="flex items-center justify-between gap-2 text-sm font-extrabold text-[#F5F7FA]">
+                    <span>{c.label}</span>
+                    {c.count !== undefined && c.count > 0 && (
+                      <span className="min-w-6 rounded-full bg-[#2EC5FF] px-1.5 py-0.5 text-center font-data text-[11px] font-black tabular-nums text-[#04222e]">{c.count}</span>
+                    )}
+                  </span>
+                  <span className="mt-1 block text-xs text-[#93A1B3]">{c.blurb}</span>
+                </a>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {view === "site" && <SettingsPanel settings={settings} action={adminSaveSettingsAction} />}
+      {view === "money" && <VendorsPanel vendors={vendors} saveAction={adminSaveVendorAction} deleteAction={adminDeleteVendorAction} />}
+
+      {view === "moderation" && (
+      <>
       {/* Tournament verification queue */}
       <section id="approvals" className="club-card scroll-mt-40 overflow-hidden">
         <div className="club-rule px-5 py-4">
@@ -220,7 +350,11 @@ export default async function AdminPage({
           </ul>
         )}
       </section>
+      </>
+      )}
 
+      {view === "moderation" && (
+      <>
       {/* Moderation: reports */}
       <section id="reports" className="club-card scroll-mt-40 overflow-hidden">
         <div className="club-rule px-5 py-4">
@@ -263,7 +397,11 @@ export default async function AdminPage({
           </ul>
         )}
       </section>
+      </>
+      )}
 
+      {view === "money" && (
+      <>
       {/* Credits held for review — admin-only release/reject */}
       <section id="credit-review" className="club-card scroll-mt-40 overflow-hidden">
         <div className="club-rule px-5 py-4">
@@ -311,7 +449,11 @@ export default async function AdminPage({
           </ul>
         )}
       </section>
+      </>
+      )}
 
+      {view === "moderation" && (
+      <>
       {/* User management */}
       <section id="users" className="club-card scroll-mt-40 overflow-hidden">
         <div className="club-rule px-5 py-4">
@@ -346,7 +488,11 @@ export default async function AdminPage({
           ))}
         </ul>
       </section>
+      </>
+      )}
 
+      {view === "money" && (
+      <>
       {/* Vendor top-ups */}
       <section id="topups" className="club-card scroll-mt-40 p-5">
         <div className="club-rule mb-4 pb-3">
@@ -376,7 +522,11 @@ export default async function AdminPage({
           </div>
         </form>
       </section>
+      </>
+      )}
 
+      {view === "site" && (
+      <>
       {/* Homepage advertisement slot */}
       <section id="advertisement" className="club-card scroll-mt-40 p-5">
         <div className="club-rule mb-4 pb-3">
@@ -416,7 +566,11 @@ export default async function AdminPage({
           <button type="submit" className="club-solid w-fit px-4 py-2 text-sm">Save advertisement</button>
         </form>
       </section>
+      </>
+      )}
 
+      {view === "matches" && (
+      <>
       {/* Game room settlement */}
       <section id="matches" className="club-card scroll-mt-40 overflow-hidden">
         <div className="club-rule px-5 py-4">
@@ -461,7 +615,11 @@ export default async function AdminPage({
           </ul>
         )}
       </section>
+      </>
+      )}
 
+      {view === "matches" && (
+      <>
       {/* Tournament settlement */}
       <section id="tournaments-settlement" className="club-card scroll-mt-40 overflow-hidden">
         <div className="club-rule px-5 py-4">
@@ -504,7 +662,11 @@ export default async function AdminPage({
           </ul>
         )}
       </section>
+      </>
+      )}
 
+      {view === "money" && (
+      <>
       {/* Payout queue */}
       <section id="payouts" className="club-card scroll-mt-40 overflow-hidden">
         <div className="club-rule px-5 py-4">
@@ -538,8 +700,10 @@ export default async function AdminPage({
           </ul>
         )}
       </section>
+      </>
+      )}
 
-      {openRooms.length > 0 && (
+      {view === "matches" && openRooms.length > 0 && (
         <section id="lobbies" className="club-card scroll-mt-40 p-5">
           <h2 className="mb-3 font-display text-[22px] leading-none text-[#F5F7FA]">
             Live lobbies ({openRooms.length})
@@ -554,6 +718,8 @@ export default async function AdminPage({
         </section>
       )}
 
+      {view === "site" && (
+      <>
       {/* Homepage promo slides */}
       <section id="slides" className="club-card scroll-mt-40 p-5">
         <div className="club-rule mb-4 pb-3">
@@ -564,7 +730,11 @@ export default async function AdminPage({
         </div>
         <SlidesManager />
       </section>
+      </>
+      )}
 
+      {view === "rankings" && (
+      <>
       {/* Leaderboard inspection + audited adjustments */}
       <section id="rankings" className="club-card scroll-mt-40 overflow-hidden">
         <div className="club-rule px-5 py-4">
@@ -627,10 +797,14 @@ export default async function AdminPage({
           )}
         </div>
       </section>
+      </>
+      )}
 
+      {view === "rankings" && (
       <div id="quiz-bank" className="scroll-mt-40">
         <QuizBankManager />
       </div>
+      )}
       </div>
     </div>
   );

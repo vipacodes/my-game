@@ -2,21 +2,35 @@
 
 import { useEffect, useState } from "react";
 
-export interface AdminNavLink {
+export interface AdminNavSubLink {
   href: string;
   label: string;
   count?: number;
 }
 
-const OVERVIEW: AdminNavLink = { href: "#top", label: "Overview" };
+export interface AdminNavCategory {
+  href: string;
+  label: string;
+  blurb?: string;
+  count?: number;
+  children?: AdminNavSubLink[];
+}
 
 /**
- * Admin section navigation: a sticky toolbar with a hamburger button that
- * opens a drawer listing every control-panel section (with waiting counts).
+ * Admin category navigation: a sticky toolbar with a hamburger button that
+ * opens a drawer listing the control-panel pages (categories) and the
+ * useful sections inside each page.
  */
-export function AdminNav({ links, attention }: { links: AdminNavLink[]; attention: number }) {
+export function AdminNav({
+  categories,
+  currentLabel,
+  attention,
+}: {
+  categories: AdminNavCategory[];
+  currentLabel: string;
+  attention: number;
+}) {
   const [open, setOpen] = useState(false);
-  const allLinks = [OVERVIEW, ...links];
 
   useEffect(() => {
     if (!open) return;
@@ -40,20 +54,21 @@ export function AdminNav({ links, attention }: { links: AdminNavLink[]; attentio
           onClick={() => setOpen(true)}
           aria-expanded={open}
           aria-controls="admin-drawer"
-          aria-label="Open admin sections menu"
+          aria-label="Open admin pages menu"
           className="flex min-h-10 items-center gap-2.5 rounded-[8px] border border-white/15 bg-white/[0.04] px-3 text-sm font-bold text-[#F5F7FA] transition-colors hover:border-[#2EC5FF]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
         >
           <svg viewBox="0 0 24 24" className="h-5 w-5 text-[#2EC5FF]" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
             <path d="M4 7h16M4 12h16M4 17h16" />
           </svg>
-          All sections
+          Pages
           {attention > 0 && (
             <span className="min-w-6 rounded-full bg-rose-400 px-1.5 py-0.5 text-center font-data text-[11px] font-black tabular-nums text-[#2a060d]">
               {attention}
             </span>
           )}
         </button>
-        <span className="ml-auto hidden text-xs font-bold text-[#93A1B3] sm:inline">
+        <span className="truncate text-sm font-bold text-[#F5F7FA]/85">{currentLabel}</span>
+        <span className="ml-auto hidden shrink-0 text-xs font-bold text-[#93A1B3] sm:inline">
           {attention > 0 ? `${attention} item${attention === 1 ? "" : "s"} waiting for you` : "All clear — nothing waiting"}
         </span>
       </div>
@@ -62,7 +77,7 @@ export function AdminNav({ links, attention }: { links: AdminNavLink[]; attentio
         <>
           <button
             type="button"
-            aria-label="Close admin sections menu"
+            aria-label="Close admin pages menu"
             onClick={() => setOpen(false)}
             className="fixed inset-0 z-30 cursor-default bg-black/65 backdrop-blur-[2px]"
           />
@@ -70,8 +85,8 @@ export function AdminNav({ links, attention }: { links: AdminNavLink[]; attentio
             id="admin-drawer"
             role="dialog"
             aria-modal="true"
-            aria-label="Admin sections"
-            className="club-enter fixed inset-y-0 left-0 z-40 flex w-[300px] max-w-[86vw] flex-col border-r border-white/12 bg-[#0D141D] shadow-2xl"
+            aria-label="Admin pages"
+            className="club-enter fixed inset-y-0 left-0 z-40 flex w-[320px] max-w-[88vw] flex-col border-r border-white/12 bg-[#0D141D] shadow-2xl"
           >
             <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3.5">
               <div>
@@ -90,21 +105,43 @@ export function AdminNav({ links, attention }: { links: AdminNavLink[]; attentio
               </button>
             </div>
 
-            <nav aria-label="Admin sections" className="flex-1 space-y-1 overflow-y-auto p-3">
-              {allLinks.map((link) => (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  onClick={() => setOpen(false)}
-                  className="flex items-center justify-between gap-3 rounded-[8px] px-3 py-2.5 text-sm font-bold text-[#F5F7FA]/85 transition-colors hover:bg-white/[0.06] hover:text-[#F5F7FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
-                >
-                  <span>{link.label}</span>
-                  {link.count !== undefined && link.count > 0 && (
-                    <span className="min-w-6 rounded-full bg-[#2EC5FF] px-1.5 py-0.5 text-center font-data text-[11px] font-black tabular-nums text-[#04222e]">
-                      {link.count}
-                    </span>
+            <nav aria-label="Admin pages" className="flex-1 overflow-y-auto p-3">
+              {categories.map((cat) => (
+                <div key={cat.href} className="mb-3 last:mb-0">
+                  <a
+                    href={cat.href}
+                    onClick={() => setOpen(false)}
+                    className="flex items-center justify-between gap-3 rounded-[8px] px-3 py-2.5 text-[15px] font-extrabold text-[#F5F7FA] transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
+                  >
+                    <span>{cat.label}</span>
+                    {cat.count !== undefined && cat.count > 0 && (
+                      <span className="min-w-6 rounded-full bg-rose-400 px-1.5 py-0.5 text-center font-data text-[11px] font-black tabular-nums text-[#2a060d]">
+                        {cat.count}
+                      </span>
+                    )}
+                  </a>
+                  {cat.blurb && <p className="px-3 pb-1 text-[11px] leading-snug text-[#93A1B3]">{cat.blurb}</p>}
+                  {cat.children && cat.children.length > 0 && (
+                    <ul className="ml-3 space-y-0.5 border-l border-white/10 pl-2">
+                      {cat.children.map((sub) => (
+                        <li key={sub.href}>
+                          <a
+                            href={sub.href}
+                            onClick={() => setOpen(false)}
+                            className="flex items-center justify-between gap-3 rounded-[6px] px-2.5 py-1.5 text-[13px] font-semibold text-[#F5F7FA]/70 transition-colors hover:bg-white/[0.05] hover:text-[#F5F7FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
+                          >
+                            <span>{sub.label}</span>
+                            {sub.count !== undefined && sub.count > 0 && (
+                              <span className="min-w-6 rounded-full bg-[#2EC5FF] px-1.5 py-0.5 text-center font-data text-[11px] font-black tabular-nums text-[#04222e]">
+                                {sub.count}
+                              </span>
+                            )}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
                   )}
-                </a>
+                </div>
               ))}
             </nav>
 

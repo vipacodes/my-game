@@ -163,13 +163,13 @@ export async function adminApproveTournamentAction(formData: FormData) {
     await engine.notify(Number(t.host_id), "tournament_approved", `"${t.title}" was approved and is now open for registration.`);
   } catch (e: any) {
     if (isRedirect(e)) throw e;
-    redirect(`/admin?error=${encodeURIComponent(e?.message || "Approval failed")}`);
+    redirect(`/admin/moderation?error=${encodeURIComponent(e?.message || "Approval failed")}`);
     return;
   }
   revalidatePath("/admin");
   revalidatePath("/tournaments");
   revalidatePath(`/tournaments/${tid}`);
-  redirect("/admin?saved=approved");
+  redirect("/admin/moderation?saved=approved");
 }
 
 /** Platform-owner verification: reject a pending player-hosted tournament. */
@@ -184,13 +184,13 @@ export async function adminRejectTournamentAction(formData: FormData) {
     await engine.notify(Number(t.host_id), "tournament_rejected", `"${t.title}" was not approved by the platform team. You can create a new event any time.`);
   } catch (e: any) {
     if (isRedirect(e)) throw e;
-    redirect(`/admin?error=${encodeURIComponent(e?.message || "Rejection failed")}`);
+    redirect(`/admin/moderation?error=${encodeURIComponent(e?.message || "Rejection failed")}`);
     return;
   }
   revalidatePath("/admin");
   revalidatePath("/tournaments");
   revalidatePath(`/tournaments/${tid}`);
-  redirect("/admin?saved=rejected");
+  redirect("/admin/moderation?saved=rejected");
 }
 
 export async function registerAction(formData: FormData) {
@@ -358,11 +358,11 @@ export async function adminSettleRoomAction(formData: FormData) {
     await runtime.settleRoomPrize(roomId);
   } catch (e: any) {
     if (isRedirect(e)) throw e;
-    redirect(`/admin?error=${encodeURIComponent(e?.message || "Settle failed")}`);
+    redirect(`/admin/matches?error=${encodeURIComponent(e?.message || "Settle failed")}`);
     return;
   }
   revalidatePath("/admin");
-  redirect("/admin");
+  redirect("/admin/matches?saved=settle");
 }
 
 /**
@@ -392,13 +392,13 @@ export async function adminAdjustPointsAction(formData: FormData) {
     );
   } catch (e: any) {
     if (isRedirect(e)) throw e;
-    redirect(`/admin?error=${encodeURIComponent(e?.message || "Adjustment failed")}`);
+    redirect(`/admin/rankings?error=${encodeURIComponent(e?.message || "Adjustment failed")}`);
     return;
   }
   revalidatePath("/admin");
   revalidatePath("/leaderboard");
   revalidatePath("/");
-  redirect("/admin?saved=adjustment");
+  redirect("/admin/rankings?saved=adjustment");
 }
 
 /**
@@ -430,12 +430,12 @@ export async function adminVendorCreditAction(formData: FormData) {
     await engine.notify(Number(target.id), "credits", `${amount.toLocaleString()} credits added to your wallet.`);
   } catch (e: any) {
     if (isRedirect(e)) throw e;
-    redirect(`/admin?error=${encodeURIComponent(e?.message || "Top-up failed")}`);
+    redirect(`/admin/money?error=${encodeURIComponent(e?.message || "Top-up failed")}`);
     return;
   }
   revalidatePath("/admin");
   revalidatePath("/wallet");
-  redirect("/admin?saved=credits");
+  redirect("/admin/money?saved=credits");
 }
 
 async function adminOnlyRedirect(): Promise<string> {
@@ -460,11 +460,11 @@ export async function adminFinalize(formData: FormData) {
     await engine.finalizeTournament(tid);
   } catch (e: any) {
     if (isRedirect(e)) throw e;
-    redirect(`/admin?error=${encodeURIComponent(e.message || "Finalize failed")}`);
+    redirect(`/admin/matches?error=${encodeURIComponent(e.message || "Finalize failed")}`);
     return;
   }
   revalidatePath("/admin");
-  redirect("/admin");
+  redirect("/admin/matches?saved=results");
 }
 
 export async function adminSettle(formData: FormData) {
@@ -474,18 +474,18 @@ export async function adminSettle(formData: FormData) {
     await engine.settleTournament(tid);
   } catch (e: any) {
     if (isRedirect(e)) throw e;
-    redirect(`/admin?error=${encodeURIComponent(e.message || "Settle failed")}`);
+    redirect(`/admin/matches?error=${encodeURIComponent(e.message || "Settle failed")}`);
     return;
   }
   revalidatePath("/admin");
-  redirect("/admin");
+  redirect("/admin/matches?saved=settle");
 }
 
 export async function adminMarkPaid(formData: FormData) {
   await requireAdmin();
   await engine.markPaid(Number(formData.get("payout_id")));
   revalidatePath("/admin");
-  redirect("/admin");
+  redirect("/admin/money?saved=payout");
 }
 
 /** Self-service account deletion: wipes the user and all their data from Supabase. */
@@ -564,12 +564,12 @@ export async function adminRestrictUserAction(formData: FormData) {
     }
   } catch (e: any) {
     if (isRedirect(e)) throw e;
-    redirect(`/admin?error=${encodeURIComponent(e?.message || "Restriction failed")}`);
+    redirect(`/admin/moderation?error=${encodeURIComponent(e?.message || "Restriction failed")}`);
     return;
   }
   revalidatePath("/admin");
   revalidatePath("/leaderboard");
-  redirect("/admin?saved=moderation");
+  redirect("/admin/moderation?saved=moderation");
 }
 
 /** Admin: dismiss a report without action. */
@@ -581,7 +581,7 @@ export async function adminDismissReportAction(formData: FormData) {
     reportId,
   ]);
   revalidatePath("/admin");
-  redirect("/admin?saved=moderation");
+  redirect("/admin/moderation?saved=moderation");
 }
 
 /** Admin: delete a reported account entirely (same wipe as self-deletion). */
@@ -604,13 +604,13 @@ export async function adminDeleteUserAction(formData: FormData) {
     }
   } catch (e: any) {
     if (isRedirect(e)) throw e;
-    redirect(`/admin?error=${encodeURIComponent(e?.message || "Deletion failed")}`);
+    redirect(`/admin/moderation?error=${encodeURIComponent(e?.message || "Deletion failed")}`);
     return;
   }
   revalidatePath("/admin");
   revalidatePath("/leaderboard");
   revalidatePath("/");
-  redirect("/admin?saved=moderation");
+  redirect("/admin/moderation?saved=moderation");
 }
 
 /**
@@ -818,12 +818,12 @@ export async function adminCreditReviewAction(formData: FormData) {
     await engine.reviewCreditDecision(reviewId, Number(admin.id), decision);
   } catch (e: any) {
     if (isRedirect(e)) throw e;
-    redirect(`/admin?error=${encodeURIComponent(e?.message || "Review decision failed")}`);
+    redirect(`/admin/money?error=${encodeURIComponent(e?.message || "Review decision failed")}`);
     return;
   }
   revalidatePath("/admin");
   revalidatePath("/wallet");
-  redirect("/admin?saved=review");
+  redirect("/admin/money?saved=review");
 }
 
 /** Password recovery step 1: email a fresh 6-digit code (10-minute expiry). */
@@ -891,11 +891,11 @@ export async function adminSaveAdAction(formData: FormData) {
   const file = formData.get("image_file");
   if (file instanceof File && file.size > 0) {
     if (!file.type.startsWith("image/")) {
-      redirect("/admin?error=" + encodeURIComponent("Advertisement media must be an image file."));
+      redirect("/admin/site?error=" + encodeURIComponent("Advertisement media must be an image file."));
       return;
     }
     if (file.size > 1_500_000) {
-      redirect("/admin?error=" + encodeURIComponent("Advertisement image must be 1.5 MB or smaller."));
+      redirect("/admin/site?error=" + encodeURIComponent("Advertisement image must be 1.5 MB or smaller."));
       return;
     }
     const buf = Buffer.from(await file.arrayBuffer());
@@ -905,7 +905,7 @@ export async function adminSaveAdAction(formData: FormData) {
   const ctaHref = String(formData.get("cta_href") || "").trim().slice(0, 400);
   const isActive = formData.get("is_active") ? 1 : 0;
   if (ctaHref && !ctaHref.startsWith("/") && !ctaHref.startsWith("https://") && !ctaHref.startsWith("mailto:")) {
-    redirect("/admin?error=" + encodeURIComponent("Ad link must be a site path, https URL, or mailto."));
+    redirect("/admin/site?error=" + encodeURIComponent("Ad link must be a site path, https URL, or mailto."));
     return;
   }
   const existing = await get<any>("SELECT id FROM platform_ads ORDER BY id ASC LIMIT 1");
@@ -922,7 +922,7 @@ export async function adminSaveAdAction(formData: FormData) {
   }
   revalidatePath("/admin");
   revalidatePath("/");
-  redirect("/admin?saved=ad");
+  redirect("/admin/site?saved=ad");
 }
 
 /** Admin control panel: save owner-editable site copy, numbers and switches. */
@@ -942,7 +942,7 @@ export async function adminSaveSettingsAction(formData: FormData) {
     if (!result.ok) throw new Error(result.error || "Could not save site settings.");
   } catch (e: any) {
     if (isRedirect(e)) throw e;
-    redirect(`/admin?error=${encodeURIComponent(e?.message || "Could not save site settings.")}`);
+    redirect(`/admin/site?error=${encodeURIComponent(e?.message || "Could not save site settings.")}`);
     return;
   }
   revalidatePath("/admin");
@@ -950,7 +950,7 @@ export async function adminSaveSettingsAction(formData: FormData) {
   revalidatePath("/games");
   revalidatePath("/practice");
   revalidatePath("/wallet/deposit");
-  redirect("/admin?saved=settings");
+  redirect("/admin/site?saved=settings");
 }
 
 /** Admin control panel: create or update the verified vendor for a country. */
@@ -960,7 +960,7 @@ export async function adminSaveVendorAction(formData: FormData) {
   for (const [key, value] of formData.entries()) raw[key] = value;
   const validated = validateVendorInput(raw);
   if (!validated.ok) {
-    redirect(`/admin?error=${encodeURIComponent(validated.error)}`);
+    redirect(`/admin/money?error=${encodeURIComponent(validated.error)}`);
     return;
   }
   try {
@@ -969,12 +969,12 @@ export async function adminSaveVendorAction(formData: FormData) {
     if (previous && previous !== validated.data.country) await deleteVendor(previous);
   } catch (e: any) {
     if (isRedirect(e)) throw e;
-    redirect(`/admin?error=${encodeURIComponent(e?.message || "Could not save vendor.")}`);
+    redirect(`/admin/money?error=${encodeURIComponent(e?.message || "Could not save vendor.")}`);
     return;
   }
   revalidatePath("/admin");
   revalidatePath("/wallet/deposit");
-  redirect("/admin?saved=vendor");
+  redirect("/admin/money?saved=vendor");
 }
 
 /** Admin control panel: remove a vendor; their region returns to coming soon. */
@@ -985,10 +985,10 @@ export async function adminDeleteVendorAction(formData: FormData) {
     await deleteVendor(country);
   } catch (e: any) {
     if (isRedirect(e)) throw e;
-    redirect(`/admin?error=${encodeURIComponent(e?.message || "Could not remove vendor.")}`);
+    redirect(`/admin/money?error=${encodeURIComponent(e?.message || "Could not remove vendor.")}`);
     return;
   }
   revalidatePath("/admin");
   revalidatePath("/wallet/deposit");
-  redirect("/admin?saved=vendor");
+  redirect("/admin/money?saved=vendor");
 }

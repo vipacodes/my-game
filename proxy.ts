@@ -80,6 +80,8 @@ export function proxy(req: NextRequest) {
   // Player host: the control panel lives on its own project/domain.
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     const target = new URL(ADMIN_URL);
+    const rest = pathname.slice("/admin".length);
+    if (rest) target.pathname = `${target.pathname.replace(/\/$/, "")}${rest}`;
     target.search = req.nextUrl.search;
     return NextResponse.redirect(target);
   }
