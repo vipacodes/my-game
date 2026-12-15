@@ -87,10 +87,17 @@ async function wallet(uid: number) {
 async function main() {
 const cluster = await startCluster();
 try {
-const users = (await all("SELECT id, username FROM users ORDER BY id")) as any[];
-const HOST = Number(users[0].id); // admin_kola
-const P1 = Number(users[1].id); // tunde_pro
-const P2 = Number(users[2].id); // chi_golden
+await all("SELECT 1"); // boots the schema on the throwaway cluster
+for (const name of ["rt_host", "rt_p1", "rt_p2"]) {
+  await run(
+    "INSERT INTO users (username, email, password_hash, display_name) VALUES ($1,$2,$3,$1) ON CONFLICT (username) DO NOTHING",
+    [name, `${name}@test.local`, "test-only"]
+  );
+}
+const users = (await all("SELECT id, username FROM users WHERE username IN ('rt_host','rt_p1','rt_p2') ORDER BY username")) as any[];
+const HOST = Number(users[0].id);
+const P1 = Number(users[1].id);
+const P2 = Number(users[2].id);
 await run("UPDATE users SET avatar_key=$1 WHERE id=$2", ["dragon", P1]);
 // Accounts start empty in production; the suite needs spendable credits.
 for (const uid of [HOST, P1, P2]) {
@@ -821,6 +828,77 @@ console.log("\n=== Guard rails ===");
     (await rt.roomView(await rt.createRoom({ game: "quiz", hostId: HOST, title: "Leak test", entryFee: 100 }), HOST));
   const leaked = JSON.stringify(view).match(/commission/i);
   check("room view never exposes the commission", !leaked, String(leaked));
+}
+
+// ---------------------------------------------------------------- PLATFORM VAULT
+console.log("\n=== platform vault ===");
+{
+  const { getVaultSummary, listVaultTransactions, depositToVault, releaseFromVault } = await import("../lib/vault");
+  const vendor = (await get<any>("SELECT id, name FROM vendors ORDER BY id LIMIT 1"))!;
+  const before = await getVaultSummary();
+  check("vault starts empty", before.balance === 0 && before.released === 0, JSON.stringify(before));
+
+  await depositToVault({ amount: 1000, reference: "Opening float", note: "float", adminId: HOST });
+  let sum = await getVaultSummary();
+  check(
+    "deposit stores credits in the vault",
+    sum.balance === 1000 && sum.stored === 1000 && sum.released === 0,
+    JSON.stringify(sum)
+  );
+
+  let blocked = false;
+  try {
+    await releaseFromVault({ vendorId: vendor.id, amount: 1500, reference: "Transfer ref", adminId: HOST });
+  } catch (e: any) {
+    blocked = /not enough credits/i.test(String(e?.message));
+  }
+  check("release more than the vault holds is refused", blocked);
+
+  blocked = false;
+  try {
+    await releaseFromVault({ vendorId: vendor.id, amount: 100, reference: "", adminId: HOST });
+  } catch (e: any) {
+    blocked = /reference/i.test(String(e?.message));
+  }
+  check("release without a WhatsApp transfer reference is refused", blocked);
+
+  blocked = false;
+  try {
+    await releaseFromVault({ vendorId: "no-such-vendor", amount: 100, reference: "WA ref", adminId: HOST });
+  } catch (e: any) {
+    blocked = /no longer exists/i.test(String(e?.message));
+  }
+  check("release to an unknown vendor is refused", blocked);
+
+  await releaseFromVault({ vendorId: vendor.id, amount: 400, reference: "WA ref 123", note: "half", adminId: HOST });
+  sum = await getVaultSummary();
+  check(
+    "release moves credits out of the vault into flow",
+    sum.balance === 600 && sum.released === 400 && sum.stored === 1000,
+    JSON.stringify(sum)
+  );
+  check(
+    "vendor totals track released credits",
+    sum.vendors.length === 1 &&
+      sum.vendors[0].vendor_id === vendor.id &&
+      sum.vendors[0].total === 400 &&
+      sum.vendors[0].count === 1,
+    JSON.stringify(sum.vendors)
+  );
+  const txs = await listVaultTransactions(10);
+  check(
+    "vault transactions keep details and running balance",
+    txs.length === 2 &&
+      txs[0].kind === "release" &&
+      txs[0].vendor_name === vendor.name &&
+      txs[0].reference === "WA ref 123" &&
+      txs[0].note === "half" &&
+      txs[0].balance_after === 600 &&
+      txs[1].kind === "deposit" &&
+      txs[1].reference === "Opening float" &&
+      txs[1].balance_after === 1000,
+    JSON.stringify(txs)
+  );
 }
 
 console.log(`\n================ ${pass} passed, ${fail} failed ================\n`);

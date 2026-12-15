@@ -10,8 +10,7 @@
     "test": "npm run test:games && npm run test:runtime",
     "test:games": "tsx scripts/test-games.ts",
     "test:runtime": "tsx scripts/test-runtime.ts",
-    "db:dev": "node scripts/dev-db.cjs",
-    "db:seed": "tsx scripts/seed-demo.ts"
+    "db:dev": "node scripts/dev-db.cjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.1",

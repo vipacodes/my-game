@@ -11,6 +11,7 @@ import { normalizeCountry } from "@/lib/countries";
 import { isPlatformOwner } from "@/lib/owner";
 import { entryPresets, getSettings, SETTINGS, saveSettings } from "@/lib/settings";
 import { deleteVendor, saveVendor, validateVendorInput } from "@/lib/vendors";
+import { depositToVault, releaseFromVault } from "@/lib/vault";
 
 /** Next's redirect() throws - never let a catch block swallow it. */
 function isRedirect(e: any): boolean {
@@ -444,6 +445,47 @@ export async function adminVendorCreditAction(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/wallet");
   redirect("/admin/money?saved=credits");
+}
+
+/** Owner-only vault: store credits in the safe treasury. */
+export async function adminVaultDepositAction(formData: FormData) {
+  const owner = await requireAdmin();
+  try {
+    await depositToVault({
+      amount: formData.get("amount"),
+      reference: formData.get("reference"),
+      note: formData.get("note"),
+      adminId: Number(owner.id),
+    });
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/admin/money?error=${encodeURIComponent(e?.message || "Could not store credits")}#vault`);
+    return;
+  }
+  revalidatePath("/admin");
+  revalidatePath("/admin/money");
+  redirect("/admin/money?saved=vault-deposit#vault");
+}
+
+/** Owner-only vault: release credits to a vendor after their WhatsApp transfer clears. */
+export async function adminVaultReleaseAction(formData: FormData) {
+  const owner = await requireAdmin();
+  try {
+    await releaseFromVault({
+      vendorId: formData.get("vendor_id"),
+      amount: formData.get("amount"),
+      reference: formData.get("reference"),
+      note: formData.get("note"),
+      adminId: Number(owner.id),
+    });
+  } catch (e: any) {
+    if (isRedirect(e)) throw e;
+    redirect(`/admin/money?error=${encodeURIComponent(e?.message || "Could not release credits")}#vault`);
+    return;
+  }
+  revalidatePath("/admin");
+  revalidatePath("/admin/money");
+  redirect("/admin/money?saved=vault-release#vault");
 }
 
 async function adminOnlyRedirect(): Promise<string> {

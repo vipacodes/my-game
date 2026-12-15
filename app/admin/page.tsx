@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { all, get } from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { isPlatformOwner } from "@/lib/owner";
-import { adminFinalize, adminSettle, adminMarkPaid, adminSettleRoomAction, adminAdjustPointsAction, adminVendorCreditAction, adminApproveTournamentAction, adminRejectTournamentAction, adminRestrictUserAction, adminDismissReportAction, adminDeleteUserAction, adminSaveAdAction, adminCreditReviewAction, adminSaveSettingsAction, adminSaveVendorAction, adminDeleteVendorAction } from "../actions";
+import { adminFinalize, adminSettle, adminMarkPaid, adminSettleRoomAction, adminAdjustPointsAction, adminVendorCreditAction, adminVaultDepositAction, adminVaultReleaseAction, adminApproveTournamentAction, adminRejectTournamentAction, adminRestrictUserAction, adminDismissReportAction, adminDeleteUserAction, adminSaveAdAction, adminCreditReviewAction, adminSaveSettingsAction, adminSaveVendorAction, adminDeleteVendorAction } from "../actions";
 import { CREDIT_REVIEW_REASON_LABELS } from "@/lib/creditReview";
 import { listOpenRooms, roomPlayers } from "@/lib/gameRuntime";
 import { getGlobalLeaderboard } from "@/lib/leaderboard";
@@ -14,10 +14,12 @@ import { QuizBankManager } from "@/components/admin/QuizBankManager";
 import { SlidesManager } from "@/components/admin/SlidesManager";
 import { SettingsPanel } from "@/components/admin/SettingsPanel";
 import { VendorsPanel } from "@/components/admin/VendorsPanel";
+import { VaultPanel } from "@/components/admin/VaultPanel";
 import { AutoDismiss } from "@/components/admin/AutoDismiss";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { getSettings } from "@/lib/settings";
 import { getVendors } from "@/lib/vendors";
+import { getVaultSummary, listVaultTransactions } from "@/lib/vault";
 
 export const dynamic = "force-dynamic";
 
@@ -92,13 +94,16 @@ export default async function AdminPage({
   const managedUsers = (await all(
     `SELECT u.id, u.username, u.display_name, u.avatar_key, u.is_admin, u.is_restricted, u.created_at,
             (SELECT COUNT(*) FROM game_room_players p JOIN game_rooms rm ON rm.id=p.room_id WHERE p.user_id=u.id AND rm.state='finished' AND rm.is_practice=0) AS matches
-     FROM users u ORDER BY u.id DESC LIMIT 100`
+     FROM users u WHERE u.username <> 'practice_bot' ORDER BY u.id DESC LIMIT 100`
   ).catch(() => [])) as any[];
   const totalUsers =
-    (await get<{ n: number }>("SELECT COUNT(*)::int AS n FROM users").catch(() => null))?.n ?? managedUsers.length;
+    (await get<{ n: number }>("SELECT COUNT(*)::int AS n FROM users WHERE username <> 'practice_bot'").catch(() => null))?.n ??
+    managedUsers.length;
   const platformAd = (await get<any>("SELECT * FROM platform_ads ORDER BY id ASC LIMIT 1").catch(() => null)) as any;
   const settings = await getSettings();
   const vendors = await getVendors();
+  const vaultSummary = view === "money" ? await getVaultSummary() : null;
+  const vaultTransactions = view === "money" ? await listVaultTransactions(50) : [];
 
   const heldCredits = (await all(
     `SELECT cr.*, u.username, u.display_name FROM credit_reviews cr JOIN users u ON u.id=cr.user_id
@@ -145,10 +150,11 @@ export default async function AdminPage({
       slug: "money",
       href: "/admin/money",
       label: "Money & vendors",
-      blurb: "Vendors, top-ups, held credits and payouts",
+      blurb: "Vendors, vault, top-ups, held credits and payouts",
       count: heldCredits.length + unpaidPayouts,
       children: [
         { href: "/admin/money#vendors", label: "Credit vendors" },
+        { href: "/admin/money#vault", label: "Credit vault" },
         { href: "/admin/money#credit-review", label: "Credits in review", count: heldCredits.length },
         { href: "/admin/money#topups", label: "Vendor top-ups" },
         { href: "/admin/money#payouts", label: "Payout queue", count: unpaidPayouts },
@@ -244,7 +250,7 @@ export default async function AdminPage({
       {saved && (
         <AutoDismiss ms={3000} clearKeys={["saved"]}>
         <div role="status" className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
-          Saved{saved === "adjustment" ? " — ranking adjustment recorded with audit trail." : saved === "settings" ? " — site settings updated." : saved === "vendor" ? " — vendor directory updated." : saved === "credits" ? " — credits sent to the player." : saved === "ad" ? " — advertisement updated." : saved === "review" ? " — credit review updated." : saved === "approved" || saved === "rejected" ? " — tournament updated." : saved === "settle" ? " — match settled and payout queued." : saved === "results" ? " — tournament results recorded." : saved === "payout" ? " — payout marked paid." : saved === "moderation" ? " — moderation action saved." : "."}
+          Saved{saved === "adjustment" ? " — ranking adjustment recorded with audit trail." : saved === "settings" ? " — site settings updated." : saved === "vendor" ? " — vendor directory updated." : saved === "credits" ? " — credits sent to the player." : saved === "ad" ? " — advertisement updated." : saved === "review" ? " — credit review updated." : saved === "approved" || saved === "rejected" ? " — tournament updated." : saved === "settle" ? " — match settled and payout queued." : saved === "results" ? " — tournament results recorded." : saved === "payout" ? " — payout marked paid." : saved === "vault-deposit" ? " — credits stored in the vault." : saved === "vault-release" ? " — credits released to the vendor." : saved === "moderation" ? " — moderation action saved." : "."}
         </div>
         </AutoDismiss>
       )}
@@ -307,6 +313,15 @@ export default async function AdminPage({
 
       {view === "site" && <SettingsPanel settings={settings} action={adminSaveSettingsAction} />}
       {view === "money" && <VendorsPanel vendors={vendors} saveAction={adminSaveVendorAction} deleteAction={adminDeleteVendorAction} />}
+      {view === "money" && vaultSummary && (
+        <VaultPanel
+          summary={vaultSummary}
+          transactions={vaultTransactions}
+          vendors={vendors.map((v) => ({ id: v.id, name: v.name, country: v.country }))}
+          depositAction={adminVaultDepositAction}
+          releaseAction={adminVaultReleaseAction}
+        />
+      )}
 
       {view === "moderation" && (
       <>

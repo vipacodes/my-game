@@ -37,6 +37,15 @@ async function userIdOf(username: string): Promise<number> {
   return Number(r.id);
 }
 
+/** Dedicated probe accounts for this script; no seeded/demo users are relied on. */
+async function ensureE2eUser(username: string): Promise<number> {
+  await run(
+    "INSERT INTO users (username, email, password_hash, display_name) VALUES ($1,$2,'e2e-disabled',$1) ON CONFLICT (username) DO NOTHING",
+    [username, `${username}@e2e.invalid`]
+  );
+  return userIdOf(username);
+}
+
 async function rawState(roomId: number): Promise<any> {
   const room = await getRoom(roomId);
   return JSON.parse(room!.game_state_json || "{}");
@@ -469,7 +478,7 @@ async function practiceHardTest(adminId: number) {
 }
 
 async function main() {
-  const adminId = await userIdOf("admin_kola");
+  const adminId = await ensureE2eUser("e2e_host");
 
 /* ---------------------------------------------------------------- levels */
 
@@ -650,7 +659,7 @@ async function levelsTest() {
   }
 }
 
-  const otherId = await userIdOf("tunde_pro");
+  const otherId = await ensureE2eUser("e2e_other");
 
   for (const slug of ["chess", "match3", "quiz", "pool", "penalty"]) {
     await exerciseGame(slug, adminId, otherId);
