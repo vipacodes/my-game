@@ -906,7 +906,7 @@ export async function adminCreditReviewAction(formData: FormData) {
   redirect("/admin/money?saved=review");
 }
 
-/** Password recovery step 1: email a fresh 6-digit code (10-minute expiry). */
+/** Password recovery step 1: email a fresh 6-digit code (5-minute expiry), then take the player to the code screen. */
 export async function requestPasswordResetAction(formData: FormData) {
   const email = String(formData.get("email") || "").trim().toLowerCase();
   try {
@@ -916,11 +916,20 @@ export async function requestPasswordResetAction(formData: FormData) {
     const u = await get<any>("SELECT id, email FROM users WHERE lower(email)=$1 AND email NOT LIKE '%@demo.local' LIMIT 1", [email]);
     // Generic message either way: never reveal whether an email is registered.
     if (u) {
-      const code = generateResetCode();
-      await run("DELETE FROM password_reset_codes WHERE user_id=$1 AND used_at IS NULL", [Number(u.id)]);
+      const userId = Number(u.id);
+      // Only the newest code for this account stays valid — every earlier
+      // unused code is retired the moment a new one is issued.
+      await run("DELETE FROM password_reset_codes WHERE user_id=$1 AND used_at IS NULL", [userId]);
+      // Guarantee the new code differs from this account's recent codes.
+      const recent = (await all("SELECT code_hash FROM password_reset_codes WHERE user_id=$1 ORDER BY id DESC LIMIT 20", [userId])) as any[];
+      const recentHashes = new Set(recent.map((r) => String(r.code_hash)));
+      let code = generateResetCode();
+      for (let tries = 0; tries < 5 && recentHashes.has(hashResetCode(code, userId)); tries++) {
+        code = generateResetCode();
+      }
       await run("INSERT INTO password_reset_codes (user_id, code_hash, expires_at) VALUES ($1,$2,$3)", [
-        Number(u.id),
-        hashResetCode(code, Number(u.id)),
+        userId,
+        hashResetCode(code, userId),
         new Date(Date.now() + RESET_CODE_TTL_MS).toISOString(),
       ]);
       const sent = await sendPasswordResetEmail(email, code);
@@ -928,10 +937,10 @@ export async function requestPasswordResetAction(formData: FormData) {
     }
   } catch (e: any) {
     if (isRedirect(e)) throw e;
-    redirect(`/forgot-password?error=${encodeURIComponent(e?.message || "Could not send a reset code")}`);
+    redirect(`/forgot-password?error=${encodeURIComponent(e?.message || "Could not send a reset code")}&email=${encodeURIComponent(email)}`);
     return;
   }
-  redirect("/forgot-password?sent=1");
+  redirect(`/forgot-password?step=code&sent=1&email=${encodeURIComponent(email)}`);
 }
 
 /** Password recovery step 2: verify the code and set a new password. */
@@ -947,7 +956,13 @@ export async function resetPasswordAction(formData: FormData) {
     if (!u) throw new Error("That code is invalid or has expired. Request a new one.");
     const row = await get<any>("SELECT * FROM password_reset_codes WHERE user_id=$1 AND used_at IS NULL ORDER BY id DESC LIMIT 1", [Number(u.id)]);
     if (!row || !resetCodeIsUsable(row)) throw new Error("That code is invalid or has expired. Request a new one.");
-    if (row.code_hash !== hashResetCode(code, Number(u.id))) {
+    // The stored hash is salted with this account's id, so a code only ever
+    // matches the account that requested it. Compare in constant time.
+    const { timingSafeEqual } = await import("crypto");
+    const expected = Buffer.from(String(row.code_hash));
+    const given = Buffer.from(hashResetCode(code, Number(u.id)));
+    const matches = expected.length === given.length && timingSafeEqual(expected, given);
+    if (!matches) {
       await run("UPDATE password_reset_codes SET attempts = attempts + 1 WHERE id=$1", [Number(row.id)]);
       throw new Error("That code does not match. Check the email and try again.");
     }
@@ -955,7 +970,7 @@ export async function resetPasswordAction(formData: FormData) {
     await run("UPDATE password_reset_codes SET used_at=now() WHERE id=$1", [Number(row.id)]);
   } catch (e: any) {
     if (isRedirect(e)) throw e;
-    redirect(`/forgot-password?error=${encodeURIComponent(e?.message || "Could not reset password")}`);
+    redirect(`/forgot-password?step=code&email=${encodeURIComponent(email)}&error=${encodeURIComponent(e?.message || "Could not reset password")}`);
     return;
   }
   redirect("/login?reset=1");

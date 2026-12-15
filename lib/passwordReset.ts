@@ -9,7 +9,7 @@ import nodemailer from "nodemailer";
  * its normal password), otherwise Resend when RESEND_API_KEY is set.
  */
 
-export const RESET_CODE_TTL_MS = 10 * 60 * 1000;
+export const RESET_CODE_TTL_MS = 5 * 60 * 1000;
 export const RESET_CODE_MAX_ATTEMPTS = 5;
 
 export function generateResetCode(): string {
@@ -81,7 +81,7 @@ export function buildPasswordResetEmail(input: {
     "Or open this link to enter it for you and choose a new password:",
     link,
     "",
-    "The code expires in 10 minutes and can only be used once.",
+    "The code expires in 5 minutes and can only be used once.",
     "If you did not ask for this, you can ignore this email — nobody can change your password without this code.",
   ].join("\n");
 
@@ -93,7 +93,7 @@ export function buildPasswordResetEmail(input: {
     <title>${subject}</title>
   </head>
   <body style="margin:0;padding:0;background-color:#06090d;font-family:Arial,Helvetica,sans-serif;color:#F5F7FA;">
-    <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Your NUZEK password reset code is ${safeCode}. It expires in 10 minutes.</div>
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Your NUZEK password reset code is ${safeCode}. It expires in 5 minutes.</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#06090d;padding:24px 12px;">
       <tr>
         <td align="center">
@@ -131,7 +131,7 @@ export function buildPasswordResetEmail(input: {
                   <a href="${safeLink}" style="color:#2EC5FF;text-decoration:underline;">${safeLink}</a>
                 </p>
                 <p style="margin:22px 0 0 0;font-size:13px;line-height:1.6;color:#93A1B3;text-align:center;">
-                  This code expires in 10 minutes and can only be used once. If you did not ask for this, you can ignore this email — nobody can change your password without this code.
+                  This code expires in 5 minutes and can only be used once. If you did not ask for this, you can ignore this email — nobody can change your password without this code.
                 </p>
               </td>
             </tr>

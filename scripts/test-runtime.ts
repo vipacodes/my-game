@@ -16,6 +16,13 @@ import { findValidSwaps } from "../lib/games/match3";
 import { botStep, ensurePracticeBot } from "../lib/practiceBot";
 import { GAMES_PAUSED_KEY, gameSoonKey, getSettings, saveSettings } from "../lib/settings";
 import { getSiteStats, recordSiteVisit } from "../lib/siteStats";
+import {
+  RESET_CODE_TTL_MS,
+  generateResetCode,
+  hashResetCode,
+  passwordResetLink,
+  resetCodeIsUsable,
+} from "../lib/passwordReset";
 
 const req = createRequire(import.meta.url);
 const { Pool } = req("pg");
@@ -971,6 +978,35 @@ console.log("\n=== Owner-controlled game availability & site stats ===");
   check("visit counter increments by real page views", after.totalVisits === before.totalVisits + 2, `${before.totalVisits} -> ${after.totalVisits}`);
   check("registered players exclude the house practice bot", after.registeredPlayers === realUsers && after.registeredPlayers >= 3, JSON.stringify(after));
   check("online players count recent real accounts only", after.onlinePlayers === realUsers, JSON.stringify(after));
+}
+
+// ---------------------------------------------------------- PASSWORD RESET CODES
+console.log("\n=== Password reset codes ===");
+{
+  check("reset codes last only 5 minutes", RESET_CODE_TTL_MS === 5 * 60 * 1000);
+  const c1 = generateResetCode();
+  const c2 = generateResetCode();
+  check("reset codes are 6 digits and unique", /^\d{6}$/.test(c1) && /^\d{6}$/.test(c2) && c1 !== c2);
+  check(
+    "a reset code hash only matches the account that requested it",
+    hashResetCode(c1, 111) !== hashResetCode(c1, 222) && hashResetCode(c1, 111) === hashResetCode(c1, 111)
+  );
+  const now = new Date();
+  const fresh = { attempts: 0, expires_at: new Date(now.getTime() + 60_000).toISOString(), used_at: null };
+  check(
+    "fresh code is usable; expired or used codes are not",
+    resetCodeIsUsable(fresh, now) &&
+      !resetCodeIsUsable({ ...fresh, expires_at: new Date(now.getTime() - 1000).toISOString() }, now) &&
+      !resetCodeIsUsable({ ...fresh, used_at: now.toISOString() }, now) &&
+      !resetCodeIsUsable({ ...fresh, attempts: 5 }, now)
+  );
+  const link = passwordResetLink("player@example.com", c1, "https://nuzek-games.vercel.app");
+  check(
+    "email reset link opens the code screen for that account",
+    link.startsWith("https://nuzek-games.vercel.app/forgot-password?") &&
+      link.includes("email=player%40example.com") &&
+      link.includes(`code=${c1}`)
+  );
 }
 
 console.log(`\n================ ${pass} passed, ${fail} failed ================\n`);
