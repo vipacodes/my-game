@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LogoMark } from "@/components/Logo";
+import { LogoMark, type LogoVariant } from "@/components/Logo";
 import { hasVisited, markVisited } from "@/lib/preferencesClient";
 
 /** NUZEK GAMES launch splash: logo + load bar for ~3s, once per 30 days (remembered via cookie). */
-export function LoadingSplash() {
+export function LoadingSplash({ variant = "player" }: { variant?: LogoVariant }) {
   const [show, setShow] = useState(true);
   const [leaving, setLeaving] = useState(false);
 
@@ -46,18 +46,21 @@ export function LoadingSplash() {
       }`}
     >
       <div className="animate-pulse">
-        <LogoMark size={84} />
+        <LogoMark size={84} variant={variant} />
       </div>
       <div className="text-center leading-none">
         <p className="font-display text-[30px] font-extrabold italic tracking-tight text-[#F5F7FA]">
-          NUZEK <span className="text-[#D7FF3F]">GAMES</span>
+          NUZEK <span className={variant === "admin" ? "text-[#C084FC]" : "text-[#D7FF3F]"}>{variant === "admin" ? "ADMIN" : "GAMES"}</span>
         </p>
         <p className="mt-2 font-data text-[11px] font-semibold uppercase tracking-[0.3em] text-[#93A1B3]">
-          Loading arena
+          {variant === "admin" ? "Loading control panel" : "Loading arena"}
         </p>
       </div>
       <div className="h-1 w-44 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full animate-nz-load rounded-full bg-[#2EC5FF]" style={{ animationDuration: "2.8s" }} />
+        <div
+          className={`h-full animate-nz-load rounded-full ${variant === "admin" ? "bg-[#A855F7]" : "bg-[#2EC5FF]"}`}
+          style={{ animationDuration: "2.8s" }}
+        />
       </div>
     </div>
   );

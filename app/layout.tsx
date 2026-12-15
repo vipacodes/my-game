@@ -57,7 +57,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en">
       <body className="min-h-screen bg-[#0B0F14] font-sans text-[#F5F7FA] antialiased">
-        <LoadingSplash />
+        <LoadingSplash variant={isAdminHost ? "admin" : "player"} />
         <PresenceBeacon signedIn={!!user && !isAdminHost} />
         <ClickFeedback />
         {!isAdminHost && settings["announcement.enabled"] === "1" && settings["announcement.text"] && (
@@ -73,14 +73,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         )}
         <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0B0F14]/95 backdrop-blur-md">
-          <div className="h-[3px] bg-[#2EC5FF]" />
+          <div className={`h-[3px] ${isAdminHost ? "bg-[#A855F7]" : "bg-[#2EC5FF]"}`} />
           <div className="mx-auto flex h-[64px] max-w-[1440px] items-center gap-3 px-4 sm:gap-6 sm:px-6">
             <Link
-              href="/"
-              className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
-              aria-label="NUZEK home"
+              href={isAdminHost ? "/admin" : "/"}
+              className={`flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 ${
+                isAdminHost ? "focus-visible:ring-[#A855F7]" : "focus-visible:ring-[#2EC5FF]"
+              }`}
+              aria-label={isAdminHost ? "NUZEK Platform Admin home" : "NUZEK home"}
             >
-              <LogoLockup markSize={38} />
+              <LogoLockup markSize={38} variant={isAdminHost ? "admin" : "player"} />
             </Link>
 
             {isAdminHost ? (
@@ -154,7 +156,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
         <footer className="border-t border-white/10 bg-[#0b0e0c] text-[#f7f4e9]/60">
           <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs sm:px-6">
-            <span className="font-display text-base text-[#2EC5FF]">NUZEK</span>
+            <span className={`font-display text-base ${isAdminHost ? "text-[#C084FC]" : "text-[#2EC5FF]"}`}>NUZEK</span>
             <span>{isAdminHost ? "NUZEK Platform Admin — private control panel." : settings["brand.footer_tagline"]}</span>
           </div>
         </footer>
