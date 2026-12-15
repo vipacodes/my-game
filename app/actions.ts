@@ -952,7 +952,7 @@ export async function resetPasswordAction(formData: FormData) {
     const { hashResetCode, resetCodeIsUsable } = await import("@/lib/passwordReset");
     if (password.length < 6) throw new Error("New password must be at least 6 characters.");
     if (!/^\d{6}$/.test(code)) throw new Error("Enter the 6-digit code from your email.");
-    const u = await get<any>("SELECT id FROM users WHERE lower(email)=$1 AND email NOT LIKE '%@demo.local' LIMIT 1", [email]);
+    const u = await get<any>("SELECT id, username FROM users WHERE lower(email)=$1 AND email NOT LIKE '%@demo.local' LIMIT 1", [email]);
     if (!u) throw new Error("That code is invalid or has expired. Request a new one.");
     const row = await get<any>("SELECT * FROM password_reset_codes WHERE user_id=$1 AND used_at IS NULL ORDER BY id DESC LIMIT 1", [Number(u.id)]);
     if (!row || !resetCodeIsUsable(row)) throw new Error("That code is invalid or has expired. Request a new one.");
@@ -968,6 +968,15 @@ export async function resetPasswordAction(formData: FormData) {
     }
     await run("UPDATE users SET password_hash=$1 WHERE id=$2", [hashPassword(password), Number(u.id)]);
     await run("UPDATE password_reset_codes SET used_at=now() WHERE id=$1", [Number(row.id)]);
+    // Password changed — sign the player straight in, same as a normal login.
+    await setSession(Number(u.id));
+    const host = (await headers()).get("host")?.toLowerCase().split(":")[0] ?? "";
+    const adminHost = (process.env.NEXT_PUBLIC_ADMIN_HOST || "nuzek-platform-admin.vercel.app").toLowerCase();
+    if (host === adminHost || host.startsWith("nuzek-platform-admin.")) {
+      if (isPlatformOwner(u)) redirect("/admin");
+      redirect(`${process.env.NEXT_PUBLIC_PLAYER_URL || "https://nuzek-games.vercel.app"}/`);
+    }
+    redirect("/");
   } catch (e: any) {
     if (isRedirect(e)) throw e;
     redirect(`/forgot-password?step=code&email=${encodeURIComponent(email)}&error=${encodeURIComponent(e?.message || "Could not reset password")}`);
