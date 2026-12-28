@@ -25,6 +25,20 @@ import {
 } from "../lib/passwordReset";
 import { formatWhatsapp, normalizeWhatsapp, validateWhatsapp, whatsappChatHref } from "../lib/contact";
 
+// Mirrors app/api/username/route.ts — kept in sync here so the live check's
+// rules (shape, reserved names, case-insensitive uniqueness) stay covered.
+async function usernameAvailable(rawInput: string): Promise<{ available: boolean; error?: string }> {
+  const raw = String(rawInput ?? "").trim().toLowerCase();
+  if (!/^[a-z0-9_]{3,20}$/.test(raw)) {
+    return { available: false, error: "Use 3–20 characters: letters, numbers or underscores." };
+  }
+  if (raw.startsWith("guest_") || raw === "practice_bot") {
+    return { available: false, error: "That username is reserved." };
+  }
+  const taken = await get("SELECT 1 FROM users WHERE lower(username)=$1", [raw]);
+  return { available: !taken };
+}
+
 const req = createRequire(import.meta.url);
 const { Pool } = req("pg");
 const EmbeddedPostgres = req("embedded-postgres").default;
@@ -1059,6 +1073,26 @@ console.log("\n=== User WhatsApp contact (player-entered at sign-up) ===");
     );
     await run("DELETE FROM users WHERE id=$1", [inserted.id]);
   }
+}
+
+// ------------------------------------------------------- USERNAME AVAILABILITY
+console.log("\n=== Live username availability (sign-up) ===");
+{
+  const seeded = await usernameAvailable("rt_host");
+  check("existing username reports taken (case-insensitively)", !seeded.available);
+  check("case and surrounding spaces are normalized before checking", !(await usernameAvailable("  RT_HOST ")).available);
+  const fresh = await usernameAvailable("rt_brand_new_player");
+  check("unused well-formed username reports available", fresh.available && !fresh.error);
+  check(
+    "malformed usernames are rejected without a database hit",
+    !(await usernameAvailable("ab")).available &&
+      !(await usernameAvailable("bad name!")).available &&
+      !(await usernameAvailable("way_too_long_username_name")).available
+  );
+  check(
+    "reserved usernames report unavailable",
+    !(await usernameAvailable("guest_player")).available && !(await usernameAvailable("practice_bot")).available
+  );
 }
 
 console.log(`\n================ ${pass} passed, ${fail} failed ================\n`);

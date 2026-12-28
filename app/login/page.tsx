@@ -5,6 +5,7 @@ import { currentUser } from "@/lib/session";
 import { isPlatformOwner } from "@/lib/owner";
 import { login, registerUser } from "../actions";
 import { AlertBar } from "@/components/AlertBar";
+import { UsernameField } from "@/components/UsernameField";
 
 export const dynamic = "force-dynamic";
 
@@ -89,8 +90,7 @@ export default async function LoginPage({
         <section className="club-card p-5">
           <h2 className="mb-4 font-display text-[22px] leading-none text-[#F5F7FA]">Create account</h2>
           <form action={registerUser} className="space-y-3">
-            <input name="username" placeholder="Choose a username" required minLength={3} maxLength={20} autoCapitalize="off" autoCorrect="off" spellCheck={false} className={FIELD} />
-            <p className="text-[11px] leading-relaxed text-[#93A1B3]">3–20 characters: letters, numbers or underscores. Every username is unique — no two players can share one.</p>
+            <UsernameField className={FIELD} />
             <input name="email" type="email" placeholder="Email (for password recovery)" required className={FIELD} />
             <input
               name="whatsapp"
