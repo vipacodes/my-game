@@ -58,7 +58,7 @@ function VendorFields({ vendor }: { vendor?: Vendor }) {
         <input name="payments" defaultValue={vendor?.payments.join(", ") ?? ""} className={FIELD} placeholder="Bank transfer, USSD" maxLength={240} autoComplete="off" />
       </label>
       <label className="flex items-center gap-2 text-sm font-semibold text-[#F5F7FA]/80 sm:col-span-2">
-        <input type="checkbox" name="verified" value="1" defaultChecked={vendor ? vendor.verified : true} className="h-4 w-4 accent-[#2EC5FF]" />
+        <input type="checkbox" name="verified" value="1" defaultChecked={vendor ? vendor.verified : true} className="h-4 w-4 accent-[#A855F7]" />
         Verified vendor (shows the verified badge)
       </label>
     </>

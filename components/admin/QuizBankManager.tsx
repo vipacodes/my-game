@@ -287,7 +287,7 @@ export function QuizBankManager() {
           <button
             type="button"
             onClick={() => setBulkOpen(true)}
-            className="cursor-pointer rounded-[8px] border border-white/10 bg-[#18212C] px-3.5 py-2 text-xs font-bold text-[#93A1B3] hover:border-[#10382b]/50 hover:text-[#2EC5FF]"
+            className="cursor-pointer rounded-[8px] border border-white/10 bg-[#18212C] px-3.5 py-2 text-xs font-bold text-[#93A1B3] hover:border-[#10382b]/50 hover:text-[#A855F7]"
           >
             Bulk JSON import
           </button>
@@ -398,7 +398,7 @@ export function QuizBankManager() {
         <div
           className={`rounded-[8px] border px-3.5 py-2 text-xs font-semibold ${
             notice.tone === "ok"
-              ? "border-[#2EC5FF]/40 bg-[#2EC5FF]/10 text-[#2EC5FF]"
+              ? "border-[#A855F7]/40 bg-[#A855F7]/10 text-[#A855F7]"
               : "border-rose-400/40 bg-rose-500/10 text-rose-300"
           }`}
         >
@@ -423,7 +423,7 @@ export function QuizBankManager() {
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
                   <span className="font-mono text-[#93A1B3]">#{row.id}</span>
-                  <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[#2EC5FF]">{row.category}</span>
+                  <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[#A855F7]">{row.category}</span>
                   {row.kind === "emoji" && (
                     <span className="rounded bg-[#121821] px-1.5 py-0.5 text-[#93A1B3]">Emoji</span>
                   )}
@@ -446,7 +446,7 @@ export function QuizBankManager() {
                         key={idx}
                         className={`rounded-lg border px-2 py-0.5 ${
                           isAns
-                            ? "border-[#2EC5FF]/40 bg-[#2EC5FF]/10 font-bold text-[#2EC5FF]"
+                            ? "border-[#A855F7]/40 bg-[#A855F7]/10 font-bold text-[#A855F7]"
                             : "border-white/10 bg-[#18212C] text-[#93A1B3]"
                         }`}
                       >
@@ -602,7 +602,7 @@ export function QuizBankManager() {
                     checked={formCorrectIdx === idx}
                     onChange={() => setFormCorrectIdx(idx)}
                     aria-label={`Mark option ${["A", "B", "C", "D"][idx]} as correct`}
-                    className="h-4 w-4 accent-[#2EC5FF]"
+                    className="h-4 w-4 accent-[#A855F7]"
                   />
                   <span className="w-5 text-xs font-black text-[#93A1B3]">{["A", "B", "C", "D"][idx]}</span>
                   <input
@@ -626,7 +626,7 @@ export function QuizBankManager() {
                 type="checkbox"
                 checked={formActive}
                 onChange={(e) => setFormActive(e.target.checked)}
-                className="h-4 w-4 accent-[#2EC5FF]"
+                className="h-4 w-4 accent-[#A855F7]"
               />
               Active (eligible to appear in matches immediately)
             </label>
@@ -681,7 +681,7 @@ export function QuizBankManager() {
               rows={12}
               value={bulkText}
               onChange={(e) => setBulkText(e.target.value)}
-              className="w-full rounded-[8px] border border-white/10 bg-[#0B0F14] p-3 font-mono text-xs text-[#2EC5FF] focus:border-[#10382b] focus:outline-none"
+              className="w-full rounded-[8px] border border-white/10 bg-[#0B0F14] p-3 font-mono text-xs text-[#A855F7] focus:border-[#10382b] focus:outline-none"
               spellCheck={false}
             />
             <div className="flex justify-end gap-2">

@@ -59,13 +59,13 @@ export function VaultPanel({
             their WhatsApp transfer to you clears. Every movement is recorded below.
           </p>
         </div>
-        <span className="shrink-0 rounded-full border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-[#7FE3FF]">
+        <span className="shrink-0 rounded-full border border-[#A855F7]/40 bg-[#A855F7]/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-[#C084FC]">
           Owner only
         </span>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-3">
-        <div className="rounded-[10px] border border-[#2EC5FF]/30 bg-[#2EC5FF]/[0.06] px-4 py-3">
+        <div className="rounded-[10px] border border-[#A855F7]/30 bg-[#A855F7]/[0.06] px-4 py-3">
           <p className="text-[11px] font-bold text-[#93A1B3]">Safe in vault</p>
           <p className="mt-1 font-display text-[28px] font-extrabold leading-none tabular-nums text-[#F5F7FA]">
             {NUM(summary.balance)}
@@ -98,7 +98,7 @@ export function VaultPanel({
                 className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-bold text-[#F5F7FA]/85"
               >
                 <span>{v.vendor_name}</span>
-                <span className="tabular-nums text-[#7FE3FF]">{NUM(v.total)} cr</span>
+                <span className="tabular-nums text-[#C084FC]">{NUM(v.total)} cr</span>
                 <span className="text-[#93A1B3]">
                   · {v.count} release{v.count === 1 ? "" : "s"}
                 </span>
@@ -176,7 +176,7 @@ export function VaultPanel({
           <p className="mt-0.5 text-xs leading-relaxed text-[#93A1B3]">
             Send credits to a vendor only after their payment reaches you by WhatsApp transfer. Add the transfer
             reference so the payout is traceable. Available to release:{" "}
-            <span className="font-bold tabular-nums text-[#7FE3FF]">{NUM(summary.balance)} cr</span>.
+            <span className="font-bold tabular-nums text-[#C084FC]">{NUM(summary.balance)} cr</span>.
           </p>
           {vendors.length === 0 ? (
             <p className="mt-3 rounded-[8px] border border-amber-300/40 bg-amber-300/[0.07] px-3 py-2.5 text-xs text-amber-100/90">
@@ -269,7 +269,7 @@ export function VaultPanel({
                     className={`mt-0.5 inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-black uppercase tracking-wide ${
                       t.kind === "deposit"
                         ? "border-emerald-400/50 bg-emerald-400/10 text-emerald-300"
-                        : "border-[#2EC5FF]/50 bg-[#2EC5FF]/10 text-[#7FE3FF]"
+                        : "border-[#A855F7]/50 bg-[#A855F7]/10 text-[#C084FC]"
                     }`}
                   >
                     {t.kind === "deposit" ? "Stored" : "Released"}

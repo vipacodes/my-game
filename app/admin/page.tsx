@@ -204,39 +204,38 @@ export default async function AdminPage({
   ];
 
   return (
-    <div className="mx-auto w-full max-w-[1040px] space-y-6">
-      <div id="top" className="club-enter relative scroll-mt-40 overflow-hidden rounded-[14px] border border-[#2EC5FF]/25 bg-[linear-gradient(120deg,#0D1A28_0%,#0B0F14_62%)] p-5 sm:p-7">
-        <span aria-hidden className="absolute inset-y-0 left-0 w-[4px] bg-[#2EC5FF]" />
-        <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="mx-auto w-full max-w-[1040px] space-y-5">
+      <div id="top" className="scroll-mt-40">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-black uppercase tracking-[0.22em] text-[#7FE3FF]">Operations · Owner only</p>
-            <h1 className="mt-2 font-display text-[42px] font-extrabold italic leading-none text-[#F5F7FA] sm:text-[54px]">
+            <p className="text-xs font-semibold text-[#C084FC]">Owner only</p>
+            <h1 className="mt-1 font-display text-[34px] font-extrabold italic leading-none text-[#F5F7FA] sm:text-[40px]">
               {view === "overview" ? "Platform control" : currentCategory.label}
             </h1>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#F5F7FA]/65">
+            <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-[#93A1B3]">
               {view === "overview"
-                ? "Run the player website from here: site text and numbers, vendors, credits, tournaments and moderation. Commission figures stay private and never appear on public pages."
-                : `${currentCategory.blurb}. Commission figures stay private and never appear on public pages.`}
+                ? "Site text and numbers, vendors, credits, tournaments and moderation — all from here. Commission figures stay private."
+                : `${currentCategory.blurb}. Commission figures stay private.`}
             </p>
           </div>
-          <div className="flex items-center gap-3 rounded-[10px] border border-white/10 bg-white/[0.04] px-3.5 py-2.5">
-            <PlayerAvatar avatarKey={user.avatar_key} userId={Number(user.id)} label={`${String(user.display_name ?? "NUZEK Platform Admin")} avatar`} size={38} />
+          <div className="flex items-center gap-3 rounded-[10px] border border-white/10 bg-[#121821] px-3.5 py-2.5">
+            <PlayerAvatar avatarKey={user.avatar_key} userId={Number(user.id)} label={`${String(user.display_name ?? "NUZEK Platform Admin")} avatar`} size={36} />
             <span className="min-w-0">
-              <span className="block truncate text-sm font-extrabold text-[#F5F7FA]">{String(user.display_name ?? "NUZEK Platform Admin")}</span>
+              <span className="block truncate text-sm font-bold text-[#F5F7FA]">{String(user.display_name ?? "NUZEK Platform Admin")}</span>
               <span className="block text-xs text-[#93A1B3]">@{String(user.username ?? "")} · controlling account</span>
             </span>
           </div>
         </div>
         {view === "overview" && (
-        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {statCards.map((s) => (
             <a
               key={s.href}
               href={s.href}
-              className="group rounded-[10px] border border-white/10 bg-[#0B0F14]/70 px-4 py-3 transition-colors hover:border-[#2EC5FF]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
+              className="group rounded-[10px] border border-white/10 bg-[#121821] px-4 py-3 transition-colors hover:border-[#A855F7]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A855F7]"
             >
-              <span className="block font-display text-[28px] font-extrabold leading-none tabular-nums text-[#F5F7FA] group-hover:text-[#7FE3FF]">{s.value}</span>
-              <span className="mt-1.5 block text-[11px] font-bold text-[#93A1B3]">{s.label}</span>
+              <span className="block font-display text-[26px] font-extrabold leading-none tabular-nums text-[#F5F7FA] group-hover:text-[#C084FC]">{s.value}</span>
+              <span className="mt-1.5 block text-xs font-semibold text-[#93A1B3]">{s.label}</span>
             </a>
           ))}
         </div>
@@ -249,7 +248,7 @@ export default async function AdminPage({
 
       {saved && (
         <AutoDismiss ms={3000} clearKeys={["saved"]}>
-        <div role="status" className="rounded-[8px] border border-[#2EC5FF]/40 bg-[#2EC5FF]/10 px-4 py-3 text-sm font-semibold text-[#2EC5FF]">
+        <div role="status" className="rounded-[8px] border border-[#A855F7]/40 bg-[#A855F7]/10 px-4 py-3 text-sm font-semibold text-[#C084FC]">
           Saved{saved === "adjustment" ? " — ranking adjustment recorded with audit trail." : saved === "settings" ? " — site settings updated." : saved === "vendor" ? " — vendor directory updated." : saved === "credits" ? " — credits sent to the player." : saved === "ad" ? " — advertisement updated." : saved === "review" ? " — credit review updated." : saved === "approved" || saved === "rejected" ? " — tournament updated." : saved === "settle" ? " — match settled and payout queued." : saved === "results" ? " — tournament results recorded." : saved === "payout" ? " — payout marked paid." : saved === "vault-deposit" ? " — credits stored in the vault." : saved === "vault-release" ? " — credits released to the vendor." : saved === "moderation" ? " — moderation action saved." : "."}
         </div>
         </AutoDismiss>
@@ -276,8 +275,8 @@ export default async function AdminPage({
                 { href: "/admin/matches#tournaments-settlement", label: "Tournaments running", value: tournaments.length },
                 { href: "/admin/money#vendors", label: "Vendor countries", value: vendors.length },
               ].map((s) => (
-                <a key={s.label} href={s.href} className="group rounded-[10px] border border-white/10 bg-white/[0.03] px-4 py-3 transition-colors hover:border-[#2EC5FF]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]">
-                  <span className="block font-display text-[26px] font-extrabold leading-none tabular-nums text-[#F5F7FA] group-hover:text-[#7FE3FF]">{Number(s.value).toLocaleString()}</span>
+                <a key={s.label} href={s.href} className="group rounded-[10px] border border-white/10 bg-white/[0.03] px-4 py-3 transition-colors hover:border-[#A855F7]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A855F7]">
+                  <span className="block font-display text-[26px] font-extrabold leading-none tabular-nums text-[#F5F7FA] group-hover:text-[#C084FC]">{Number(s.value).toLocaleString()}</span>
                   <span className="mt-1.5 block text-[11px] font-bold text-[#93A1B3]">{s.label}</span>
                 </a>
               ))}
@@ -307,7 +306,7 @@ export default async function AdminPage({
                 ))}
               </ul>
             )}
-            <a href="/admin/moderation#users" className="mt-3 inline-flex text-xs font-bold text-[#7FE3FF] underline decoration-2 underline-offset-2 hover:opacity-80">
+            <a href="/admin/moderation#users" className="mt-3 inline-flex text-xs font-bold text-[#C084FC] underline decoration-2 underline-offset-2 hover:opacity-80">
               Manage all users
             </a>
           </section>
@@ -490,7 +489,7 @@ export default async function AdminPage({
                 {Number(u.is_restricted) === 1 && <span className="ml-2 rounded border border-rose-400/50 px-1.5 py-0.5 text-[10px] font-black text-rose-300">RESTRICTED</span>}
                 <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                   {u.email ? (
-                    <a href={`mailto:${u.email}`} className="font-semibold text-[#7FE3FF] underline decoration-2 underline-offset-2 transition-opacity hover:opacity-80">
+                    <a href={`mailto:${u.email}`} className="font-semibold text-[#C084FC] underline decoration-2 underline-offset-2 transition-opacity hover:opacity-80">
                       {u.email}
                     </a>
                   ) : (
@@ -597,11 +596,11 @@ export default async function AdminPage({
           </label>
           <label className="block sm:col-span-2">
             <span className="mb-1 block text-xs font-bold text-[#93A1B3]">…or upload advertisement media (image, up to 1.5 MB)</span>
-            <input type="file" name="image_file" accept="image/*" className="club-field file:mr-3 file:rounded-md file:border-0 file:bg-[#2EC5FF] file:px-3 file:py-1.5 file:text-xs file:font-black file:text-[#0B0F14]" />
+            <input type="file" name="image_file" accept="image/*" className="club-field file:mr-3 file:rounded-md file:border-0 file:bg-[#A855F7] file:px-3 file:py-1.5 file:text-xs file:font-black file:text-[#0B0F14]" />
             <span className="mt-1 block text-[11px] text-[#93A1B3]">An uploaded file replaces the URL above. Leave both empty for a text-only advert.</span>
           </label>
           <label className="flex items-center gap-2 text-sm font-semibold text-[#F5F7FA]/80 sm:col-span-2">
-            <input type="checkbox" name="is_active" value="1" defaultChecked={Number(platformAd?.is_active ?? 0) === 1} className="h-4 w-4 accent-[#2EC5FF]" />
+            <input type="checkbox" name="is_active" value="1" defaultChecked={Number(platformAd?.is_active ?? 0) === 1} className="h-4 w-4 accent-[#A855F7]" />
             Show advertisement on homepage
           </label>
           <button type="submit" className="club-solid w-fit px-4 py-2 text-sm">Save advertisement</button>
@@ -626,7 +625,7 @@ export default async function AdminPage({
           <ul className="divide-y divide-white/[0.06]">
             {finishedRooms.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-[#2EC5FF]">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-[#A855F7]">
                   <GameIcon slug={r.game} className="h-5 w-5" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -634,7 +633,7 @@ export default async function AdminPage({
                   <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[#93A1B3]">
                     <span>Room #{r.id} · entry {r.entry_fee} · winner:</span>
                     {r.winner ? (
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#2EC5FF]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#A855F7]">
                         <PlayerAvatar avatarKey={r.winner_avatar_key} userId={r.winner_user_id} label={`${r.winner_display_name || r.winner} avatar`} size={23} />
                         {r.winner_display_name || `@${r.winner}`}
                       </span>
@@ -827,7 +826,7 @@ export default async function AdminPage({
             <ul className="mt-4 space-y-1.5 text-xs text-[#93A1B3]">
               {adjustments.map((a) => (
                 <li key={a.id} className="rounded-lg border border-[#e7e1d3] bg-[#121821] px-3 py-2">
-                  <span className={`font-data font-black tabular-nums ${Number(a.points_delta) >= 0 ? "text-[#2EC5FF]" : "text-rose-300"}`}>
+                  <span className={`font-data font-black tabular-nums ${Number(a.points_delta) >= 0 ? "text-[#A855F7]" : "text-rose-300"}`}>
                     {Number(a.points_delta) >= 0 ? "+" : ""}{Number(a.points_delta).toLocaleString()} pts
                   </span>{" "}
                   @{a.target_name} · {a.game ?? "Global"} — “{a.reason}” · by @{a.creator_name ?? "admin"} ·{" "}

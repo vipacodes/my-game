@@ -82,19 +82,26 @@ function LedgerGlyph({ kind }: { kind: LedgerKind }) {
   }
 }
 
-function WalletDecor() {
+/** One quiet balance row — the calm statement look (no competing cards). */
+function BalanceRow({
+  label,
+  value,
+  hint,
+  accent,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  accent?: string;
+}) {
   return (
-    <svg viewBox="0 0 200 120" className="h-[104px] w-[172px] shrink-0" aria-hidden>
-      <circle cx="52" cy="92" r="17" fill="#F5C542" stroke="#a97e10" strokeWidth="2" />
-      <circle cx="52" cy="92" r="10" fill="none" stroke="#a97e10" strokeWidth="1.5" opacity="0.7" />
-      <circle cx="84" cy="100" r="13" fill="#F5C542" stroke="#a97e10" strokeWidth="2" />
-      <circle cx="58" cy="70" r="12" fill="#FFD76A" stroke="#a97e10" strokeWidth="2" />
-      <rect x="98" y="26" width="94" height="66" rx="10" fill="#121821" stroke="#2EC5FF" strokeOpacity="0.55" strokeWidth="1.5" />
-      <rect x="98" y="26" width="94" height="14" rx="7" fill="#1a2432" />
-      <path d="M114 74V50l13 16V50h7v24l-13-16v16h-7Z" fill="#D7FF3F" />
-      <rect x="172" y="50" width="20" height="26" rx="7" fill="#0B0F14" stroke="#2EC5FF" strokeOpacity="0.55" strokeWidth="1.5" />
-      <circle cx="180" cy="63" r="3" fill="#2EC5FF" />
-    </svg>
+    <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-semibold text-[#F5F7FA]">{label}</span>
+        {hint && <span className="mt-0.5 block text-xs text-[#93A1B3]">{hint}</span>}
+      </span>
+      <span className={`shrink-0 font-data text-xl font-bold tabular-nums ${accent ?? "text-[#F5F7FA]"}`}>{value}</span>
+    </div>
   );
 }
 
@@ -133,45 +140,25 @@ export default async function WalletPage({
   return (
     <div className="relative w-full space-y-4 pb-2 pt-2">
       {/* Header */}
-      <div className="club-enter relative">
-        <svg viewBox="0 0 24 24" className="pointer-events-none absolute -top-3 right-1 hidden h-20 w-20 rotate-6 text-[#2EC5FF]/35 sm:block" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M7 4h10v4a5 5 0 0 1-10 0Zm2 9h6l-1 4h2v3H8v-3h2Zm-5-9h2a4 4 0 0 1-2-3.5V4m14 0h-2a4 4 0 0 1 2-3.5V4" />
-        </svg>
-        <h1 className="font-display text-[42px] font-extrabold leading-none text-[#F5F7FA] sm:text-[52px]">My Wallet</h1>
-        <p className="mt-2 text-sm font-medium text-[#93A1B3]">Manage your credits, winnings and rewards</p>
+      <div className="relative">
+        <h1 className="font-display text-[38px] font-extrabold leading-none text-[#F5F7FA] sm:text-[44px]">Wallet</h1>
+        <p className="mt-2 text-sm text-[#93A1B3]">Your credits, winnings and rewards in one place.</p>
       </div>
 
-      {/* Entry credits hero (send panel lives here, beside Earn) */}
-      <section className="club-card relative overflow-hidden p-5 sm:p-6" aria-label="Entry credits">
-        <span aria-hidden className="absolute inset-y-4 left-0 w-[3px] rounded-full bg-gradient-to-b from-[#D7FF3F] to-[#2EC5FF]" />
-        <div className="flex items-center justify-between gap-3">
-          <p className="flex items-center gap-2.5 text-lg font-extrabold text-[#F5F7FA]">
-            <span className="grid h-8 w-8 place-items-center rounded-[8px] bg-[#2EC5FF] text-[#04222e]" aria-hidden>
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="6" width="18" height="13" rx="2.5" />
-                <path d="M3 10h18M16 15h2" />
-              </svg>
-            </span>
-            Entry Credits
-          </p>
-        </div>
-
-        <div className="mt-2 flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="font-display text-[64px] font-extrabold leading-none tabular-nums text-[#F5F7FA] sm:text-[76px]">
-              {entryCredits.toLocaleString()}
-              <span className="ml-2 align-middle font-sans text-lg font-bold text-[#F5F7FA]/50">credits</span>
-            </p>
-            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[#93A1B3]">
-              <span aria-hidden>⇄</span> ≈ {formatCreditValue(entryCredits, currency.code)}
-              <span aria-hidden>·</span>
-              <CurrencySelect value={currency.code} />
-            </p>
-          </div>
-          <div className="hidden shrink-0 md:block">
-            <WalletDecor />
-          </div>
-        </div>
+      {/* Balance statement: one clear number, then the two actions */}
+      <section className="club-card p-5 sm:p-6" aria-label="Entry credits balance">
+        <p className="text-sm font-semibold text-[#93A1B3]">Entry credits</p>
+        <p className="mt-1.5 font-display text-[56px] font-extrabold leading-none tabular-nums text-[#F5F7FA] sm:text-[68px]">
+          {entryCredits.toLocaleString()}
+        </p>
+        <p className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#93A1B3]">
+          <span>≈ {formatCreditValue(entryCredits, currency.code)}</span>
+          <span aria-hidden>·</span>
+          <CurrencySelect value={currency.code} />
+        </p>
+        <p className="mt-3 text-xs leading-relaxed text-[#93A1B3]">
+          Credits you spend to enter matches and tournaments. Win matches to earn more — or top up from a verified vendor.
+        </p>
 
         <WalletSendPanel prefillTo={prefillTo} available={entryCredits} followed={followed} />
       </section>
@@ -185,90 +172,49 @@ export default async function WalletPage({
         />
       )}
 
-      {/* Prize coins + style points */}
-      <div className="grid grid-cols-2 gap-3">
-        <section className="club-card p-4 sm:p-5" aria-label="Prize coins">
-          <div className="flex items-start gap-3">
-            <svg viewBox="0 0 48 40" className="h-10 w-12 shrink-0" aria-hidden>
-              <circle cx="15" cy="27" r="11" fill="#F5C542" stroke="#a97e10" strokeWidth="2" />
-              <circle cx="31" cy="27" r="11" fill="#FFD76A" stroke="#a97e10" strokeWidth="2" />
-              <circle cx="23" cy="14" r="11" fill="#F5C542" stroke="#a97e10" strokeWidth="2" />
-              <circle cx="23" cy="14" r="5.5" fill="none" stroke="#a97e10" strokeWidth="1.5" opacity="0.7" />
-            </svg>
-            <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-[15px] font-extrabold text-[#F5F7FA]">
-                Prize Coins
-                <span title="Matured rewards from settled matches and tournaments" className="grid h-4 w-4 cursor-help place-items-center rounded-full border border-white/30 text-[9px] font-black text-[#93A1B3]" aria-hidden>?</span>
-              </p>
-              <p className="mt-1 font-display text-[36px] font-extrabold leading-none tabular-nums text-[#F5F7FA]">{prizeCoins.toLocaleString()}</p>
-              <p className="mt-1 text-xs font-semibold tabular-nums text-[#93A1B3]">≈ {formatCreditValue(prizeCoins, currency.code)}</p>
-            </div>
-          </div>
-          <a href="#history" className="press mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-[8px] border border-amber-300/60 px-4 text-sm font-black text-amber-300 transition-all hover:bg-amber-300/10 active:scale-[0.98] sm:w-auto">
-            View activity ›
-          </a>
-        </section>
-
-        <section className="club-card p-4 sm:p-5" aria-label="Style points">
-          <div className="flex items-start gap-3">
-            <svg viewBox="0 0 24 24" className="h-10 w-10 shrink-0 text-violet-400" fill="currentColor" aria-hidden>
-              <path d="m12 2.5 2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 15.9l-5.3 2.8 1.1-5.9L3.5 8.7l5.9-.8L12 2.5Z" />
-            </svg>
-            <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-[15px] font-extrabold text-violet-200">
-                Style Points
-                <span title="Cosmetic-only currency. Spend it on avatar drops from your profile." className="grid h-4 w-4 cursor-help place-items-center rounded-full border border-white/30 text-[9px] font-black text-[#93A1B3]" aria-hidden>?</span>
-              </p>
-              <p className="mt-1 font-display text-[36px] font-extrabold leading-none tabular-nums text-[#F5F7FA]">{stylePoints.toLocaleString()}</p>
-              <p className="mt-1 text-xs font-medium text-[#93A1B3]">Unlock exclusive cosmetics</p>
-            </div>
-          </div>
-          <Link href="/profile" className="press mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-[8px] border border-violet-400/60 px-4 text-sm font-black text-violet-300 transition-all hover:bg-violet-400/10 active:scale-[0.98] sm:w-auto">
-            View Collection ›
-          </Link>
-        </section>
-      </div>
-
-      {/* Winnings / pending strip */}
-      <section className="club-card grid grid-cols-2 divide-x divide-white/10" aria-label="Winnings and pending">
-        <div className="flex items-center gap-3 p-4 sm:p-5">
-          <svg viewBox="0 0 24 24" className="h-9 w-9 shrink-0 text-[#2EC5FF]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M7 4h10v4a5 5 0 0 1-10 0Zm2 9h6l-1 4h2v3H8v-3h2Zm-5-9h2a4 4 0 0 1-2-3.5V4m14 0h-2a4 4 0 0 1 2-3.5V4" />
-          </svg>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-[#F5F7FA]">Credit Winnings</p>
-            <p className="font-display text-[26px] font-extrabold leading-tight tabular-nums text-[#F5F7FA]">
-              {creditWinnings.toLocaleString()} <span className="font-sans text-xs font-semibold text-[#93A1B3]">credits</span>
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 p-4 sm:p-5">
-          <svg viewBox="0 0 24 24" className="h-9 w-9 shrink-0 text-amber-300" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
-          </svg>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-[#F5F7FA]">Pending Credits</p>
-            <p className="font-display text-[26px] font-extrabold leading-tight tabular-nums text-[#F5F7FA]">
-              {pendingCredits.toLocaleString()} <span className="font-sans text-xs font-semibold text-[#93A1B3]">credits</span>
-            </p>
-          </div>
+      {/* Other balances as quiet statement rows */}
+      <section className="club-card divide-y divide-white/[0.06] overflow-hidden" aria-label="Other balances">
+        <BalanceRow
+          label="Prize Coins"
+          hint={`Matured rewards · ≈ ${formatCreditValue(prizeCoins, currency.code)}`}
+          value={prizeCoins.toLocaleString()}
+        />
+        <BalanceRow
+          label="Pending credits"
+          hint="Prizes waiting for review before they land in your balance"
+          value={`${pendingCredits.toLocaleString()} cr`}
+          accent={pendingCredits > 0 ? "text-amber-300" : undefined}
+        />
+        <BalanceRow
+          label="Credit winnings"
+          hint="Total credits won from matches and tournaments"
+          value={`${creditWinnings.toLocaleString()} cr`}
+        />
+        <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold text-[#F5F7FA]">Style Points</span>
+            <span className="mt-0.5 block text-xs text-[#93A1B3]">Cosmetic only — spend on avatar drops</span>
+          </span>
+          <span className="flex shrink-0 items-center gap-2.5">
+            <span className="font-data text-xl font-bold tabular-nums text-violet-300">{stylePoints.toLocaleString()}</span>
+            <Link
+              href="/profile"
+              className="inline-flex min-h-9 items-center rounded-[8px] border border-white/20 px-3 text-xs font-semibold text-[#F5F7FA] transition-colors hover:border-violet-300/60 hover:bg-violet-300/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+            >
+              View collection
+            </Link>
+          </span>
         </div>
       </section>
 
       {/* Recent activity */}
       <section id="history" className="scroll-mt-24" aria-labelledby="tx-heading">
-        <div className="mb-3 flex items-center justify-between gap-2 px-1">
-          <h2 id="tx-heading" className="flex items-center gap-2.5 font-display text-[26px] font-extrabold leading-none text-[#F5F7FA]">
-            <svg viewBox="0 0 24 24" className="h-6 w-6 text-[#93A1B3]" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2M3.5 12a8.5 8.5 0 1 1 2.5 6" /><path d="M3.5 12H7M3.5 12l1.8-1.8" />
-            </svg>
-            Recent Activity
-          </h2>
-          <a href="#history" className="shrink-0 text-sm font-black text-[#2EC5FF] hover:underline">View All ›</a>
-        </div>
+        <h2 id="tx-heading" className="mb-3 px-1 font-display text-[24px] font-extrabold leading-none text-[#F5F7FA]">
+          Recent activity
+        </h2>
         <div className="club-card overflow-hidden">
           {ledger.length === 0 ? (
-            <p className="px-5 py-10 text-center text-sm font-medium text-[#93A1B3]">No credit activity yet. Join a match to get started.</p>
+            <p className="px-5 py-10 text-center text-sm text-[#93A1B3]">No activity yet. Join a match or top up to see it here.</p>
           ) : (
             <ul className="max-h-[470px] divide-y divide-white/[0.06] overflow-y-auto">
               {ledger.map((e) => {
@@ -278,17 +224,17 @@ export default async function WalletPage({
                 const title = String(e.note ?? "").trim() || humanType(e.type);
                 return (
                   <li key={e.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-[#18212C]/70 sm:px-5">
-                    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${cls}`} aria-hidden>
+                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${cls}`} aria-hidden>
                       <LedgerGlyph kind={kind} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-bold text-[#F5F7FA]">{title}</span>
-                      <span className="mt-0.5 block text-[11px] font-medium text-[#93A1B3]">{formatStamp(e.created_at)}</span>
+                      <span className="block truncate text-sm font-semibold text-[#F5F7FA]">{title}</span>
+                      <span className="mt-0.5 block text-xs text-[#93A1B3]">
+                        {formatStamp(e.created_at)}
+                        {inReview ? " · In review" : ""}
+                      </span>
                     </span>
-                    <span className={`hidden shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wide sm:inline-flex ${inReview ? "border border-amber-300/50 bg-amber-300/10 text-amber-300" : "border border-emerald-400/40 bg-emerald-400/10 text-emerald-300"}`}>
-                      {inReview ? "In review" : "Completed"}
-                    </span>
-                    <span className={`shrink-0 font-data text-[17px] font-black tabular-nums ${inReview ? "text-amber-300" : isCredit ? "text-[#2EC5FF]" : "text-rose-300"}`}>
+                    <span className={`shrink-0 font-data text-base font-bold tabular-nums ${inReview ? "text-amber-300" : isCredit ? "text-emerald-300" : "text-rose-300"}`}>
                       {isCredit ? "+" : "−"}{Number(e.amount).toLocaleString()} cr
                     </span>
                   </li>
@@ -299,8 +245,8 @@ export default async function WalletPage({
         </div>
       </section>
 
-      <p className="text-[11px] leading-relaxed text-[#93A1B3]">
-        Style Points are cosmetic only — spend them on avatar drops from your profile. They are separate from the credits you use to enter matches.
+      <p className="text-xs leading-relaxed text-[#93A1B3]">
+        Style Points are cosmetic only and separate from the credits you use to enter matches.
       </p>
     </div>
   );

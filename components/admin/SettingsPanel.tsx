@@ -42,7 +42,7 @@ export function SettingsPanel({
                 if (def.type === "boolean") {
                   return (
                     <label key={def.key} htmlFor={id} className="flex items-center gap-2.5 rounded-[8px] border border-white/10 bg-white/[0.03] px-3 py-2.5 text-sm font-semibold text-[#F5F7FA]/85">
-                      <input id={id} type="checkbox" name={def.key} value="1" defaultChecked={value === "1"} className="h-4 w-4 shrink-0 accent-[#2EC5FF]" />
+                      <input id={id} type="checkbox" name={def.key} value="1" defaultChecked={value === "1"} className="h-4 w-4 shrink-0 accent-[#A855F7]" />
                       <span>
                         {def.label}
                         {def.help && <span className="mt-0.5 block text-[11px] font-normal text-[#93A1B3]">{def.help}</span>}

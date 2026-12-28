@@ -58,9 +58,9 @@ export function AdminNav({
           aria-expanded={open}
           aria-controls="admin-drawer"
           aria-label="Open admin pages menu"
-          className="flex min-h-10 items-center gap-2.5 rounded-[8px] border border-white/15 bg-white/[0.04] px-3 text-sm font-bold text-[#F5F7FA] transition-colors hover:border-[#2EC5FF]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
+          className="flex min-h-10 items-center gap-2.5 rounded-[8px] border border-white/15 bg-white/[0.04] px-3 text-sm font-bold text-[#F5F7FA] transition-colors hover:border-[#A855F7]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A855F7]"
         >
-          <svg viewBox="0 0 24 24" className="h-5 w-5 text-[#2EC5FF]" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+          <svg viewBox="0 0 24 24" className="h-5 w-5 text-[#C084FC]" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
             <path d="M4 7h16M4 12h16M4 17h16" />
           </svg>
           Pages
@@ -91,16 +91,16 @@ export function AdminNav({
             aria-label="Admin pages"
             className="club-enter fixed inset-y-0 left-0 z-40 flex w-[320px] max-w-[88vw] flex-col border-r border-white/12 bg-[#0D141D] shadow-2xl"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3.5">
+            <div className="flex items-center justify-between gap-3 border-b border-[#A855F7]/25 px-4 py-3.5">
               <div>
                 <p className="font-display text-lg font-extrabold italic leading-none text-[#F5F7FA]">NUZEK</p>
-                <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[#7FE3FF]">Platform Admin</p>
+                <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[#C084FC]">Platform Admin</p>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close menu"
-                className="grid h-10 w-10 place-items-center rounded-[8px] border border-white/15 text-[#F5F7FA] transition-colors hover:border-[#2EC5FF]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
+                className="grid h-10 w-10 place-items-center rounded-[8px] border border-white/15 text-[#F5F7FA] transition-colors hover:border-[#A855F7]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A855F7]"
               >
                 <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
                   <path d="M6 6l12 12M18 6L6 18" />
@@ -117,14 +117,14 @@ export function AdminNav({
                     href={cat.href}
                     onClick={() => setOpen(false)}
                     aria-current={active ? "page" : undefined}
-                    className={`flex items-center justify-between gap-3 rounded-[8px] px-3 py-2.5 text-[15px] font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF] ${
+                    className={`flex items-center justify-between gap-3 rounded-[8px] px-3 py-2.5 text-[15px] font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A855F7] ${
                       active
-                        ? "bg-[#2EC5FF]/12 text-[#7FE3FF] ring-1 ring-inset ring-[#2EC5FF]/40"
+                        ? "bg-[#A855F7]/15 text-[#C084FC] ring-1 ring-inset ring-[#A855F7]/45"
                         : "text-[#F5F7FA] hover:bg-white/[0.06]"
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-2">
-                      <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${active ? "bg-[#2EC5FF]" : "bg-transparent"}`} />
+                      <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${active ? "bg-[#A855F7]" : "bg-transparent"}`} />
                       <span className="truncate">{cat.label}</span>
                     </span>
                     {cat.count !== undefined && cat.count > 0 && (
@@ -141,11 +141,11 @@ export function AdminNav({
                           <Link
                             href={sub.href}
                             onClick={() => setOpen(false)}
-                            className="flex items-center justify-between gap-3 rounded-[6px] px-2.5 py-1.5 text-[13px] font-semibold text-[#F5F7FA]/70 transition-colors hover:bg-white/[0.05] hover:text-[#F5F7FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EC5FF]"
+                            className="flex items-center justify-between gap-3 rounded-[6px] px-2.5 py-1.5 text-[13px] font-semibold text-[#F5F7FA]/70 transition-colors hover:bg-white/[0.05] hover:text-[#F5F7FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A855F7]"
                           >
                             <span>{sub.label}</span>
                             {sub.count !== undefined && sub.count > 0 && (
-                              <span className="min-w-6 rounded-full bg-[#2EC5FF] px-1.5 py-0.5 text-center font-data text-[11px] font-black tabular-nums text-[#04222e]">
+                              <span className="min-w-6 rounded-full bg-[#A855F7] px-1.5 py-0.5 text-center font-data text-[11px] font-black tabular-nums text-white">
                                 {sub.count}
                               </span>
                             )}
