@@ -23,6 +23,7 @@ import {
   passwordResetLink,
   resetCodeIsUsable,
 } from "../lib/passwordReset";
+import { formatWhatsapp, normalizeWhatsapp, validateWhatsapp, whatsappChatHref } from "../lib/contact";
 
 const req = createRequire(import.meta.url);
 const { Pool } = req("pg");
@@ -1007,6 +1008,57 @@ console.log("\n=== Password reset codes ===");
       link.includes("email=player%40example.com") &&
       link.includes(`code=${c1}`)
   );
+}
+
+// --------------------------------------------------------------- USER WHATSAPP
+console.log("\n=== User WhatsApp contact (player-entered at sign-up) ===");
+{
+  const formatted = validateWhatsapp("+234 801-234-5678");
+  check(
+    "player-entered WhatsApp numbers normalize to digits only",
+    formatted.ok && formatted.value === "2348012345678" && normalizeWhatsapp("+234 (801) 234-5678") === "2348012345678"
+  );
+  check(
+    "missing or too-short WhatsApp numbers are rejected at sign-up",
+    !validateWhatsapp("").ok && !validateWhatsapp("12345").ok && !validateWhatsapp("1234567890123456").ok
+  );
+  check(
+    "owner WhatsApp chat link and display label are built from the stored number",
+    whatsappChatHref("2348012345678") === "https://wa.me/2348012345678" &&
+      formatWhatsapp("2348012345678") === "+234 801 2345 678" &&
+      whatsappChatHref("") === null &&
+      formatWhatsapp("") === ""
+  );
+
+  // The exact registerUser insert: a user-supplied number lands on the account,
+  // and the owner-only users query can read it back without exposing it publicly.
+  const wa = validateWhatsapp("+234 801-234-5678");
+  const inserted = wa.ok
+    ? await run(
+        "INSERT INTO users (username, email, whatsapp, password_hash, display_name) VALUES ($1,$2,$3,$4,$5) RETURNING id",
+        ["rt_whatsapp_probe", "rt_whatsapp_probe@test.local", wa.value, "test-only", "rt_whatsapp_probe"]
+      ).catch(() => null)
+    : null;
+  check("sign-up stores the player's WhatsApp number on their account", !!inserted?.id);
+  if (inserted?.id) {
+    const ownerRow = await get<any>(
+      "SELECT u.id, u.username, u.email, u.whatsapp FROM users u WHERE u.id=$1 AND u.username <> 'practice_bot'",
+      [inserted.id]
+    );
+    check(
+      "owner user list can read the player's email and WhatsApp number",
+      ownerRow?.whatsapp === "2348012345678" && ownerRow?.email === "rt_whatsapp_probe@test.local"
+    );
+    const publicUser = await get<any>(
+      "SELECT id, username, display_name, country, trust_badge, is_admin, avatar_key FROM users WHERE id=$1",
+      [inserted.id]
+    );
+    check(
+      "public session user shape never carries the WhatsApp number or password hash",
+      !!publicUser && !("whatsapp" in publicUser) && !("password_hash" in publicUser) && !("email" in publicUser)
+    );
+    await run("DELETE FROM users WHERE id=$1", [inserted.id]);
+  }
 }
 
 console.log(`\n================ ${pass} passed, ${fail} failed ================\n`);

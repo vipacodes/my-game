@@ -47,19 +47,23 @@ export async function registerUser(formData: FormData) {
   const username = String(formData.get("username") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
   const email = String(formData.get("email") || "").trim().toLowerCase();
+  const whatsappInput = String(formData.get("whatsapp") || "");
   // Letters and numbers are both welcome (underscores too). Usernames are
   // stored lowercase and must be unique across all players, case-insensitively.
   if (!/^[a-z0-9_]{3,20}$/.test(username)) redirect("/login?error=Username+must+be+3-20+letters%2C+numbers+or+underscores");
   if (username.startsWith("guest_") || username === "practice_bot") redirect("/login?error=That+username+is+reserved");
   if (password.length < 6) redirect("/login?error=Password+must+be+at+least+6+characters");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) redirect("/login?error=Enter+a+valid+email+%E2%80%94+it+is+used+only+for+password+recovery");
+  const { validateWhatsapp } = await import("@/lib/contact");
+  const wa = validateWhatsapp(whatsappInput);
+  if (!wa.ok) redirect(`/login?error=${encodeURIComponent(wa.error)}`);
   if (await get("SELECT 1 FROM users WHERE lower(username)=$1", [username])) redirect("/login?error=Username+already+taken");
   if (await get("SELECT 1 FROM users WHERE lower(email)=$1", [email])) redirect("/login?error=That+email+already+has+an+account+%E2%80%94+sign+in+or+reset+your+password");
   let id: number;
   try {
     const r = await run(
-      "INSERT INTO users (username, email, password_hash, display_name) VALUES ($1,$2,$3,$4) RETURNING id",
-      [username, email, hashPassword(password), username]
+      "INSERT INTO users (username, email, whatsapp, password_hash, display_name) VALUES ($1,$2,$3,$4,$5) RETURNING id",
+      [username, email, wa.value, hashPassword(password), username]
     );
     id = r.id as number;
   } catch (e: any) {

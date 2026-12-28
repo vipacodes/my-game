@@ -92,6 +92,19 @@ export default async function LoginPage({
             <input name="username" placeholder="Choose a username" required minLength={3} maxLength={20} autoCapitalize="off" autoCorrect="off" spellCheck={false} className={FIELD} />
             <p className="text-[11px] leading-relaxed text-[#93A1B3]">3–20 characters: letters, numbers or underscores. Every username is unique — no two players can share one.</p>
             <input name="email" type="email" placeholder="Email (for password recovery)" required className={FIELD} />
+            <input
+              name="whatsapp"
+              type="tel"
+              inputMode="tel"
+              placeholder="WhatsApp number (with country code)"
+              required
+              autoComplete="tel"
+              className={FIELD}
+            />
+            <p className="text-[11px] leading-relaxed text-[#93A1B3]">
+              Include your country code, e.g. <span className="font-bold text-[#F5F7FA]/80">2348012345678</span> for Nigeria. Only the NUZEK team
+              uses this to reach you about your account and credits — it is never shown on public pages.
+            </p>
             <input name="password" type="password" placeholder="Password (min 6 chars)" required className={FIELD} />
             <button className="club-matchpoint w-full py-2.5 text-sm">
               Register

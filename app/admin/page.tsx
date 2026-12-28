@@ -21,6 +21,7 @@ import { getSettings } from "@/lib/settings";
 import { getVendors } from "@/lib/vendors";
 import { getVaultSummary, listVaultTransactions } from "@/lib/vault";
 import { getSiteStats } from "@/lib/siteStats";
+import { formatWhatsapp, whatsappChatHref } from "@/lib/contact";
 
 export const dynamic = "force-dynamic";
 
@@ -93,7 +94,7 @@ export default async function AdminPage({
      WHERE r.status='open' ORDER BY r.id ASC LIMIT 50`
   ).catch(() => [])) as any[];
   const managedUsers = (await all(
-    `SELECT u.id, u.username, u.display_name, u.avatar_key, u.is_admin, u.is_restricted, u.created_at,
+    `SELECT u.id, u.username, u.display_name, u.email, u.whatsapp, u.avatar_key, u.is_admin, u.is_restricted, u.created_at,
             (SELECT COUNT(*) FROM game_room_players p JOIN game_rooms rm ON rm.id=p.room_id WHERE p.user_id=u.id AND rm.state='finished' AND rm.is_practice=0) AS matches
      FROM users u WHERE u.username <> 'practice_bot' ORDER BY u.id DESC LIMIT 100`
   ).catch(() => [])) as any[];
@@ -472,18 +473,43 @@ export default async function AdminPage({
       <section id="users" className="club-card scroll-mt-40 overflow-hidden">
         <div className="club-rule px-5 py-4">
           <h2 className="font-display text-[22px] leading-none text-[#F5F7FA]">Users</h2>
-          <p className="mt-1 text-xs text-[#93A1B3]">Latest 100 accounts. Restricting blocks hosting, joining, tournament registration and chat.</p>
+          <p className="mt-1 text-xs text-[#93A1B3]">Latest 100 accounts, with each player&apos;s email and WhatsApp number from sign-up (owner-only — tap the number to open a WhatsApp chat). Restricting blocks hosting, joining, tournament registration and chat.</p>
         </div>
         <ul className="divide-y divide-white/[0.06]">
-          {managedUsers.map((u) => (
+          {managedUsers.map((u) => {
+            const waHref = whatsappChatHref(u.whatsapp);
+            const waLabel = formatWhatsapp(u.whatsapp);
+            return (
             <li key={u.id} className="flex flex-wrap items-center gap-2.5 px-5 py-2.5 text-sm">
-              <span className="min-w-[180px] flex-1">
+              <span className="min-w-[220px] flex-1">
                 <span className="font-bold text-[#F5F7FA]">@{u.username}</span>{" "}
                 <span className="rounded border border-white/20 bg-white/[0.05] px-1.5 py-0.5 font-data text-[10px] font-bold tabular-nums text-[#93A1B3]">ID #{u.id}</span>{" "}
                 <span className="text-xs tabular-nums text-[#93A1B3]">
                   {u.display_name} · {Number(u.matches ?? 0)} matches{Number(u.is_admin) === 1 ? " · ADMIN" : ""}
                 </span>
                 {Number(u.is_restricted) === 1 && <span className="ml-2 rounded border border-rose-400/50 px-1.5 py-0.5 text-[10px] font-black text-rose-300">RESTRICTED</span>}
+                <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                  {u.email ? (
+                    <a href={`mailto:${u.email}`} className="font-semibold text-[#7FE3FF] underline decoration-2 underline-offset-2 transition-opacity hover:opacity-80">
+                      {u.email}
+                    </a>
+                  ) : (
+                    <span className="text-[#93A1B3]/60">No email on file</span>
+                  )}
+                  {waHref ? (
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Open WhatsApp chat"
+                      className="font-semibold tabular-nums text-emerald-300 underline decoration-emerald-300/40 decoration-2 underline-offset-2 transition-opacity hover:opacity-80"
+                    >
+                      WhatsApp {waLabel}
+                    </a>
+                  ) : (
+                    <span className="text-[#93A1B3]/60">No WhatsApp on file</span>
+                  )}
+                </span>
               </span>
               {Number(u.is_admin) !== 1 && (
                 <>
@@ -499,7 +525,8 @@ export default async function AdminPage({
                 </>
               )}
             </li>
-          ))}
+            );
+          })}
         </ul>
       </section>
       </>
