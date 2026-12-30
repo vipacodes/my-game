@@ -1,0 +1,36 @@
+{
+  "episode_id": "EP001",
+  "title": "The Signal in Room 9",
+  "series": "Cosmic Archivist — animated shorts",
+  "target": "United States, YouTube Shorts (9:16)",
+  "hook": "Someone is broadcasting from a hotel room that doesn't exist.",
+  "scenes": [
+    {
+      "scene_id": "S1",
+      "setting": "A quiet Route 66 motel, 11:47 PM. One window glows cyan where no window should be.",
+      "lines": [
+        { "character": "NARRATOR", "text": "They told us Earth was the only timeline. They lied.", "pause_after_s": 0.6 },
+        { "character": "MAYA", "text": "Okay. Room nine has no door, no window, and it's still somehow the only room with cable signal.", "pause_after_s": 0.3 },
+        { "character": "LEO", "text": "That's not a room, Maya. That's a screensaver with a lock on it.", "pause_after_s": 0.4 }
+      ]
+    },
+    {
+      "scene_id": "S2",
+      "setting": "Inside Room 9: a floating crystal core, three orbiting rings, and a TV playing tomorrow's weather.",
+      "lines": [
+        { "character": "MAYA", "text": "The TV says it's gonna rain tomorrow. In Phoenix. It's been two hundred days.", "pause_after_s": 0.3 },
+        { "character": "LEO", "text": "Or...hear me out...it already rained. We're just watching the replay.", "pause_after_s": 0.5 },
+        { "character": "NARRATOR", "text": "Transmission number one hundred nine. Signal source: unknown. Signal content: them, watching us.", "pause_after_s": 0.6 }
+      ]
+    },
+    {
+      "scene_id": "S3",
+      "setting": "Dawn. Maya knocks three times. From inside, someone knocks back — in Maya's voice.",
+      "lines": [
+        { "character": "MAYA", "text": "Did... did I just knock back at myself?", "pause_after_s": 0.4 },
+        { "character": "LEO", "text": "New rule. We do not open doors that answer in our own voices.", "pause_after_s": 0.3 },
+        { "character": "NARRATOR", "text": "To be continued. Archive entry closed... for now.", "pause_after_s": 0.8 }
+      ]
+    }
+  ]
+}

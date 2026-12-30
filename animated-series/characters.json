@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "notes": "CAST BIBLE — the single source of truth for voice + look consistency. Never change a character's voice/pitch/rate once a series is publishing: viewers recognise characters by their locked voice. To change a voice, bump the episode intro ('new season') instead.",
+  "characters": {
+    "NARRATOR": {
+      "display_name": "The Archivist",
+      "role": "Narrator / cosmic framing device",
+      "edge_voice": "en-US-ChristopherNeural",
+      "rate_pct": -4,
+      "pitch_hz": -6,
+      "browser_pitch": 0.85,
+      "browser_rate": 0.96,
+      "look": {
+        "skin": "#e8c39e",
+        "hair": "#3b2f2f",
+        "hair_style": "hood",
+        "outfit": "#020617",
+        "accent": "#38bdf8",
+        "prop": "hologram core"
+      }
+    },
+    "MAYA": {
+      "display_name": "Maya",
+      "role": "Lead — curious, warm, asks the questions the audience is thinking",
+      "edge_voice": "en-US-JennyNeural",
+      "rate_pct": 4,
+      "pitch_hz": 4,
+      "browser_pitch": 1.1,
+      "browser_rate": 1.04,
+      "look": {
+        "skin": "#8d5524",
+        "hair": "#1c1310",
+        "hair_style": "bun",
+        "outfit": "#c9553a",
+        "accent": "#ffd166",
+        "prop": "notebook"
+      }
+    },
+    "LEO": {
+      "display_name": "Leo",
+      "role": "Skeptic-comic relief — practical, deadpan, grounds every mystery",
+      "edge_voice": "en-US-GuyNeural",
+      "rate_pct": 8,
+      "pitch_hz": -2,
+      "browser_pitch": 0.95,
+      "browser_rate": 1.08,
+      "look": {
+        "skin": "#f1c27d",
+        "hair": "#6b4423",
+        "hair_style": "cap",
+        "outfit": "#1a5240",
+        "accent": "#c9f04b",
+        "prop": "flashlight"
+      }
+    }
+  }
+}

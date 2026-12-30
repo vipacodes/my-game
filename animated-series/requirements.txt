@@ -1,0 +1,5 @@
+# Python pipeline deps (the browser studio needs nothing)
+edge-tts>=7.0.0   # free Microsoft Edge Neural voices, one locked voice per character
+Pillow>=10.0.0    # draws the consistent procedural character slides
+# System tool (not pip): ffmpeg  ->  macOS: brew install ffmpeg | Windows: winget install Gyan.FFmpeg | Debian/Ubuntu: sudo apt install ffmpeg
+# Optional pip fallback for the ffmpeg binary itself: imageio-ffmpeg
